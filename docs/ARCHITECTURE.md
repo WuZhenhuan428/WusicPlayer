@@ -1,6 +1,7 @@
 # WusicPlayer 架构设计
 
 > 面向新读者与维护者的架构说明. 历史设计决策与演进记录见 [`docs/history/`](history/). 
+> 正在进行/待实现的模块级设计见 [`docs/design/`](design/).
 
 ## 1. 总览
 
@@ -61,7 +62,8 @@ thirdparty/
 - `playback_service` - 播放生命周期: `handle_play_track_request` (读文件 -> 更新封面/歌词/元数据面板)
 - `playback_restore_service` - 启动时恢复播放状态
 - `library_interaction_service` - 播放列表树 / 歌曲表右键动作, 批量操作, 拖拽落点接线
-- `tag_writeback_service` - 元数据写回文件
+- `tag_writeback_service` - 元数据写回文件 (重新设计: 唯一写入口 + 草稿副本 + journal,
+  见 [`design/tag_writeback.md`](design/tag_writeback.md))
 - `theme_service` - 主题应用与外部插件扫描
 
 ### controller (`src/controller/`)
