@@ -128,9 +128,11 @@ void PlaylistRepo::load_cache()
 void PlaylistRepo::load_cache_async()
 {
     QPointer<PlaylistRepo> self(this);
+    // 结果回投给应用对象而非仓库自身: 仓库可能在投递瞬间析构
+    QObject* host = QCoreApplication::instance();
     emit sgn_cache_load_started();
-    QThread* worker = QThread::create([self]() {
-        if (!self) {
+    QThread* worker = QThread::create([self, host]() {
+        if (!self || !host) {
             return;
         }
         auto loaded = self->load_cache_from_disk_to_vector();
@@ -138,7 +140,7 @@ void PlaylistRepo::load_cache_async()
             return;
         }
         QMetaObject::invokeMethod(
-            self,
+            host,
             [self, loaded = std::move(loaded)]() mutable {
                 if (!self) {
                     return;

@@ -1,5 +1,6 @@
 #include "lyrics_search_widget.h"
 
+#include <QCoreApplication>
 #include <QHeaderView>
 #include <QMessageBox>
 #include <QMetaObject>
@@ -107,16 +108,21 @@ void LyricsSearchWidget::init_connections()
             track_meta.duration_sec = search_context_.duration_sec;
         }
         QPointer<LyricsSearchWidget> self(this);
+        // 回投目标是应用对象而非控件自身: 控件可能在投递瞬间析构
+        QObject* host   = QCoreApplication::instance();
 
-        QThread* worker = QThread::create([self, track_meta]() {
+        QThread* worker = QThread::create([self, host, track_meta]() {
             QVector<lyrics_fetcher::LyricMeta> results;
             QNetworkAccessManager nam;
 
             lyrics_fetcher::LyricsManager manager;
             results = manager.fetch(track_meta, &nam);
 
+            if (!host) {
+                return;
+            }
             QMetaObject::invokeMethod(
-                self,
+                host,
                 [self, results]() {
                     if (!self) {
                         return;

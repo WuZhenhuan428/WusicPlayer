@@ -1,6 +1,7 @@
 #include "model/playlist/playlist_view_model.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QFileInfo>
 #include <QHash>
 #include <QJsonArray>
@@ -153,51 +154,55 @@ void PlaylistViewModel::rebuild_async()
     PlaylistLayoutBuilder builder_copy = layout_builder_;
 
     QPointer<PlaylistViewModel> self(this);
-    QThread* worker = QThread::create([self, token, playlist_snapshot, builder_copy]() mutable {
-        if (!self) {
-            return;
-        }
+    // 结果回投给应用对象而非视图模型自身: 模型可能在投递瞬间析构,
+    // 此时向它 postEvent 会访问已释放对象的内部指针
+    QObject* host = QCoreApplication::instance();
+    QThread* worker =
+        QThread::create([self, host, token, playlist_snapshot, builder_copy]() mutable {
+            if (!self || !host) {
+                return;
+            }
 
-        LayoutResult layout = builder_copy.build(*playlist_snapshot);
-        if (!self) {
-            delete layout.root;
-            return;
-        }
+            LayoutResult layout = builder_copy.build(*playlist_snapshot);
+            if (!self) {
+                delete layout.root;
+                return;
+            }
 
-        QMetaObject::invokeMethod(
-            self,
-            [self, token, layout = std::move(layout)]() mutable {
-                if (!self) {
-                    delete layout.root;
-                    return;
-                }
-                if (token != self->rebuild_token_) {
-                    delete layout.root;
-                    return;
-                }
-
-                self->beginResetModel();
-                delete self->root_;
-                self->root_                 = layout.root;
-                self->playback_queue_       = layout.playback_queue;
-                self->single_shuffle_queue_ = self->generate_single_shuffle_queue();
-                self->group_shuffle_queue_  = self->generate_group_shuffle_queue();
-                self->endResetModel();
-                self->active_track_index_ =
-                    QPersistentModelIndex(self->find_track_index(self->active_track_id_));
-
-                auto playlist_ptr =
-                    self->repo_ ? self->repo_->find_playlist_by_id(self->pid_) : nullptr;
-                if (playlist_ptr && !layout.updated_meta.isEmpty()) {
-                    for (const auto& entry : layout.updated_meta) {
-                        playlist_ptr->update_track_meta(entry.id, entry.meta);
+            QMetaObject::invokeMethod(
+                host,
+                [self, token, layout = std::move(layout)]() mutable {
+                    if (!self) {
+                        delete layout.root;
+                        return;
                     }
-                    self->repo_->save_list_to_cache(playlist_ptr);
-                }
-                emit self->playback_queue_changed();
-            },
-            Qt::QueuedConnection);
-    });
+                    if (token != self->rebuild_token_) {
+                        delete layout.root;
+                        return;
+                    }
+
+                    self->beginResetModel();
+                    delete self->root_;
+                    self->root_                 = layout.root;
+                    self->playback_queue_       = layout.playback_queue;
+                    self->single_shuffle_queue_ = self->generate_single_shuffle_queue();
+                    self->group_shuffle_queue_  = self->generate_group_shuffle_queue();
+                    self->endResetModel();
+                    self->active_track_index_ =
+                        QPersistentModelIndex(self->find_track_index(self->active_track_id_));
+
+                    auto playlist_ptr =
+                        self->repo_ ? self->repo_->find_playlist_by_id(self->pid_) : nullptr;
+                    if (playlist_ptr && !layout.updated_meta.isEmpty()) {
+                        for (const auto& entry : layout.updated_meta) {
+                            playlist_ptr->update_track_meta(entry.id, entry.meta);
+                        }
+                        self->repo_->save_list_to_cache(playlist_ptr);
+                    }
+                    emit self->playback_queue_changed();
+                },
+                Qt::QueuedConnection);
+        });
 
     QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     worker->start();
@@ -325,6 +330,7 @@ void PlaylistViewModel::remove_tracks_by_ids(const QVector<EntryId>& ids)
     for (const Hit& hit : empty_groups) {
         beginRemoveRows(QModelIndex(), hit.row, hit.row);
         hit.parent->children.removeAt(hit.row);
+        touched_groups.removeOne(hit.node); // 即将释放, 后续不再访问
         delete hit.node;
         endRemoveRows();
     }

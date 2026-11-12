@@ -8,6 +8,7 @@
 #include "view/main_window.h"
 #include "view/tag_edit_widget/tag_edit_widget.h"
 
+#include <QCoreApplication>
 #include <QString>
 #include <QThread>
 
@@ -68,8 +69,13 @@ void TagWritebackService::request_track_property(EntryId tid,
 
             // work:
             QPointer<TagWritebackService> self(this);
-            QThread* worker = QThread::create([self, tags, changed_tid, curr_id, curr_pos_ms,
+            // 回投目标是应用对象而非服务自身: 服务可能在投递瞬间析构
+            QObject* host   = QCoreApplication::instance();
+            QThread* worker = QThread::create([self, host, tags, changed_tid, curr_id, curr_pos_ms,
                                                old_state, target_filepath]() {
+                if (!host) {
+                    return;
+                }
                 const bool write_ok = utils::audio::taglib_writeback(target_filepath, tags);
                 TrackMetaData refreshed;
                 if (write_ok) {
@@ -78,7 +84,7 @@ void TagWritebackService::request_track_property(EntryId tid,
                 }
 
                 QMetaObject::invokeMethod(
-                    self,
+                    host,
                     [self, write_ok, refreshed, target_filepath, changed_tid, curr_id, curr_pos_ms,
                      old_state]() {
                         if (!self) {
