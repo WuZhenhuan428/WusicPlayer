@@ -270,6 +270,8 @@ void PlaylistManager::set_library_manager(LibraryManager* lib)
     if (library_) {
         connect(library_, &LibraryManager::sgn_library_changed, this,
                 &PlaylistManager::on_library_changed);
+        connect(library_, &LibraryManager::sgn_track_merged, this,
+                &PlaylistManager::on_track_merged);
     }
 }
 
@@ -325,6 +327,8 @@ void PlaylistManager::on_library_changed()
 
         if (refreshed > 0 || upgraded > 0) {
             changed = true;
+            // 库侧变化(含路径迁移)落盘:重启后条目仍指向库中的最新路径
+            repo_->save_list_to_cache(pl);
         }
     }
 
@@ -337,6 +341,28 @@ void PlaylistManager::on_library_changed()
         } else if (!missing_changed_for_current.isEmpty()) {
             view_->apply_missing_changes(missing_changed_for_current);
         }
+    }
+    emit sgn_playlist_changed();
+}
+
+void PlaylistManager::on_track_merged(const TrackId& from, const TrackId& to)
+{
+    if (!repo_ || from.is_null() || to.is_null() || from == to) {
+        return;
+    }
+    bool changed = false;
+    for (const auto& pl : repo_->get_lists()) {
+        if (pl->merge_library_track(from, to)) {
+            changed = true;
+            repo_->save_list_to_cache(pl); // 身份变化立即落盘
+        }
+    }
+    if (!changed) {
+        return;
+    }
+    // 合并可能删除条目, 视图需重建;库变更后的元数据刷新会再走一次, 由异步重建合并处理
+    if (view_) {
+        view_->rebuild_async();
     }
     emit sgn_playlist_changed();
 }

@@ -93,6 +93,16 @@
         <translation>媒体库扫描完成</translation>
     </message>
     <message>
+        <location filename="../src/app_controller.cpp" line="155"/>
+        <source>Library refreshed: %1 stale removed, %2 duplicates merged</source>
+        <translation>媒体库已整理: 清理 %1 条失效条目, 合并 %2 条重复条目</translation>
+    </message>
+    <message>
+        <location filename="../src/app_controller.cpp" line="159"/>
+        <source>Library refreshed: %1 root(s) unavailable, entries kept</source>
+        <translation>媒体库已整理: %1 个根目录不可用, 其条目已保留</translation>
+    </message>
+    <message>
         <location filename="../src/app_controller.cpp" line="339"/>
         <source>Sort Rule Error</source>
         <translation>分组规则错误</translation>

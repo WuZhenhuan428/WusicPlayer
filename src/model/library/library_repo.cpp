@@ -15,7 +15,8 @@ Logger* logger = LoggerManager::file_logger("library_repo", {"console", "gui"});
 namespace
 {
 constexpr const char* kCreateWatchedFolders =
-    "CREATE TABLE IF NOT EXISTS watched_folders (path TEXT PRIMARY KEY)";
+    "CREATE TABLE IF NOT EXISTS watched_folders (path TEXT PRIMARY KEY,"
+    " missing INTEGER NOT NULL DEFAULT 0)";
 
 constexpr const char* kCreateTracks = "CREATE TABLE IF NOT EXISTS tracks ("
                                       "  id           INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -132,6 +133,28 @@ bool LibraryRepo::exec_schema()
             return false;
         }
     }
+    // 旧库迁移: watched_folders 早期版本没有 missing 列
+    {
+        QSqlQuery info(db_);
+        bool has_missing = false;
+        if (info.exec("PRAGMA table_info(watched_folders)")) {
+            while (info.next()) {
+                if (info.value(1).toString() == QLatin1String("missing")) {
+                    has_missing = true;
+                    break;
+                }
+            }
+        }
+        if (!has_missing) {
+            QSqlQuery alter(db_);
+            if (!alter.exec("ALTER TABLE watched_folders ADD COLUMN missing INTEGER NOT NULL "
+                            "DEFAULT 0")) {
+                last_error_ = alter.lastError().text();
+                logger->warn("[LIBRARY] schema migration failed: {}", last_error_);
+                return false;
+            }
+        }
+    }
     if (has_fts5()) {
         const QStringList fts = {kCreateFts, kTriggerAi, kTriggerAd, kTriggerAu};
         for (const auto& sql : fts) {
@@ -178,6 +201,35 @@ QStringList LibraryRepo::watched_folders() const
     QStringList result;
     QSqlQuery q(db_);
     if (q.exec("SELECT path FROM watched_folders ORDER BY path")) {
+        while (q.next()) {
+            result << q.value(0).toString();
+        }
+    }
+    return result;
+}
+
+bool LibraryRepo::set_root_missing(const QString& path, bool missing)
+{
+    if (!open_) {
+        return false;
+    }
+    QSqlQuery q(db_);
+    q.prepare("UPDATE watched_folders SET missing=? WHERE path=?");
+    q.addBindValue(missing ? 1 : 0);
+    q.addBindValue(path);
+    if (!q.exec()) {
+        last_error_ = q.lastError().text();
+        logger->warn("[LIBRARY] set_root_missing failed: {}", last_error_);
+        return false;
+    }
+    return true;
+}
+
+QStringList LibraryRepo::missing_roots() const
+{
+    QStringList result;
+    QSqlQuery q(db_);
+    if (q.exec("SELECT path FROM watched_folders WHERE missing<>0 ORDER BY path")) {
         while (q.next()) {
             result << q.value(0).toString();
         }
@@ -235,6 +287,30 @@ bool LibraryRepo::upsert_track(const LibraryTrack& track)
     return true;
 }
 
+bool LibraryRepo::move_track(const QString& old_path, const LibraryTrack& track)
+{
+    if (!open_) {
+        return false;
+    }
+    // track_id 唯一: 必须先删除旧路径行, 否则新路径写入会与既有身份冲突
+    if (!db_.transaction()) {
+        last_error_ = db_.lastError().text();
+        logger->warn("[LIBRARY] move_track begin failed: {}", last_error_);
+        return false;
+    }
+    if (!remove_track(old_path) || !upsert_track(track)) {
+        db_.rollback();
+        return false;
+    }
+    if (!db_.commit()) {
+        last_error_ = db_.lastError().text();
+        db_.rollback();
+        logger->warn("[LIBRARY] move_track commit failed: {}", last_error_);
+        return false;
+    }
+    return true;
+}
+
 bool LibraryRepo::mark_missing(const QString& normalized_path, bool missing)
 {
     QSqlQuery q(db_);
@@ -249,7 +325,43 @@ bool LibraryRepo::remove_track(const QString& normalized_path)
     QSqlQuery q(db_);
     q.prepare("DELETE FROM tracks WHERE path=?");
     q.addBindValue(normalized_path);
-    return q.exec();
+    if (!q.exec()) {
+        last_error_ = q.lastError().text();
+        logger->warn("[LIBRARY] remove_track failed: {}", last_error_);
+        return false;
+    }
+    return true;
+}
+
+bool LibraryRepo::remove_tracks(const QStringList& normalized_paths)
+{
+    if (!open_ || normalized_paths.isEmpty()) {
+        return true;
+    }
+    // 全量对账可能一次清理大量失效条目: 单事务 + 复用预编译语句, 避免逐条提交的开销
+    if (!db_.transaction()) {
+        last_error_ = db_.lastError().text();
+        logger->warn("[LIBRARY] remove_tracks begin failed: {}", last_error_);
+        return false;
+    }
+    QSqlQuery q(db_);
+    q.prepare("DELETE FROM tracks WHERE path=?");
+    for (const QString& path : normalized_paths) {
+        q.bindValue(0, path);
+        if (!q.exec()) {
+            last_error_ = q.lastError().text();
+            logger->warn("[LIBRARY] remove_tracks failed: {}", last_error_);
+            db_.rollback();
+            return false;
+        }
+    }
+    if (!db_.commit()) {
+        last_error_ = db_.lastError().text();
+        logger->warn("[LIBRARY] remove_tracks commit failed: {}", last_error_);
+        db_.rollback();
+        return false;
+    }
+    return true;
 }
 
 QVector<LibraryTrack> LibraryRepo::load_all_tracks() const

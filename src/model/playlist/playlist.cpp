@@ -99,13 +99,18 @@ int Playlist::refresh_library_tracks(
         }
         const auto lib = resolver(t.library_track_id);
         if (lib) {
-            bool changed = false;
+            bool changed         = false;
+            bool content_changed = false;
             if (!(t.meta == lib->meta)) {
-                t.meta  = lib->meta;
-                changed = true;
-                if (meta_changed_out) {
-                    meta_changed_out->append(t.entry_id);
-                }
+                t.meta          = lib->meta;
+                changed         = true;
+                content_changed = true;
+            }
+            // 库条目路径可能变化(重命名/移动),播放与落盘都依赖 Track::filepath
+            if (t.filepath != lib->filepath) {
+                t.filepath      = lib->filepath;
+                changed         = true;
+                content_changed = true;
             }
             if (t.missing != lib->missing) {
                 t.missing = lib->missing;
@@ -113,6 +118,9 @@ int Playlist::refresh_library_tracks(
                 if (missing_changed_out) {
                     missing_changed_out->append(t.entry_id);
                 }
+            }
+            if (content_changed && meta_changed_out) {
+                meta_changed_out->append(t.entry_id);
             }
             if (changed) {
                 ++updated;
@@ -147,6 +155,43 @@ int Playlist::upgrade_external_tracks(
         ++upgraded;
     }
     return upgraded;
+}
+
+bool Playlist::merge_library_track(const TrackId& from, const TrackId& to)
+{
+    if (from.is_null() || to.is_null() || from == to) {
+        return false;
+    }
+    // 目标曲目已在本列表时, 合并产生的条目属于重复; 否则保留一条重映射后的条目
+    bool target_present = false;
+    for (const auto& t : tracks_) {
+        if (t.source == TrackSource::Library && t.library_track_id == to) {
+            target_present = true;
+            break;
+        }
+    }
+
+    bool changed      = false;
+    bool remapped_one = false;
+    for (auto it = tracks_.begin(); it != tracks_.end();) {
+        if (it->library_track_id != from) {
+            ++it;
+            continue;
+        }
+        if (target_present || remapped_one) {
+            it = tracks_.erase(it); // 重复条目(移动前后各加过一次)
+        } else {
+            it->library_track_id = to;
+            remapped_one         = true;
+            ++it;
+        }
+        changed = true;
+    }
+    if (!changed) {
+        return false;
+    }
+    this->rebuild_index();
+    return true;
 }
 
 int Playlist::remove_missing_tracks(QVector<EntryId>* removed_out)

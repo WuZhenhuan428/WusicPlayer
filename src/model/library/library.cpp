@@ -4,7 +4,12 @@ void Library::upsert(const LibraryTrack& track)
 {
     const QString old_path = id_to_path_.value(track.track_id);
     if (!old_path.isEmpty() && old_path != track.filepath) {
-        by_path_.remove(old_path); // 同一 TrackId 换了路径(重命名迁移预留)
+        by_path_.remove(old_path); // 同一 TrackId 换了路径(重命名迁移)
+    }
+    // 新路径若被其它身份占用, 清掉它的反向索引, 否则 track_by_id 会返回错误条目
+    const auto occupant = by_path_.constFind(track.filepath);
+    if (occupant != by_path_.constEnd() && !(occupant.value()->track_id == track.track_id)) {
+        id_to_path_.remove(occupant.value()->track_id);
     }
     by_path_.insert(track.filepath, std::make_shared<const LibraryTrack>(track));
     id_to_path_.insert(track.track_id, track.filepath);

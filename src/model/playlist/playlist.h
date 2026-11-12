@@ -46,6 +46,9 @@ public:
     // 将路径已在库中的外部条目升级为库引用条目(库变更后调用);返回升级数
     int upgrade_external_tracks(
         const std::function<std::shared_ptr<const LibraryTrack>(const QString& path)>& resolver);
+    // 库条目身份合并: 失效条目(全量对账删除的历史重复) → 存活条目;
+    // 重映射引用并去掉同一列表内指向同一库曲目的重复条目;返回是否有变化
+    bool merge_library_track(const TrackId& from, const TrackId& to);
     // 删除缺失条目(显式 missing 或文件不存在);可选输出被删条目的 EntryId 明细
     int remove_missing_tracks(QVector<EntryId>* removed_out = nullptr);
     void remove_track(const EntryId& eid);

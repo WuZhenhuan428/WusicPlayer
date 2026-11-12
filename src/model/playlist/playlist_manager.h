@@ -105,4 +105,6 @@ private:
 
 private slots:
     void on_library_changed();
+    // 库条目身份合并(失效重复条目 → 存活条目)
+    void on_track_merged(const TrackId& from, const TrackId& to);
 };

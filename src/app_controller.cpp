@@ -150,9 +150,21 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
     QDir().mkpath(data_dir);
     // 最小通知通路:库扫描完成 → EventBus → NotificationService → 状态栏临时消息
     connect(library_manager_.get(), &LibraryManager::sgn_scan_finished, this, [this]() {
-        event_bus_->publish(
-            EventBus::Topic::NotificationShown,
-            AppNotification{AppNotification::Level::Info, tr("Library scan finished"), 5000});
+        QString text = tr("Library scan finished");
+        if (library_manager_->last_scan_reconciled()) {
+            const int removed = library_manager_->last_scan_removed();
+            const int merged  = library_manager_->last_scan_merged();
+            const int missing = static_cast<int>(library_manager_->missing_roots().size());
+            if (removed > 0 || merged > 0) {
+                text = tr("Library refreshed: %1 stale removed, %2 duplicates merged")
+                           .arg(removed)
+                           .arg(merged);
+            } else if (missing > 0) {
+                text = tr("Library refreshed: %1 root(s) unavailable, entries kept").arg(missing);
+            }
+        }
+        event_bus_->publish(EventBus::Topic::NotificationShown,
+                            AppNotification{AppNotification::Level::Info, text, 5000});
     });
     if (library_manager_->initialize(data_dir + "/library.db")) {
         library_manager_->start_scan();

@@ -112,6 +112,17 @@ thirdparty/
 ### 3.5 主题系统
 `ThemeManager` + `WusicProxyStyle` (QStyle 渲染, 非 QSS) . 外部主题通过实现 `IThemePlugin` (`include/plugin/` 对外接口) 编译为 `.so` 放入 `plugins/themes/`. 详见 [`THEME_SYSTEM.md`](THEME_SYSTEM.md).
 
+### 3.6 音乐库增量扫描与刷新对账
+- 扫描在 worker 线程执行并分批回报; 快照 (`LibrarySnapshot`: 路径 → size/mtime/TrackId) 由 `LibraryManager` 在主线程采集
+- 扫描请求串行化: 同一时刻只跑一轮, 期间到达的请求在结束后用最新快照续跑, 避免过期快照把未变化的文件当"新增"重写条目 (TrackId 漂移)
+- 两种模式:
+  - **增量** (`scan_folder`, 文件监视器/新增目录): 磁盘上消失的文件发 `Missing`, 只标灰不删除
+  - **全量对账** (`start_scan`, 刷新媒体库/启动/定时): 磁盘上消失且根目录可用的条目发 `Removed` → 内存与 SQLite 一并删除; 若库中仍存在同源 (size/mtime/后缀一致, 同名优先) 的存活条目, 视为历史重复, 同时 emit `sgn_track_merged` 让播放列表把引用改指存活条目后再删旧行
+- 变化分类: `Added` / `Modified` (保留 TrackId) / `Moved` (旧路径消失且新文件同源, 保留 TrackId) / `Missing` / `Removed`
+- `Moved`/`Removed` 的 SQLite 写入见 `LibraryRepo::move_track` / `remove_tracks` (单事务; 批量清理复用预编译语句)
+- 快照携带 `missing` 标记: 文件恢复后即使大小/mtime 未变也会重新上报并清除缺失标记 (否则重命名往返后条目会永久标灰)
+- **根目录缺失独立标注**: 根目录不存在, 或本次扫不到音频而库内仍有该根下曲目 (典型: 外置盘未挂载、挂载点目录仍在但为空) → 该根标记为缺失 (`watched_folders.missing`, 内存侧 `LibraryManager::missing_roots()`), 其曲目既不做缺失标记也不删除, 等根恢复后再对账
+
 ## 4. 命名约定
 
 | 类别                          | 约定                     | 示例                                      |
