@@ -16,7 +16,7 @@
 #include <QVariant>
 #include <QVector>
 
-class PlaylistViewModel : public QAbstractItemModel
+class PlaylistViewModel : public QAbstractItemModel, public IColumnEditable
 {
     Q_OBJECT
 
@@ -101,12 +101,17 @@ public:
 
     const Playlist& resolve_playlist();
 
-    /* ==== Dynamic Column Management ==== */
-    void insert_column(int index, const TableColumn& column);
-    void remove_column(int index);
-    void rename_column(int index, const QString& new_name);
+    /* ==== Dynamic Column Management (IColumnEditable) ==== */
+    void insert_column(int index, const TableColumn& column) override;
+    void remove_column(int index) override;
+    void rename_column(int index, const QString& new_name) override;
     void set_columns(const QVector<TableColumn>& columns);
-    [[nodiscard]] const QVector<TableColumn>& get_columns() const;
+    [[nodiscard]] const QVector<TableColumn>& get_columns() const override;
+    /// 第 0 列是"正在播放"标识(NotSorted), 不允许插入到它之前或被删除
+    [[nodiscard]] int pinned_column_count() const override
+    {
+        return 1;
+    }
 
     /* ==== 播放顺序辅助（用于Player） ==== */
     [[nodiscard]] QVector<EntryId> generate_group_shuffle_queue();

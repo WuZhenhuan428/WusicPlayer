@@ -1,8 +1,16 @@
 #include "view/playlist/playlist_widgets.h"
 
 #include "core/utils/font.hpp"
+
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QLineEdit>
-#include <limits>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace
 {
@@ -107,18 +115,38 @@ WSortTypeSetDialog::WSortTypeSetDialog(QWidget* parent) : QDialog(parent)
 
 // ==== WInsertColumnDialog ==== //
 
+namespace
+{
+/// 可插入的列字段: 显示名(随语言) + 排序字段。
+/// 注意: 字段值直接取自 SortType, 不能依赖显示文本反查(文本会被翻译)。
+QVector<QPair<QString, SortType>> column_type_items()
+{
+    return {
+        {WInsertColumnDialog::tr("Title"), SortType::Title},
+        {WInsertColumnDialog::tr("Artist"), SortType::Artist},
+        {WInsertColumnDialog::tr("Album"), SortType::Album},
+        {WInsertColumnDialog::tr("Album Artist"), SortType::AlbumArtist},
+        {WInsertColumnDialog::tr("Genre"), SortType::Genre},
+        {WInsertColumnDialog::tr("Composer"), SortType::Composer},
+        {WInsertColumnDialog::tr("Year"), SortType::Year},
+        {WInsertColumnDialog::tr("Track"), SortType::TrackNumber},
+        {WInsertColumnDialog::tr("Disc"), SortType::DiscNumber},
+        {WInsertColumnDialog::tr("Duration"), SortType::Duration},
+        {WInsertColumnDialog::tr("Bitrate"), SortType::Bitrate},
+        {WInsertColumnDialog::tr("Filename"), SortType::Filename},
+        {WInsertColumnDialog::tr("Directory"), SortType::Directory},
+    };
+}
+} // namespace
+
 WInsertColumnDialog::WInsertColumnDialog(const QString& title, QWidget* parent) : QDialog(parent)
 {
     this->setWindowTitle(title);
-    QVector<QString> types = {
-        tr("title"),    tr("artist"),   tr("album"),     tr("album artist"), tr("genre"),
-        tr("composer"), tr("year"),     tr("date"),      tr("track"),        tr("disc"),
-        tr("bitrate"),  tr("filename"), tr("directory"),
-    };
+
     // index
     lb_index_ = new QLabel(tr("Index:"));
     le_index_ = new QLineEdit(this);
-    le_index_->setText("1");
+    le_index_->setText(QString::number(min_index_));
     hbl_index_ = new QHBoxLayout();
     hbl_index_->addWidget(lb_index_);
     hbl_index_->addWidget(le_index_);
@@ -131,12 +159,15 @@ WInsertColumnDialog::WInsertColumnDialog(const QString& title, QWidget* parent) 
     hbl_title_->addWidget(le_title_);
 
     // choose type
-    lb_type_ = new QLabel(tr("Type:"));
-    cb_type_ = new QComboBox();
-    cb_type_->addItems(types);
+    lb_type_  = new QLabel(tr("Type:"));
+    cb_type_  = new QComboBox();
     hbl_type_ = new QHBoxLayout();
     hbl_type_->addWidget(lb_type_);
     hbl_type_->addWidget(cb_type_);
+
+    for (const auto& [label, type] : column_type_items()) {
+        cb_type_->addItem(label, static_cast<int>(type));
+    }
 
     // button
     btn_ok_     = new QPushButton(tr("OK"));
@@ -146,8 +177,8 @@ WInsertColumnDialog::WInsertColumnDialog(const QString& title, QWidget* parent) 
     hbl_btn_->addWidget(btn_ok_);
     hbl_btn_->addWidget(btn_cancel_);
 
-    // hint
-    lb_hint_  = new QLabel(tr("Do not modify the index manually"));
+    // hint(索引可手动指定, 这里只提示允许范围)
+    lb_hint_  = new QLabel(this);
 
     // main layout
     vbl_main_ = new QVBoxLayout();
@@ -159,27 +190,21 @@ WInsertColumnDialog::WInsertColumnDialog(const QString& title, QWidget* parent) 
     vbl_main_->addLayout(hbl_btn_);
     this->setLayout(vbl_main_);
 
-    connect(cb_type_, &QComboBox::currentTextChanged, this,
-            [this](const QString& str) { this->le_title_->setText(str); });
+    connect(cb_type_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (cb_type_ != nullptr && le_title_ != nullptr) {
+            this->le_title_->setText(cb_type_->itemText(index));
+        }
+    });
+    this->le_title_->setText(cb_type_->itemText(cb_type_->currentIndex()));
+    update_hint();
 
     connect(btn_ok_, &QPushButton::clicked, this, [this]() {
         bool ok         = false;
-        qlonglong value = le_index_ ? le_index_->text().toLongLong(&ok) : 0;
-        if (!ok || value <= 0) {
-            QMessageBox::warning(this, tr("Invalid index"),
-                                 tr("Index must be a positive integer (not 0)."));
-            return;
-        }
-        if (value > std::numeric_limits<int>::max()) {
-            QMessageBox::warning(this, tr("Invalid index"), tr("Index is too large."));
-            return;
-        }
-        int int_value = static_cast<int>(value);
-        if (max_index_ > 0 && int_value > max_index_) {
-            QMessageBox::warning(this, tr("Invalid index"),
-                                 tr("Index is out of range. Clamped to max."));
-            le_index_->setText(QString::number(max_index_));
-            accept();
+        qlonglong value = le_index_ ? le_index_->text().toLongLong(&ok) : -1;
+        if (!ok || value < min_index_ || value > max_index_) {
+            QMessageBox::warning(
+                this, tr("Invalid index"),
+                tr("Index must be within %1 .. %2.").arg(min_index_).arg(max_index_));
             return;
         }
         accept();
@@ -187,30 +212,47 @@ WInsertColumnDialog::WInsertColumnDialog(const QString& title, QWidget* parent) 
     connect(btn_cancel_, &QPushButton::clicked, this, &QDialog::reject);
 }
 
-void WInsertColumnDialog::set_index(int index)
+void WInsertColumnDialog::update_hint()
 {
-    if (le_index_) {
-        le_index_->setText(QString::number(index));
+    if (lb_hint_ != nullptr) {
+        lb_hint_->setText(tr("Allowed index range: %1 .. %2").arg(min_index_).arg(max_index_));
     }
 }
 
-void WInsertColumnDialog::set_max_index(int index)
+void WInsertColumnDialog::set_index(int index)
 {
-    max_index_ = index;
+    if (le_index_) {
+        const int clamped = std::clamp(index, min_index_, max_index_);
+        le_index_->setText(QString::number(clamped));
+    }
+}
+
+void WInsertColumnDialog::set_index_range(int min_index, int max_index)
+{
+    min_index_ = std::max(0, min_index);
+    max_index_ = std::max(min_index_, max_index);
+    update_hint();
 }
 
 int WInsertColumnDialog::index() const
 {
     bool ok   = false;
-    int value = le_index_ ? le_index_->text().toInt(&ok) : 0;
-    return ok ? value : 0;
+    int value = le_index_ ? le_index_->text().toInt(&ok) : -1;
+    if (!ok) {
+        return min_index_;
+    }
+    return std::clamp(value, min_index_, max_index_);
 }
 
 TableColumn WInsertColumnDialog::get_rule()
 {
     TableColumn retval;
     retval.header_name = le_title_->text();
-    retval.sort_type   = gMapStrToSorttype.value(cb_type_->currentText(), SortType::NotSorted);
+    if (cb_type_ != nullptr && cb_type_->currentIndex() >= 0) {
+        retval.sort_type = static_cast<SortType>(cb_type_->currentData().toInt());
+    } else {
+        retval.sort_type = SortType::NotSorted;
+    }
     return retval;
 }
 
@@ -221,7 +263,7 @@ WColumnIndexDialog::WColumnIndexDialog(const QString& title, const QString& prom
     setWindowTitle(title);
     lb_prompt_ = new QLabel(prompt);
     txt_index_ = new QLineEdit(this);
-    txt_index_->setText("1");
+    txt_index_->setText(QString::number(min_index_));
     hbl_index_ = new QHBoxLayout();
     hbl_index_->addWidget(lb_prompt_);
     hbl_index_->addWidget(txt_index_);
@@ -233,7 +275,7 @@ WColumnIndexDialog::WColumnIndexDialog(const QString& title, const QString& prom
     hbl_btn_->addWidget(btn_ok_);
     hbl_btn_->addWidget(btn_cancel_);
 
-    lb_hint_  = new QLabel(tr("Do not modify the index manually"));
+    lb_hint_  = new QLabel(this);
 
     vbl_main_ = new QVBoxLayout();
     vbl_main_->addLayout(hbl_index_);
@@ -241,25 +283,15 @@ WColumnIndexDialog::WColumnIndexDialog(const QString& title, const QString& prom
     vbl_main_->addLayout(hbl_btn_);
     vbl_main_->addWidget(lb_hint_);
     setLayout(vbl_main_);
+    update_hint();
 
     connect(btn_ok_, &QPushButton::clicked, this, [this]() {
         bool ok         = false;
-        qlonglong value = txt_index_ ? txt_index_->text().toLongLong(&ok) : 0;
-        if (!ok || value <= 0) {
-            QMessageBox::warning(this, tr("Invalid index"),
-                                 tr("Index must be a positive integer (not 0)."));
-            return;
-        }
-        if (value > std::numeric_limits<int>::max()) {
-            QMessageBox::warning(this, tr("Invalid index"), tr("Index is too large."));
-            return;
-        }
-        int int_value = static_cast<int>(value);
-        if (max_index_ > 0 && int_value > max_index_) {
-            QMessageBox::warning(this, tr("Invalid index"),
-                                 tr("Index is out of range. Clamped to max."));
-            txt_index_->setText(QString::number(max_index_));
-            accept();
+        qlonglong value = txt_index_ ? txt_index_->text().toLongLong(&ok) : -1;
+        if (!ok || value < min_index_ || value > max_index_) {
+            QMessageBox::warning(
+                this, tr("Invalid index"),
+                tr("Index must be within %1 .. %2.").arg(min_index_).arg(max_index_));
             return;
         }
         accept();
@@ -267,21 +299,34 @@ WColumnIndexDialog::WColumnIndexDialog(const QString& title, const QString& prom
     connect(btn_cancel_, &QPushButton::clicked, this, &QDialog::reject);
 }
 
-void WColumnIndexDialog::set_index(int index)
+void WColumnIndexDialog::update_hint()
 {
-    if (txt_index_) {
-        txt_index_->setText(QString::number(index));
+    if (lb_hint_ != nullptr) {
+        lb_hint_->setText(tr("Allowed index range: %1 .. %2").arg(min_index_).arg(max_index_));
     }
 }
 
-void WColumnIndexDialog::set_max_index(int index)
+void WColumnIndexDialog::set_index(int index)
 {
-    max_index_ = index;
+    if (txt_index_) {
+        const int clamped = std::clamp(index, min_index_, max_index_);
+        txt_index_->setText(QString::number(clamped));
+    }
+}
+
+void WColumnIndexDialog::set_index_range(int min_index, int max_index)
+{
+    min_index_ = std::max(0, min_index);
+    max_index_ = std::max(min_index_, max_index);
+    update_hint();
 }
 
 int WColumnIndexDialog::index() const
 {
     bool ok   = false;
-    int value = txt_index_ ? txt_index_->text().toInt(&ok) : 0;
-    return ok ? value : 0;
+    int value = txt_index_ ? txt_index_->text().toInt(&ok) : -1;
+    if (!ok) {
+        return min_index_;
+    }
+    return std::clamp(value, min_index_, max_index_);
 }

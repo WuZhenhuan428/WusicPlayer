@@ -47,18 +47,30 @@
 | 拖动 (单选/多选) | 拖到播放列表树 -> **复制到目标列表** |
 
 ### 右键菜单
-- **单选**: `Play` / `Remove` / `Remove Missing Tracks` / `Add to Playlist...` / `Open in file explorer` / `Property`
-- **多选**: `Remove Selected` / `Add to Playlist...`
-- **表头**: `Insert Column Here` / `Remove This Column`
-- 分组节点前有展开/收起箭头 (组节点本身不提供曲目操作) 
+- **单选**: `Copy` / `Play` / `Remove` / `Remove Missing Tracks` / `Add to Playlist...` / `Open in file explorer` / `Property`
+- **多选**: `Copy` / `Remove Selected` / `Add to Playlist...`
+- **分组节点**: `Copy` (复制组标题; 组节点不提供曲目操作)
+- **表头**: `Insert Column` / `Rename` / `Remove`
+  - 插入对话框可选字段: Title / Artist / Album / Album Artist / Genre / Composer / Year /
+    Track / Disc / Duration / Bitrate / Filename / Directory
+  - 第 0 列是"正在播放"标识(`>`), **固定不可删除**, 也不允许插入到它之前(索引从 1 开始)
+  - 索引即插入位置(可手动填写, 对话框会显示允许范围)
+- 分组节点前有展开/收起箭头; 组标题跨列显示, 不受列宽限制
 
 ## 4. 媒体库浏览
 
-- 顶部: 分类下拉 (艺术家/专辑/流派/文件夹/年份/无) + 搜索框 + 配置按钮
+- 顶部: 分类下拉 (艺术家/专辑/流派/文件夹/年份/无/自定义 DSL) + 配置按钮 + 搜索框
+  - 选中 `Custom (DSL)...` 直接弹出 DSL 编辑框; 编辑框会保留上次输入的内容 (含未应用的草稿)
+- 列表: 组标题跨列显示 (与播放列表一致), 不受列宽裁切
 - **双击**: 曲目 -> 直接播放；分组节点 -> 展开/折叠
 
 ### 右键菜单 (曲目或分组上) 
-`Play` / `Add to Playlist...` / `Refresh Library`
+`Copy` (复制当前位置文本) / `Play` / `Add to Playlist...` / `Refresh Library`
+
+### 表头
+- 右键表头: `Insert Column` / `Rename` / `Remove` — 与播放列表歌曲表使用同一套列编辑方式
+- 没有固定列, 索引可从 0 开始(即插到最前面); 允许范围显示在对话框中
+- 列定义(名称/字段)、列宽、顺序随配置持久化
 
 > **Refresh Library = 全量对账**: 重新扫描所有监控目录, 补全新增曲目, 从数据库清理磁盘上已不存在的条目,
 > 并把"同一文件新旧两条记录"的历史重复合并成一条(播放列表引用自动跟随)。
@@ -84,6 +96,9 @@
   - 输入 `ost` (子串) 也能命中
 - 多词: 空格分隔，全部命中 (AND)
 - 双击结果 -> 直接播放
+
+### 搜索结果
+- 右键结果行 -> `Copy` (复制当前位置文本)
 
 ### 播放列表内搜索 (Ctrl+F)
 - 独立浮动窗口，搜索当前播放列表 (内存索引，实时过滤)

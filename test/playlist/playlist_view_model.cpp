@@ -122,3 +122,60 @@ TEST_CASE("PlaylistViewModel: 行级移除不重置模型", "[playlist][view_mod
     QCoreApplication::processEvents();
     QDir(cacheRoot).removeRecursively();
 }
+
+TEST_CASE("PlaylistViewModel: 表头列编辑", "[playlist][view_model]")
+{
+    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+                              QStringLiteral("/playlists");
+    QDir(cacheRoot).removeRecursively();
+
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("a.mp3"));
+    QFile f(path);
+    CHECK(f.open(QIODevice::WriteOnly));
+    f.write("x");
+    f.close();
+
+    PlaylistRepo repo;
+    const PlaylistId pid = repo.create_list();
+    auto pl              = repo.find_playlist_by_id(pid);
+    REQUIRE(pl != nullptr);
+
+    Track t         = Track::from_filepath(path);
+    t.meta.title    = QStringLiteral("A");
+    t.meta.album    = QStringLiteral("Album");
+    t.meta.is_valid = true;
+    pl->add_track_object(t);
+    repo.save_list_to_cache(pl);
+
+    PlaylistViewModel vm(&repo);
+    vm.set_playlist(pid);
+    wait_until([&] { return vm.rowCount(QModelIndex()) == 1; });
+    REQUIRE(vm.rowCount(QModelIndex()) == 1);
+
+    // 第 0 列是"正在播放"标识列, 固定不可删/不可插入到其之前
+    CHECK(vm.pinned_column_count() == 1);
+    const auto before = vm.get_columns();
+    CHECK(before.at(0).sort_type == SortType::NotSorted);
+    vm.remove_column(0);
+    CHECK(vm.get_columns().size() == before.size());
+
+    // 插入的列必须真的带数据(不能因字段解析失败而显示空白)
+    const int duration_idx = static_cast<int>(vm.get_columns().size());
+    vm.insert_column(duration_idx, TableColumn{QStringLiteral("Len"), SortType::Duration});
+    CHECK(vm.columnCount() == duration_idx + 1);
+    CHECK(vm.headerData(duration_idx, Qt::Horizontal, Qt::DisplayRole).toString() == "Len");
+    const QString duration_text = vm.data(vm.index(0, duration_idx), Qt::DisplayRole).toString();
+    CHECK(duration_text.contains(':'));
+
+    vm.insert_column(1, TableColumn{QStringLiteral("Name"), SortType::Title});
+    CHECK(vm.data(vm.index(0, 1), Qt::DisplayRole).toString() == QStringLiteral("A"));
+
+    // 重命名列刷新表头
+    vm.rename_column(1, QStringLiteral("Renamed"));
+    CHECK(vm.headerData(1, Qt::Horizontal, Qt::DisplayRole).toString() == "Renamed");
+
+    QCoreApplication::processEvents();
+    QDir(cacheRoot).removeRecursively();
+}

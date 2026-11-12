@@ -2,11 +2,13 @@
 
 #include "model/library/library_manager.h"
 #include "model/playback_queue/playback_queue_service.h"
+#include "view/common/view_menus.h"
 #include "view/playlist/playlist_widgets.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QLineEdit>
 #include <QMenu>
@@ -17,6 +19,7 @@
 #include <QTreeView>
 #include <QVBoxLayout>
 
+#include <functional>
 #include <utility>
 
 namespace
@@ -42,9 +45,6 @@ void LibraryBrowserWidget::init_ui()
     cb_grouping_->addItem(tr("None"), std::to_underlying(LibraryGrouping::None));
     cb_grouping_->addItem(tr("Custom (DSL)..."), kCustomGroupingData);
 
-    btn_settings_ = new QPushButton(tr("Settings"));
-    btn_settings_->setToolTip(tr("Custom grouping rules (DSL)"));
-
     btn_config_ = new QPushButton(tr("Configure"));
     btn_config_->setToolTip(
         tr("Goto Settings->Library (the only entrance of setting library paths)"));
@@ -53,7 +53,6 @@ void LibraryBrowserWidget::init_ui()
     top->setContentsMargins(0, 0, 0, 0);
     top->setSpacing(2);
     top->addWidget(cb_grouping_, 1);
-    top->addWidget(btn_settings_);
     top->addWidget(btn_config_);
 
     le_keyword_ = new QLineEdit;
@@ -68,6 +67,8 @@ void LibraryBrowserWidget::init_ui()
     tree_->setDragEnabled(true);
     tree_->setDragDropMode(QAbstractItemView::DragOnly);
     tree_->setContextMenuPolicy(Qt::CustomContextMenu);
+    tree_->header()->setContextMenuPolicy(Qt::CustomContextMenu);
+    tree_->header()->setSectionsMovable(true);
     tree_->header()->setStretchLastSection(true);
     tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -83,6 +84,7 @@ void LibraryBrowserWidget::init_ui()
 
     model_ = new LibraryBrowseModel(nullptr, this);
     tree_->setModel(model_);
+    apply_group_span();
 
     tim_input_ = new QTimer(this);
     tim_input_->setSingleShot(true);
@@ -101,10 +103,17 @@ void LibraryBrowserWidget::init_connections()
     });
     connect(btn_config_, &QPushButton::clicked, this,
             &LibraryBrowserWidget::sgn_open_library_settings_requested);
-    connect(btn_settings_, &QPushButton::clicked, this, &LibraryBrowserWidget::open_dsl_dialog);
     connect(tree_, &QTreeView::doubleClicked, this, &LibraryBrowserWidget::on_double_clicked);
     connect(tree_, &QTreeView::customContextMenuRequested, this,
             &LibraryBrowserWidget::call_tree_context_menu);
+    connect(tree_->header(), &QHeaderView::customContextMenuRequested, this,
+            &LibraryBrowserWidget::show_header_context_menu);
+    // 重建 / 列变更后重新标记组标题跨列(跨列信息由视图保存, 不随模型保留)
+    connect(model_, &QAbstractItemModel::modelReset, this, &LibraryBrowserWidget::apply_group_span);
+    connect(model_, &QAbstractItemModel::columnsInserted, this,
+            &LibraryBrowserWidget::apply_group_span);
+    connect(model_, &QAbstractItemModel::columnsRemoved, this,
+            &LibraryBrowserWidget::apply_group_span);
 }
 
 void LibraryBrowserWidget::set_playlist_list_provider(PlaylistListProvider provider)
@@ -145,9 +154,13 @@ void LibraryBrowserWidget::open_dsl_dialog()
         return;
     }
     WSortTypeSetDialog dlg(this);
-    dlg.set_text(model_->dsl_source()); // 预填当前 DSL(若有)
-    if (dlg.exec() == QDialog::Accepted) {
-        model_->set_dsl_grouping(dlg.get_text()); // 空文本 → 清除 DSL
+    // 预填 DSL 草稿(未应用/未通过校验的内容也保留), 首次打开则用当前生效规则
+    dlg.set_text(dsl_draft_.isEmpty() ? model_->dsl_source() : dsl_draft_);
+    const int result = dlg.exec();
+    // 无论确定与否都记住文本: 下次打开继续编辑, 而不是从空开始
+    dsl_draft_       = dlg.get_text();
+    if (result == QDialog::Accepted) {
+        model_->set_dsl_grouping(dsl_draft_); // 空文本 → 清除 DSL
         if (!model_->dsl_error().isEmpty()) {
             QMessageBox::warning(this, tr("DSL Error"), model_->dsl_error());
         }
@@ -203,12 +216,36 @@ void LibraryBrowserWidget::load_from_json(const QJsonObject& json)
         model_->set_keyword(keyword);
     }
 
+    // 列定义(名称/字段;先于表头状态恢复, 因为表头状态依赖列数)
+    if (model_ != nullptr) {
+        const QJsonArray cols = obj.value("columns").toArray();
+        if (!cols.isEmpty()) {
+            QVector<TableColumn> columns;
+            columns.reserve(cols.size());
+            for (const auto& v : cols) {
+                const QJsonObject c = v.toObject();
+                const QString type  = c.value("type").toString();
+                TableColumn column;
+                column.header_name = c.value("name").toString();
+                column.sort_type   = type.isEmpty()
+                                         ? SortType::NotSorted
+                                         : gMapStrToSorttype.value(type, SortType::NotSorted);
+                columns.push_back(column);
+            }
+            model_->set_columns(columns);
+        }
+    }
+
+    // DSL 草稿(未应用的自定义规则文本)
+    dsl_draft_ = obj.value("dsl_draft").toString();
+
     // 树表头状态(列宽/顺序/可见性)
     const QByteArray state =
         QByteArray::fromBase64(obj.value("tree_header_state").toString().toUtf8());
     if (!state.isEmpty()) {
         tree_->header()->restoreState(state);
     }
+    apply_group_span();
 }
 
 QJsonObject LibraryBrowserWidget::save_to_json()
@@ -216,8 +253,30 @@ QJsonObject LibraryBrowserWidget::save_to_json()
     QJsonObject obj;
     obj["grouping"] =
         static_cast<int>(model_ != nullptr ? model_->grouping() : LibraryGrouping::Artist);
-    obj["keyword"]           = le_keyword_->text();
-    obj["dsl_grouping"]      = (model_ != nullptr) ? model_->dsl_source() : QString();
+    obj["keyword"]      = le_keyword_->text();
+    obj["dsl_grouping"] = (model_ != nullptr) ? model_->dsl_source() : QString();
+    // 草稿为空时回落到已生效规则, 保证下次打开仍有内容
+    obj["dsl_draft"]    = dsl_draft_.isEmpty() ? obj["dsl_grouping"].toString() : dsl_draft_;
+
+    QJsonArray cols;
+    if (model_ != nullptr) {
+        for (const TableColumn& column : model_->get_columns()) {
+            QJsonObject c;
+            c["name"] = column.header_name;
+            // 反查字段名(SortType → DSL 属性名), 供下次启动还原; 空串 = NotSorted
+            QString type;
+            for (auto it = gMapStrToSorttype.constBegin(); it != gMapStrToSorttype.constEnd();
+                 ++it) {
+                if (it.value() == column.sort_type) {
+                    type = it.key();
+                    break;
+                }
+            }
+            c["type"] = type;
+            cols.append(c);
+        }
+    }
+    obj["columns"]           = cols;
     obj["tree_header_state"] = QString::fromUtf8(tree_->header()->saveState().toBase64());
     return obj;
 }
@@ -260,8 +319,8 @@ void LibraryBrowserWidget::call_tree_context_menu(const QPoint& pos)
     if (model_ == nullptr) {
         return;
     }
-    const QModelIndex index = tree_->indexAt(pos);
-    if (!index.isValid()) {
+    const QModelIndex clicked = tree_->indexAt(pos);
+    if (!clicked.isValid()) {
         return; // 不提供背景右键
     }
     // 收集右键行(或多选集合)对应的库曲目;组节点展开为该组全部
@@ -269,49 +328,80 @@ void LibraryBrowserWidget::call_tree_context_menu(const QPoint& pos)
     if (tree_->selectionModel()) {
         rows = tree_->selectionModel()->selectedRows(0);
     }
-    if (!rows.contains(index)) {
-        rows = {index};
+    if (!rows.contains(clicked)) {
+        rows = {clicked};
     }
     const QVector<TrackId> tids = model_->collect_track_ids(rows);
-    if (tids.isEmpty()) {
-        return;
-    }
 
     QMenu menu(this);
-    QAction* act_play    = menu.addAction(tr("&Play"));
-    QAction* act_add_sub = menu.addAction(tr("Add to Playlist...")); // 占位,下转为子菜单
-    menu.addSeparator();
-    QAction* act_refresh = menu.addAction(tr("&Refresh Library"));
+    // 复制: 父级(分组)与子级(曲目)均可用, 取当前位置单元格文本
+    view_menus::add_copy_action(&menu, clicked, this);
 
-    connect(act_play, &QAction::triggered, this, [this, tids]() {
-        if (queue_svc_ != nullptr) {
-            for (const TrackId& tid : tids) {
-                queue_svc_->play_library_track(tid);
+    if (!tids.isEmpty()) {
+        menu.addSeparator();
+        QAction* act_play    = menu.addAction(tr("&Play"));
+        QAction* act_add_sub = menu.addAction(tr("Add to Playlist...")); // 占位,下转为子菜单
+        menu.addSeparator();
+        QAction* act_refresh = menu.addAction(tr("&Refresh Library"));
+
+        connect(act_play, &QAction::triggered, this, [this, tids]() {
+            if (queue_svc_ != nullptr) {
+                for (const TrackId& tid : tids) {
+                    queue_svc_->play_library_track(tid);
+                }
+            } else if (tids.size() == 1) {
+                emit sgn_play_requested(tids.first());
             }
-        } else if (tids.size() == 1) {
-            emit sgn_play_requested(tids.first());
-        }
-    });
-    connect(act_refresh, &QAction::triggered, this,
-            &LibraryBrowserWidget::sdn_refresh_library_requested);
+        });
+        connect(act_refresh, &QAction::triggered, this,
+                &LibraryBrowserWidget::sdn_refresh_library_requested);
 
-    // Add to Playlist 子菜单(替换占位项)
-    if (playlist_provider_) {
-        const auto lists = playlist_provider_();
-        if (!lists.isEmpty()) {
-            menu.removeAction(act_add_sub);
-            auto* sub = menu.addMenu(tr("Add to Playlist..."));
-            for (const auto& [pid, name] : lists) {
-                QAction* act = sub->addAction(name);
-                connect(act, &QAction::triggered, this,
-                        [this, pid, tids]() { emit sgn_add_tracks_to_playlist(pid, tids); });
+        // Add to Playlist 子菜单(替换占位项)
+        if (playlist_provider_) {
+            const auto lists = playlist_provider_();
+            if (!lists.isEmpty()) {
+                menu.removeAction(act_add_sub);
+                auto* sub = menu.addMenu(tr("Add to Playlist..."));
+                for (const auto& [pid, name] : lists) {
+                    QAction* act = sub->addAction(name);
+                    connect(act, &QAction::triggered, this,
+                            [this, pid, tids]() { emit sgn_add_tracks_to_playlist(pid, tids); });
+                }
+            } else {
+                act_add_sub->setEnabled(false);
             }
         } else {
             act_add_sub->setEnabled(false);
         }
-    } else {
-        act_add_sub->setEnabled(false);
     }
 
     menu.exec(tree_->viewport()->mapToGlobal(pos));
+}
+
+void LibraryBrowserWidget::show_header_context_menu(const QPoint& pos)
+{
+    if (model_ == nullptr) {
+        return;
+    }
+    view_menus::exec_column_edit_menu(this, tree_->header(), model_, pos);
+}
+
+void LibraryBrowserWidget::apply_group_span()
+{
+    if (model_ == nullptr || tree_ == nullptr) {
+        return;
+    }
+    // 组行跨列显示组名 + 计数, 不受第 0 列宽度限制(与播放列表的分组行一致)
+    std::function<void(const QModelIndex&)> walk = [&](const QModelIndex& parent) {
+        const int rows = model_->rowCount(parent);
+        for (int row = 0; row < rows; ++row) {
+            const QModelIndex idx = model_->index(row, 0, parent);
+            if (!idx.isValid() || !model_->hasChildren(idx)) {
+                continue;
+            }
+            tree_->setFirstColumnSpanned(row, parent, true);
+            walk(idx);
+        }
+    };
+    walk(QModelIndex());
 }

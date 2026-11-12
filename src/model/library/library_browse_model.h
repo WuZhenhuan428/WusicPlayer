@@ -34,7 +34,7 @@ enum class LibraryGrouping
  *
  * 依赖 LibraryManager(非拥有,可空);监听 sgn_library_changed 自动刷新。
  */
-class LibraryBrowseModel : public QAbstractItemModel
+class LibraryBrowseModel : public QAbstractItemModel, public IColumnEditable
 {
     Q_OBJECT
 public:
@@ -77,6 +77,13 @@ public:
     // 后注入数据源(非拥有,可空);切换时保留当前分组/关键字并重建
     void set_library(LibraryManager* lib);
 
+    /* ==== Dynamic Column Management (IColumnEditable) ==== */
+    void insert_column(int index, const TableColumn& column) override;
+    void remove_column(int index) override;
+    void rename_column(int index, const QString& new_name) override;
+    void set_columns(const QVector<TableColumn>& columns);
+    [[nodiscard]] const QVector<TableColumn>& get_columns() const override;
+
     // 非拥有:返回内部容器引用,仅本次调用内有效
     [[nodiscard]] LibraryManager* library() const
     {
@@ -112,6 +119,7 @@ private:
         QVector<std::shared_ptr<const LibraryTrack>> tracks;
     };
 
+    void init_default_columns();
     void rebuild();
     [[nodiscard]] QString group_key(const LibraryTrack& lt) const;
     void sort_tracks(QVector<std::shared_ptr<const LibraryTrack>>& tracks);
@@ -119,6 +127,7 @@ private:
 
     LibraryManager* lib_      = nullptr; // 非拥有
     LibraryGrouping grouping_ = LibraryGrouping::Artist;
+    QVector<TableColumn> columns_;
     QString keyword_;
     QVector<Group> groups_;
 

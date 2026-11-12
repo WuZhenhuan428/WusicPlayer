@@ -1,14 +1,13 @@
 #include "view/song_table/song_table_view.h"
 
 #include "model/playlist/playlist_view_model.h"
-#include "view/playlist/playlist_widgets.h"
+#include "view/common/view_menus.h"
 
 #include <QDesktopServices>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileInfo>
 #include <QHeaderView>
-#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -192,14 +191,26 @@ QHeaderView* SongTableView::tree_header() const
 
 void SongTableView::call_song_context_menu(const QPoint& pos)
 {
-    QModelIndex index = tree_view_->indexAt(pos);
-    if (!index.isValid()) {
+    const QModelIndex clicked = tree_view_->indexAt(pos);
+    if (!clicked.isValid()) {
         return;
     }
-    index       = index.sibling(index.row(), 0);
+    QModelIndex index = clicked.sibling(clicked.row(), 0);
 
-    auto* model = qobject_cast<PlaylistViewModel*>(tree_view_->model());
+    auto* model       = qobject_cast<PlaylistViewModel*>(tree_view_->model());
     if (!model) {
+        return;
+    }
+
+    // 组节点(有子节点):仅提供"复制"(复制组标题),不提供曲目操作
+    auto* first_node = static_cast<Node*>(index.internalPointer());
+    if (first_node == nullptr) {
+        return;
+    }
+    if (first_node->id.is_null()) {
+        QMenu group_menu(this);
+        view_menus::add_copy_action(&group_menu, clicked, this);
+        group_menu.exec(tree_view_->viewport()->mapToGlobal(pos));
         return;
     }
 
@@ -225,6 +236,9 @@ void SongTableView::call_song_context_menu(const QPoint& pos)
     }
 
     QMenu menu(this);
+    // 复制当前位置的文本(父级/子级均可用)
+    view_menus::add_copy_action(&menu, clicked, this);
+    menu.addSeparator();
 
     if (selected.size() == 1) {
         // ---- 单选菜单:保持现有功能 + Add to Playlist ----
@@ -294,56 +308,11 @@ void SongTableView::set_playlist_list_provider(PlaylistListProvider provider)
 
 void SongTableView::show_header_context_menu(const QPoint& pos)
 {
-    const int logical_index = tree_header_->logicalIndexAt(pos);
-    QMenu menu(this);
-    QAction* act_insert = menu.addAction(tr("Insert Column"));
-    QAction* act_rename = menu.addAction(tr("Rename"));
-    QAction* act_remove = menu.addAction(tr("Remove"));
-
-    connect(act_insert, &QAction::triggered, this, [this, logical_index]() {
-        auto* my_model = qobject_cast<PlaylistViewModel*>(tree_view_->model());
-        if (!my_model) {
-            return;
-        }
-        WInsertColumnDialog dialog(tr("Insert Column"), this);
-        const int max_index = static_cast<int>(my_model->get_columns().size());
-        dialog.set_max_index(max_index);
-        dialog.set_index(logical_index);
-        if (dialog.exec() == QDialog::Accepted) {
-            TableColumn column = dialog.get_rule();
-            my_model->insert_column(dialog.index(), column);
-        }
-    });
-
-    connect(act_rename, &QAction::triggered, this, [this, logical_index]() {
-        auto* my_model = qobject_cast<PlaylistViewModel*>(tree_view_->model());
-        if (!my_model) {
-            return;
-        }
-        const auto& cols = my_model->get_columns();
-        bool ok          = false;
-        QString new_name = QInputDialog::getText(
-            this, tr("Rename column"), tr("Input new name for this column:"),
-            QLineEdit::EchoMode::Normal, cols[logical_index].header_name, &ok);
-        if (ok && !new_name.isEmpty()) {
-            my_model->rename_column(logical_index, new_name);
-        }
-    });
-
-    connect(act_remove, &QAction::triggered, this, [this, logical_index]() {
-        auto* my_model = qobject_cast<PlaylistViewModel*>(tree_view_->model());
-        if (!my_model) {
-            return;
-        }
-        WColumnIndexDialog dialog(tr("Remove column"), tr("The column index will remove"), this);
-        const int max_index = static_cast<int>(my_model->get_columns().size() - 1);
-        dialog.set_max_index(max_index);
-        dialog.set_index(logical_index);
-        if (dialog.exec() == QDialog::Accepted) {
-            my_model->remove_column(dialog.index());
-        }
-    });
-    menu.exec(tree_header_->mapToGlobal(pos));
+    auto* editable = dynamic_cast<IColumnEditable*>(tree_view_->model());
+    if (editable == nullptr) {
+        return;
+    }
+    view_menus::exec_column_edit_menu(this, tree_header_, editable, pos);
 }
 
 void SongTableView::load_from_json(const QJsonObject& json)

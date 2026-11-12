@@ -758,7 +758,7 @@ void PlaylistViewModel::insert_column(int index, const TableColumn& column)
 
 void PlaylistViewModel::remove_column(int index)
 {
-    if (index < 0 || index >= columns_.size()) {
+    if (index < pinned_column_count() || index >= columns_.size()) {
         return;
     }
     beginRemoveColumns(QModelIndex(), index, index);
@@ -772,6 +772,7 @@ void PlaylistViewModel::rename_column(int index, const QString& new_name)
         return;
     }
     columns_[index].header_name = new_name;
+    emit headerDataChanged(Qt::Horizontal, index, index);
 }
 
 void PlaylistViewModel::set_columns(const QVector<TableColumn>& columns)

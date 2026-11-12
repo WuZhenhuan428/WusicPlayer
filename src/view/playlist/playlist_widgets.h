@@ -80,13 +80,17 @@ public:
     explicit WInsertColumnDialog(const QString& title, QWidget* parent = nullptr);
     TableColumn get_rule();
     void set_index(int index);
-    void set_max_index(int index);
+    /// 允许的索引范围(闭区间); 播放列表首列固定, 因此其最小值可为 1
+    void set_index_range(int min_index, int max_index);
     [[nodiscard]] int index() const;
 
 private:
+    void update_hint();
+
     QLabel* lb_index_        = nullptr;
     QLineEdit* le_index_     = nullptr;
     QHBoxLayout* hbl_index_  = nullptr;
+    int min_index_           = 0;
     int max_index_           = 0;
 
     QLabel* lb_title_        = nullptr;
@@ -113,13 +117,17 @@ public:
     explicit WColumnIndexDialog(const QString& title, const QString& prompt,
                                 QWidget* parent = nullptr);
     void set_index(int index);
-    void set_max_index(int index);
+    /// 允许的索引范围(闭区间); 播放列表首列固定, 因此其最小值可为 1
+    void set_index_range(int min_index, int max_index);
     [[nodiscard]] int index() const;
 
 private:
+    void update_hint();
+
     QLabel* lb_prompt_       = nullptr;
     QLineEdit* txt_index_    = nullptr;
     QHBoxLayout* hbl_index_  = nullptr;
+    int min_index_           = 0;
     int max_index_           = 0;
 
     QPushButton* btn_ok_     = nullptr;

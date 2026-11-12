@@ -4,6 +4,7 @@
 #include "core/config_manager/config_manager.h"
 #include "core/search_types.h"
 #include "model/search_model/search_model.h"
+#include "view/common/view_menus.h"
 
 #include <QAction>
 #include <QHeaderView>
@@ -30,6 +31,7 @@ SearchPanel::SearchPanel(ConfigManager* cfg_mgr, QWidget* parent) :
                       QVariant::fromValue(static_cast<int>(SearchQueryMode::Fuzzy)));
 
     search_result_tree_view_->setSelectionMode(QAbstractItemView::SingleSelection);
+    search_result_tree_view_->setContextMenuPolicy(Qt::CustomContextMenu);
     search_result_tree_view_->setRootIsDecorated(false);
     search_result_tree_view_->setAlternatingRowColors(true);
     search_result_tree_view_->setMinimumWidth(120);
@@ -97,6 +99,8 @@ SearchPanel::SearchPanel(ConfigManager* cfg_mgr, QWidget* parent) :
         connect(search_result_tree_view_->header(), &QHeaderView::customContextMenuRequested, this,
                 &SearchPanel::show_header_context_menu);
     }
+    connect(search_result_tree_view_, &QTreeView::customContextMenuRequested, this,
+            &SearchPanel::show_result_context_menu);
 }
 void SearchPanel::set_search_backend(ISearchBackend* backend)
 {
@@ -144,6 +148,20 @@ void SearchPanel::keyPressEvent(QKeyEvent* event)
     }
 }
 
+void SearchPanel::show_result_context_menu(const QPoint& pos)
+{
+    if (!search_result_tree_view_) {
+        return;
+    }
+    const QModelIndex clicked = search_result_tree_view_->indexAt(pos);
+    if (!clicked.isValid()) {
+        return; // 不提供背景右键
+    }
+    QMenu menu(this);
+    view_menus::add_copy_action(&menu, clicked, this);
+    menu.exec(search_result_tree_view_->viewport()->mapToGlobal(pos));
+}
+
 void SearchPanel::show_header_context_menu(const QPoint& pos)
 {
     if (!search_result_tree_view_ || !search_result_tree_view_->header() || !search_model_) {
@@ -155,7 +173,6 @@ void SearchPanel::show_header_context_menu(const QPoint& pos)
     const int count = search_model_->columnCount();
 
     for (int logical_index = 0; logical_index < count; ++logical_index) {
-
         QString label =
             search_model_->headerData(logical_index, Qt::Horizontal, Qt::DisplayRole).toString();
         if (label.isEmpty()) {
@@ -168,16 +185,22 @@ void SearchPanel::show_header_context_menu(const QPoint& pos)
         action->setChecked(visible);
 
         connect(action, &QAction::toggled, this, [this, logical_index](bool checked) {
-            if (!search_result_tree_view_ || !search_result_tree_view_->header()) {
-                return;
-            }
-
-            QHeaderView* local_header = search_result_tree_view_->header();
-            if (!checked && !has_other_visible_columns(logical_index)) {
-                return;
-            }
-
-            local_header->setSectionHidden(logical_index, !checked);
+            // 推迟到菜单关闭、事件循环回到空闲之后: 在弹出菜单自身的激活流程里
+            // 改变表头几何, 会让部分平台插件在已结束的弹出窗口上继续处理事件
+            QTimer::singleShot(0, this, [this, logical_index, checked]() {
+                if (!search_result_tree_view_ || !search_result_tree_view_->header() ||
+                    !search_model_) {
+                    return;
+                }
+                if (logical_index < 0 || logical_index >= search_model_->columnCount()) {
+                    return;
+                }
+                QHeaderView* local_header = search_result_tree_view_->header();
+                if (!checked && !has_other_visible_columns(logical_index)) {
+                    return;
+                }
+                local_header->setSectionHidden(logical_index, !checked);
+            });
         });
     }
 

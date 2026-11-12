@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QString>
 #include <QUuid>
+#include <QVector>
 
 template <typename Tag>
 class Id
@@ -197,8 +198,32 @@ struct Track
 struct TableColumn
 {
     QString header_name;
-    SortType sort_type;
-    // 0 = Not Sorted (e.g. status icon) or Custom
+    SortType sort_type = SortType::NotSorted; // NotSorted = 状态图标列 / 自定义
+};
+
+/**
+ * @brief 可编辑表头的模型接口: 插入 / 删除 / 重命名列。
+ *
+ * 播放列表(SongTableView)与媒体库浏览(LibraryBrowser)复用同一套表头编辑菜单,
+ * 其模型各自实现本接口。
+ */
+class IColumnEditable
+{
+public:
+    IColumnEditable()                                                     = default;
+    IColumnEditable(const IColumnEditable&)                               = delete;
+    IColumnEditable& operator=(const IColumnEditable&)                    = delete;
+    virtual ~IColumnEditable()                                            = default;
+
+    [[nodiscard]] virtual const QVector<TableColumn>& get_columns() const = 0;
+    virtual void insert_column(int index, const TableColumn& column)      = 0;
+    virtual void remove_column(int index)                                 = 0;
+    virtual void rename_column(int index, const QString& new_name)        = 0;
+    /// 起始固定列数: 前 N 列不参与插入/删除(如播放列表首列的"正在播放"标识)
+    [[nodiscard]] virtual int pinned_column_count() const
+    {
+        return 0;
+    }
 };
 
 static const QHash<QString, SortType> gMapStrToSorttype{

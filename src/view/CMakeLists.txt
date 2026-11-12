@@ -2,6 +2,9 @@ add_library(wusic_view STATIC
     main_window.cpp
     main_window.h
 
+    common/view_menus.cpp
+    common/view_menus.h
+
     library_browser/library_browser_widget.cpp
     library_browser/library_browser_widget.h
 

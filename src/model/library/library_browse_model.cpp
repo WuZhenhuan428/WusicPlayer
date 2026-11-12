@@ -5,6 +5,7 @@
 #include "core/dsl/registry.h"
 #include "core/dsl/track_meta_row.h"
 #include "core/search_types.h"
+#include "core/utils/meta.hpp"
 #include "model/library/library_manager.h"
 
 #include <QCollator>
@@ -74,10 +75,66 @@ QString format_duration(int ms)
 LibraryBrowseModel::LibraryBrowseModel(LibraryManager* lib, QObject* parent) :
     QAbstractItemModel(parent), lib_(lib)
 {
+    init_default_columns();
     if (lib_ != nullptr) {
         connect(lib_, &LibraryManager::sgn_library_changed, this, &LibraryBrowseModel::refresh);
     }
     rebuild();
+}
+
+void LibraryBrowseModel::init_default_columns()
+{
+    columns_ = {
+        {"Title", SortType::Title},
+        {"Artist", SortType::Artist},
+        {"Album", SortType::Album},
+        {"Duration", SortType::Duration},
+    };
+}
+
+void LibraryBrowseModel::insert_column(int index, const TableColumn& column)
+{
+    if (index < 0 || index > columns_.size()) {
+        return;
+    }
+    beginInsertColumns(QModelIndex(), index, index);
+    columns_.insert(index, column);
+    endInsertColumns();
+}
+
+void LibraryBrowseModel::remove_column(int index)
+{
+    // 至少保留一列, 避免模型无可显示内容
+    if (index < 0 || index >= columns_.size() || columns_.size() <= 1) {
+        return;
+    }
+    beginRemoveColumns(QModelIndex(), index, index);
+    columns_.removeAt(index);
+    endRemoveColumns();
+}
+
+void LibraryBrowseModel::rename_column(int index, const QString& new_name)
+{
+    if (index < 0 || index >= columns_.size()) {
+        return;
+    }
+    columns_[index].header_name = new_name;
+    emit headerDataChanged(Qt::Horizontal, index, index);
+}
+
+void LibraryBrowseModel::set_columns(const QVector<TableColumn>& columns)
+{
+    beginResetModel();
+    columns_ = columns;
+    if (columns_.isEmpty()) {
+        init_default_columns();
+    }
+    endResetModel();
+}
+
+const QVector<TableColumn>& LibraryBrowseModel::get_columns() const
+{
+    return columns_;
 }
 
 void LibraryBrowseModel::set_grouping(LibraryGrouping grouping)
@@ -309,7 +366,7 @@ int LibraryBrowseModel::rowCount(const QModelIndex& parent) const
 
 int LibraryBrowseModel::columnCount([[maybe_unused]] const QModelIndex& parent) const
 {
-    return 4; // Title / Artist / Album / Duration
+    return static_cast<int>(columns_.size());
 }
 
 QVariant LibraryBrowseModel::data(const QModelIndex& index, int role) const
@@ -352,18 +409,22 @@ QVariant LibraryBrowseModel::data(const QModelIndex& index, int role) const
     const auto& lt = tracks.at(r);
 
     if (role == Qt::DisplayRole) {
-        switch (col) {
-        case 0:
-            return lt->meta.title.isEmpty() ? lt->meta.filename : lt->meta.title;
-        case 1:
-            return lt->meta.artist;
-        case 2:
-            return lt->meta.album;
-        case 3:
-            return format_duration(lt->duration_ms);
-        default:
-            break;
+        if (col < 0 || col >= columns_.size()) {
+            return {};
         }
+        const TableColumn& column = columns_.at(col);
+        if (column.sort_type == SortType::NotSorted) {
+            return {};
+        }
+        if (column.sort_type == SortType::Duration) {
+            const int ms = lt->duration_ms > 0 ? lt->duration_ms : lt->meta.duration_s * 1000;
+            return format_duration(ms);
+        }
+        if (column.sort_type == SortType::Title) {
+            // 无标签时回退文件名(分组键也以此为准)
+            return lt->meta.title.isEmpty() ? lt->meta.filename : lt->meta.title;
+        }
+        return utils::meta::get_value(lt->meta, column.sort_type);
     }
     if (role == Qt::ToolTipRole) {
         return lt->filepath;
@@ -376,18 +437,10 @@ QVariant LibraryBrowseModel::headerData(int section, Qt::Orientation orientation
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole) {
         return {};
     }
-    switch (section) {
-    case 0:
-        return QStringLiteral("Title");
-    case 1:
-        return QStringLiteral("Artist");
-    case 2:
-        return QStringLiteral("Album");
-    case 3:
-        return QStringLiteral("Duration");
-    default:
+    if (section < 0 || section >= columns_.size()) {
         return {};
     }
+    return columns_.at(section).header_name;
 }
 
 QString LibraryBrowseModel::group_key(const LibraryTrack& lt) const

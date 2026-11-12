@@ -42,17 +42,18 @@ thirdparty/
 - `types.h` - 全局身份类型与数据结构
   - `TrackId` (库级曲目身份) , `EntryId` (播放列表条目身份) , `PlaylistId` (播放列表身份)
   - `Track` / `TrackMetaData`, `SearchQueryMode`, 拖拽 MIME 常量等
+  - `TableColumn` (表格列定义) 与 `IColumnEditable` (可编辑表头接口)
 - `player/` - 播放引擎 (FFmpeg 解码 + miniaudio 输出) : `player` / `player_engine` / `decoder` / `device`
 - `config_manager/` - JSON 配置持久化 (`IConfigurable` 接口 + `ConfigManager` 单例)
 - `theme/` - 主题引擎 (QStyle 渲染 + 插件) : `ThemeManager`, `WusicProxyStyle`, 内置主题
 - `lyrics_fetcher/` - 网络歌词获取 (网易云)
-- `utils/` - `audio.hpp` (TagLib 标签/封面解析) , `path.hpp` (路径规范化)
+- `utils/` - `audio.hpp` (TagLib 标签/封面解析) , `path.hpp` (路径规范化) , `meta.hpp` (`SortType` → 元数据字段值)
 
 ### model (`src/model/`)
 - `playlist/` - 播放列表数据层
-  - `Playlist` (条目容器) , `PlaylistRepo` (列表存储/缓存) , `PlaylistManager` (门面, 含跨列表添加/排序) , `PlaylistViewModel` (分组树视图模型, 含拖拽 mimeData)
+  - `Playlist` (条目容器) , `PlaylistRepo` (列表存储/缓存) , `PlaylistManager` (门面, 含跨列表添加/排序) , `PlaylistViewModel` (分组树视图模型, 含拖拽 mimeData / 列编辑)
 - `library/` - 音乐库
-  - `LibraryRepo` (SQLite + FTS5) , `LibraryManager` (门面) , `LibraryScanner` (增量扫描) , `LibraryFileWatcher`, `LibraryBrowseModel` (媒体库分组浏览, 含拖拽 mimeData)
+  - `LibraryRepo` (SQLite + FTS5) , `LibraryManager` (门面) , `LibraryScanner` (增量扫描) , `LibraryFileWatcher`, `LibraryBrowseModel` (媒体库分组浏览, 含拖拽 mimeData / 列编辑)
 - `playback_queue/` - 现在播放队列 (`PlaybackQueue` + `PlaybackQueueService`)
 - `search_model/`, `shortcuts_view_model/` - 搜索与快捷键的视图模型
 
@@ -73,7 +74,8 @@ thirdparty/
 - `main_window.*` - 主窗口外壳与菜单栏
 - `playlist_tree/` - 播放列表树 (单击选中 / 双击切换 / 慢单击内联重命名 / 右键 / 拖动排序 / 接收拖入)
 - `song_table/` - 当前列表歌曲表 (单选/多选右键 / 组节点箭头 / 接收拖入 / 拖拽源)
-- `library_browser/` - 媒体库浏览 (右键 / 拖拽源 / 双击播放)
+- `library_browser/` - 媒体库浏览 (右键 / 表头列编辑 / 拖拽源 / 双击播放; 组标题跨列显示)
+- `common/` - 视图共用菜单工具: `view_menus` (复制当前位置文本 / 表头列编辑菜单)
 - `control_bar/`, `side_panel/`, `desktop_lyrics_widget/`, `eq_widget/`, `settings_panel/`, `search_panel/`, `dialogs/`, `tag_edit_widget/`
 
 ## 3. 关键机制
@@ -105,6 +107,13 @@ thirdparty/
   - `application/x-wusic-playlist-entries` - 列表条目 (`{src, ids}`) , 源为 `PlaylistViewModel`
 - **目标**: `PlaylistTreeDropView` (落到列表项 -> 添加/复制；背景忽略) , `SongTableDropView` (落到 -> 添加到当前列表)
 - 库浏览多选: 全组节点 或 全曲目行 有效；混合 -> 拒绝并记录日志
+
+### 3.3.1 表头列编辑 (播放列表与媒体库共用)
+- 接口 `IColumnEditable` (`core/types.h`: `get_columns` / `insert_column` / `remove_column` / `rename_column` / `pinned_column_count`) 由 `PlaylistViewModel` 与 `LibraryBrowseModel` 实现
+- 菜单与对话框 (`WInsertColumnDialog` / `WColumnIndexDialog`) 由 `view_menus::exec_column_edit_menu` 统一弹出, 两个列表行为一致
+- `pinned_column_count()` 声明起始固定列: 播放列表为 1 (第 0 列是"正在播放"标识), 媒体库为 0; 索引范围由它决定, 菜单与服务端(模型)都按此拦截
+- 插入对话框的类型项以 `SortType` 存在 item data 中, **不按显示文本反查**(显示文本会随语言翻译)
+- 媒体库的列定义随 `library_browser` 配置持久化(字段名反查 `gMapStrToSorttype`)
 
 ### 3.4 配置持久化
 `IConfigurable` 接口 (`load_from_json` / `save_to_json` / `config_sub_key`) , `ConfigManager` 统一读写 `WusicPlayer.json`. 注册的模块见各 `config_sub_key()` 返回值 (`window`, `playback`, `playlist`, `song_table_view`, `library_browser`, `search_panel` 等).

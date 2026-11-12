@@ -156,3 +156,68 @@ TEST_CASE("LibraryBrowseModel: 重新注入库", "[library]")
     CHECK(model.rowCount(model.index(0, 0)) == 1);
     CHECK(leaf_title(&model, model.index(0, 0), 0) == "beta.mp3");
 }
+
+TEST_CASE("LibraryBrowseModel: 表头列可编辑", "[library]")
+{
+    QTemporaryDir data_dir;
+    QTemporaryDir music_root;
+    CHECK(data_dir.isValid());
+    CHECK(music_root.isValid());
+    if (!data_dir.isValid() || !music_root.isValid()) {
+        return;
+    }
+
+    make_audio_file(music_root.path() + "/A", "alpha.mp3");
+
+    LibraryManager lib;
+    scan_music(&lib, data_dir.filePath("lib.db"), music_root.path(), 1);
+
+    LibraryBrowseModel model(&lib);
+    model.set_grouping(LibraryGrouping::Folder);
+    REQUIRE(model.columnCount() == 4);
+    CHECK(model.get_columns().at(0).sort_type == SortType::Title);
+
+    const QModelIndex group = model.index(0, 0);
+    REQUIRE(group.isValid());
+    const QModelIndex leaf = model.index(0, 0, group);
+    REQUIRE(leaf.isValid());
+
+    // ---- 插入列: 位置与字段生效 ----
+    model.insert_column(0, TableColumn{"File", SortType::Filename});
+    CHECK(model.columnCount() == 5);
+    CHECK(model.headerData(0, Qt::Horizontal, Qt::DisplayRole).toString() == "File");
+    CHECK(model.data(model.index(0, 0, group), Qt::DisplayRole).toString() == "alpha.mp3");
+    // 原第 0 列右移一位, 仍是 Title
+    CHECK(model.headerData(1, Qt::Horizontal, Qt::DisplayRole).toString() == "Title");
+    CHECK(model.data(model.index(0, 1, group), Qt::DisplayRole).toString() == "alpha.mp3");
+
+    // ---- Duration 列格式化 ----
+    const int duration_col = model.columnCount() - 1;
+    CHECK(model.get_columns().at(duration_col).sort_type == SortType::Duration);
+    CHECK(
+        model.data(model.index(0, duration_col, group), Qt::DisplayRole).toString().contains(':'));
+    // 越界列不再返回内容
+    CHECK(!model.data(model.index(0, model.columnCount(), group), Qt::DisplayRole).isValid());
+
+    // ---- 重命名列 ----
+    model.rename_column(0, QStringLiteral("Name"));
+    CHECK(model.headerData(0, Qt::Horizontal, Qt::DisplayRole).toString() == "Name");
+
+    // ---- 删除列 ----
+    model.remove_column(0);
+    CHECK(model.columnCount() == 4);
+    CHECK(model.headerData(0, Qt::Horizontal, Qt::DisplayRole).toString() == "Title");
+
+    // ---- 至少保留一列 ----
+    while (model.columnCount() > 1) {
+        model.remove_column(0);
+    }
+    CHECK(model.columnCount() == 1);
+    model.remove_column(0);
+    CHECK(model.columnCount() == 1);
+
+    // ---- set_columns: 空列表回落到默认列 ----
+    model.set_columns({});
+    CHECK(model.columnCount() == 4);
+    CHECK(model.headerData(0, Qt::Horizontal, Qt::DisplayRole).toString() == "Title");
+}

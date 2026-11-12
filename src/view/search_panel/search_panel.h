@@ -47,6 +47,8 @@ protected:
 
 private:
     void show_header_context_menu(const QPoint& pos);
+    // 结果行右键: 复制当前位置的文本
+    void show_result_context_menu(const QPoint& pos);
     [[nodiscard]] bool has_other_visible_columns(int column_to_hide) const;
 
 private:
