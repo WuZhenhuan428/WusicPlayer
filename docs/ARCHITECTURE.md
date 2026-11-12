@@ -55,6 +55,7 @@ thirdparty/
   - `Playlist` (条目容器) , `PlaylistRepo` (列表存储/缓存) , `PlaylistManager` (门面, 含跨列表添加/排序) , `PlaylistViewModel` (分组树视图模型, 含拖拽 mimeData / 列编辑)
 - `library/` - 音乐库
   - `LibraryRepo` (SQLite + FTS5) , `LibraryManager` (门面) , `LibraryScanner` (增量扫描) , `LibraryFileWatcher`, `LibraryBrowseModel` (媒体库分组浏览, 含拖拽 mimeData / 列编辑)
+  - 扫描的内容校验 (扩展名粗筛 + 容器识别) 设计见 [`design/library_scan_validation.md`](design/library_scan_validation.md)
 - `playback_queue/` - 现在播放队列 (`PlaybackQueue` + `PlaybackQueueService`)
 - `search_model/`, `shortcuts_view_model/` - 搜索与快捷键的视图模型
 
