@@ -1,0 +1,16 @@
+# Taglib: 音频标签读写(优先 CMake 包, 回退 pkg-config)
+find_package(Taglib REQUIRED)
+
+# 统一目标名: 部分发行版的 CMake 配置不创建目标
+if(NOT TARGET Taglib::Taglib)
+    if(TARGET Taglib::taglib)
+        add_library(Taglib::Taglib ALIAS Taglib::taglib)
+    elseif(TARGET taglib)
+        add_library(Taglib::Taglib ALIAS taglib)
+    else()
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(TAGLIB_PC REQUIRED IMPORTED_TARGET taglib)
+        add_library(Taglib::Taglib ALIAS PkgConfig::TAGLIB_PC)
+        message(STATUS "Taglib: using pkg-config (no CMake target provided)")
+    endif()
+endif()

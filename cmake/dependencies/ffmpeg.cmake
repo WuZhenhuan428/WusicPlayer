@@ -1,22 +1,9 @@
-#[=======================================================================[.rst:
-FindFFmpeg
-----------
+# FFmpeg: 解码/滤波器(avcodec avformat avutil avfilter)
+#   - Linux / MSYS2 / Homebrew: pkg-config 自动定位
+#   - Windows 预编译库: 设置 FFMPEG_ROOT 指向包含 include/ 与 lib/ 的目录
+# 提供导入目标: FFMPEG::FFMPEG
 
-Find FFmpeg libraries (avcodec avformat avutil avfilter).
-
-- On Linux / MSYS2 / Homebrew: uses ``pkg-config`` (zero config needed).
-- On Windows (MSVC / standalone MinGW): set ``FFMPEG_ROOT`` to the
-  folder containing ``include/`` and ``lib/``.
-
-Imported Targets
-^^^^^^^^^^^^^^^^
-
-``FFMPEG::FFMPEG``
-  Umbrella target covering all requested FFmpeg libraries.
-
-#]=======================================================================]
-
-# ---- Path 1: pkg-config (Linux, MSYS2, Homebrew) ----
+# ---- 路径 1: pkg-config ----
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(_FFMPEG_PC IMPORTED_TARGET
@@ -32,7 +19,7 @@ if(_FFMPEG_PC_FOUND)
     return()
 endif()
 
-# ---- Path 2: manual search (Windows pre-built FFmpeg) ----
+# ---- 路径 2: 手工查找(Windows 预编译 FFmpeg) ----
 include(FindPackageHandleStandardArgs)
 
 find_path(FFmpeg_INCLUDE_DIR
@@ -69,3 +56,9 @@ endif()
 
 mark_as_advanced(FFmpeg_INCLUDE_DIR)
 
+if(NOT FFmpeg_FOUND)
+    message(FATAL_ERROR
+        "FFmpeg not found (avcodec/avformat/avutil/avfilter).\n"
+        "  Linux/MSYS2: install the FFmpeg development packages (pkg-config).\n"
+        "  Windows:     set FFMPEG_ROOT to the directory containing include/ and lib/")
+endif()
