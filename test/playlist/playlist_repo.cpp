@@ -1,0 +1,239 @@
+#include "model/playlist/playlist_repo.h"
+#include "model/playlist/playlist.h"
+#include "support/helpers.hpp"
+#include <QEventLoop>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <catch2/catch_test_macros.hpp>
+
+using namespace test_support;
+
+TEST_CASE("PlaylistRepo: 序列化 round-trip", "[playlist]")
+{
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    if (!dir.isValid()) {
+        return;
+    }
+
+    PlaylistRepo repo;
+    PlaylistId pid = repo.create_list();
+    CHECK(!pid.is_null());
+    auto pl = repo.find_playlist_by_id(pid);
+    CHECK(pl != nullptr);
+    if (!pl) {
+        return;
+    }
+
+    Track t1 = pl->add_track("/music/album/01.mp3");
+    TrackMetaData meta;
+    meta.title    = "Song One";
+    meta.artist   = "Artist";
+    meta.album    = "Album";
+    meta.is_valid = true;
+    pl->update_track_meta(t1.entry_id, meta);
+
+    pl->add_track("/music/album/02.flac");
+
+    // 一个库条目
+    Track lib;
+    lib.library_track_id = TrackId::create_uuid();
+    lib.source           = TrackSource::Library;
+    lib.filepath         = "/music/album/03.ogg";
+    lib.missing          = true;
+    pl->add_track_object(lib);
+
+    const QString file = dir.filePath("roundtrip.wcpl");
+    repo.save_list(pid, file);
+    CHECK(QFile::exists(file));
+
+    PlaylistRepo repo2;
+    PlaylistId new_pid = repo2.load_list(file);
+    CHECK(!new_pid.is_null());
+    auto loaded = repo2.find_playlist_by_id(new_pid);
+    CHECK(loaded != nullptr);
+    if (!loaded) {
+        return;
+    }
+    CHECK(loaded->track_count() == 3u);
+
+    const QVector<Track>& tracks = loaded->get_tracks();
+    // 身份保持
+    CHECK(tracks[0].entry_id == t1.entry_id);
+    CHECK(tracks[0].filepath == utils::path::normalize_path("/music/album/01.mp3"));
+    CHECK(tracks[0].source == TrackSource::External);
+    CHECK(tracks[0].meta.is_valid);
+    CHECK(tracks[0].meta.title == "Song One");
+    CHECK(tracks[0].meta.album == "Album");
+    CHECK(tracks[0].meta.filepath == tracks[0].filepath);
+
+    // 库条目 round-trip
+    CHECK(tracks[2].library_track_id == lib.library_track_id);
+    CHECK(tracks[2].source == TrackSource::Library);
+    CHECK(tracks[2].missing);
+    CHECK(tracks[2].filepath == utils::path::normalize_path("/music/album/03.ogg"));
+}
+
+TEST_CASE("PlaylistRepo: 异步批处理加载", "[playlist]")
+{
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    if (!dir.isValid()) {
+        return;
+    }
+
+    PlaylistRepo repo;
+    PlaylistId pid = repo.create_list();
+    auto pl        = repo.find_playlist_by_id(pid);
+    CHECK(pl != nullptr);
+    if (!pl) {
+        return;
+    }
+    pl->add_track("/music/a.mp3");
+    pl->add_track("/music/b.flac");
+
+    const QString file = dir.filePath("batch.wcpl");
+    repo.save_list(pid, file);
+
+    PlaylistRepo repo2;
+    QEventLoop loop;
+    bool finished = false;
+    QObject::connect(&repo2, &PlaylistRepo::sgn_playlist_load_finished, &loop,
+                     [&](const PlaylistId&) {
+                         finished = true;
+                         loop.quit();
+                     });
+
+    PlaylistId new_pid = repo2.load_list_batched(file, 10);
+    CHECK(!new_pid.is_null());
+
+    QTimer::singleShot(3000, &loop, &QEventLoop::quit); // 超时保护
+    loop.exec();
+
+    CHECK(finished);
+    auto loaded = repo2.find_playlist_by_id(new_pid);
+    CHECK(loaded != nullptr);
+    if (loaded) {
+        CHECK(loaded->track_count() == 2u);
+    }
+}
+
+TEST_CASE("PlaylistRepo: 旧格式兼容", "[playlist]")
+{
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    if (!dir.isValid()) {
+        return;
+    }
+
+    QJsonObject root;
+    root["schemaVersion"] = 1;
+    root["id"]            = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    root["name"]          = "legacy";
+    QJsonArray tracks;
+    QJsonObject t;
+    t["id"]       = "11111111-2222-3333-4444-555555555555";
+    t["filepath"] = "/music/legacy.mp3";
+    tracks.append(t);
+    root["tracks"]     = tracks;
+
+    const QString file = dir.filePath("legacy.wcpl");
+    QFile f(file);
+    CHECK(f.open(QIODevice::WriteOnly));
+    if (f.isOpen()) {
+        f.write(QJsonDocument(root).toJson());
+        f.close();
+    }
+
+    PlaylistRepo repo;
+    PlaylistId pid = repo.load_list(file);
+    CHECK(!pid.is_null());
+    auto pl = repo.find_playlist_by_id(pid);
+    CHECK(pl != nullptr);
+    if (!pl) {
+        return;
+    }
+    CHECK(pl->track_count() == 1u);
+    const QVector<Track>& tr = pl->get_tracks();
+    CHECK(!tr[0].entry_id.is_null());
+    // 旧格式 "id" 语义即条目身份:复用而非重新分配,保证恢复播放等引用不失效
+    CHECK(tr[0].entry_id == EntryId("11111111-2222-3333-4444-555555555555"));
+    CHECK(tr[0].filepath == utils::path::normalize_path("/music/legacy.mp3"));
+    CHECK(tr[0].source == TrackSource::External);
+}
+
+TEST_CASE("PlaylistRepo: 清理缺失曲目并落盘", "[playlist][repo]")
+{
+    // 清理历史测试数据
+    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+                              QStringLiteral("/playlists");
+    QDir(cacheRoot).removeRecursively();
+
+    // 真实存在的正常文件(清理判定基于文件可达性, 必须真实存在才不会被误删)
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    const QString okPath  = dir.filePath(QStringLiteral("ok.mp3"));
+    const QString libMiss = dir.filePath(QStringLiteral("lib_missing.mp3"));
+    const QString extGone = dir.filePath(QStringLiteral("external_gone.mp3"));
+    {
+        QFile f(okPath);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write("x");
+        }
+    }
+    CHECK(QFileInfo::exists(okPath));
+    CHECK(!QFileInfo::exists(libMiss));
+    CHECK(!QFileInfo::exists(extGone));
+
+    PlaylistId pid;
+    {
+        PlaylistRepo repo;
+        pid = repo.create_list();
+        CHECK(!pid.is_null());
+        auto pl = repo.find_playlist_by_id(pid);
+        CHECK(pl != nullptr);
+
+        // 1 首正常 + 2 首缺失:
+        //  - lib_miss: 显式 missing 标记(库引用)
+        //  - ext_gone: 外部条目, 从未标 missing, 但文件实际不存在(最易被漏清的场景)
+        pl->add_track(okPath);
+        Track lib_miss   = Track::from_filepath(libMiss);
+        lib_miss.missing = true;
+        pl->add_track_object(lib_miss);
+        Track ext_gone   = Track::from_filepath(extGone);
+        ext_gone.missing = false; // 外部缺失: 标志从未被设置
+        pl->add_track_object(ext_gone);
+        CHECK(pl->track_count() == 3u);
+        repo.save_list_to_cache(pl); // 落盘(3 首)
+
+        // "清理标灰曲目": 应同时清除显式缺失与文件实际不存在的条目
+        const int removed = pl->remove_missing_tracks();
+        CHECK(removed == 2);
+        CHECK(pl->track_count() == 1u);
+        repo.save_list_to_cache(pl); // 再次落盘(应只剩 1 首)
+    }
+
+    // 模拟重启: 从磁盘重新加载, pid 应保持一致(序列化含 uuid)
+    {
+        PlaylistRepo repo2;
+        repo2.load_cache();
+        bool found      = false;
+        long long count = -1;
+        for (const auto& p : repo2.get_lists()) {
+            if (p->id() == pid) {
+                found = true;
+                count = static_cast<long long>(p->track_count());
+                break;
+            }
+        }
+        CHECK(found);
+        CHECK(count == 1); // 缺失项已从持久化文件中删除
+    }
+
+    QDir(cacheRoot).removeRecursively();
+}

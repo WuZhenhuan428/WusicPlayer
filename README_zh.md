@@ -110,19 +110,30 @@ cmake --build --preset debug
 ## 测试
 
 ```bash
-cmake --preset debug
+cmake --preset debug          # 首次会同时构建 Catch2 submodule
 cd build/debug && ctest
 ```
 
-现有测试模块（8 个）：
-- `lrc_parser_core_test` — LRC 解析
-- `tb_playlist` — 播放列表模型
-- `tb_add_file_policy` — 文件添加策略
-- `tb_library` — 音乐库 / FTS5 搜索
-- `tb_library_browse` — 媒体库浏览模型
-- `tb_search_backend` — 搜索后端
-- `tb_playback_queue` — 播放队列
-- `utils_audio` — 音频工具
+单元测试使用 [Catch2 v3](https://github.com/catchorg/Catch2)（git submodule，位于 `thirdparty/Catch2`）。
+测试目录/文件名与所测源文件一一对应（例如 `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`），
+每个测试文件编译为独立可执行文件并注册到 CTest：
+
+| 模块 | 可执行文件 |
+| ---- | ---------- |
+| dsl | `test_dsl_lexer`、`test_dsl_parser`、`test_dsl_registry`、`test_dsl_evaluator`、`test_dsl_integration` |
+| library | `test_library`、`test_library_repo`、`test_library_scanner`、`test_library_manager`、`test_library_browse_model` |
+| playlist | `test_playlist`、`test_playlist_repo`、`test_playlist_manager`、`test_playlist_view_model` |
+| 播放队列 | `test_playback_queue_service` |
+| 搜索 | `test_library_search_backend` |
+| 工具 | `test_utils_path`、`test_utils_audio` |
+
+单独运行某个模块 / 用例（Catch2 过滤器）：
+
+```bash
+./build/debug/test/test_library_manager                 # 整个模块
+./build/debug/test/test_library_manager "[library]"     # 按 tag
+./build/debug/test/test_library_manager --list-tests    # 列出用例
+```
 
 ## 文档
 

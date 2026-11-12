@@ -110,19 +110,30 @@ Detailed build instructions (incl. Windows / macOS) in [`docs/BUILDING.md`](docs
 ## Tests
 
 ```bash
-cmake --preset debug
+cmake --preset debug          # first run also builds the Catch2 submodule
 cd build/debug && ctest
 ```
 
-Test modules (8):
-- `lrc_parser_core_test` — LRC parsing
-- `tb_playlist` — playlist model
-- `tb_add_file_policy` — add-file policy
-- `tb_library` — library / FTS5 search
-- `tb_library_browse` — library browse model
-- `tb_search_backend` — search backends
-- `tb_playback_queue` — playback queue
-- `utils_audio` — audio utilities
+Unit tests use [Catch2 v3](https://github.com/catchorg/Catch2) (git submodule under `thirdparty/Catch2`).
+Test directories/files mirror the source files they cover (e.g. `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`).
+Each test file is built as its own executable, registered with CTest:
+
+| Module | Executables |
+| ------ | ----------- |
+| dsl | `test_dsl_lexer`, `test_dsl_parser`, `test_dsl_registry`, `test_dsl_evaluator`, `test_dsl_integration` |
+| library | `test_library`, `test_library_repo`, `test_library_scanner`, `test_library_manager`, `test_library_browse_model` |
+| playlist | `test_playlist`, `test_playlist_repo`, `test_playlist_manager`, `test_playlist_view_model` |
+| playback queue | `test_playback_queue_service` |
+| search | `test_library_search_backend` |
+| utils | `test_utils_path`, `test_utils_audio` |
+
+Run a subset directly with Catch2 filters:
+
+```bash
+./build/debug/test/test_library_manager                 # whole module
+./build/debug/test/test_library_manager "[library]"     # by tag
+./build/debug/test/test_library_manager --list-tests    # list cases
+```
 
 ## Documentation
 

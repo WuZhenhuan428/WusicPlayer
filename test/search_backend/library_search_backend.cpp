@@ -1,51 +1,86 @@
+#include "controller/search_backend/library_search_backend.h"
 #include "controller/playlist_controller.h"
 #include "controller/search_backend/in_memory_search_backend.h"
 #include "core/search_types.h"
-#include "core/utils/path.hpp"
 #include "model/library/library_manager.h"
 #include "model/playlist/playlist_manager.h"
-
-#include <QCoreApplication>
-#include <QDir>
+#include "support/library_helpers.hpp"
 #include <QEventLoop>
-#include <QFile>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <catch2/catch_test_macros.hpp>
 
-#include <cstdio>
+using namespace test_support;
 
-static int g_checks   = 0;
-static int g_failures = 0;
-
-#define CHECK(cond)                                                                                \
-    do {                                                                                           \
-        ++g_checks;                                                                                \
-        if (!(cond)) {                                                                             \
-            ++g_failures;                                                                          \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                            \
-        }                                                                                          \
-    } while (0)
-
-namespace
+TEST_CASE("LibrarySearchBackend: FTS5 搜索提示", "[search_backend]")
 {
-QString norm(const QString& p)
-{
-    return utils::path::normalize_path(p);
-}
-
-void make_audio_file(const QString& dir, const QString& name)
-{
-    QDir().mkpath(dir);
-    QFile f(dir + QLatin1Char('/') + name);
-    if (f.open(QIODevice::WriteOnly)) {
-        f.write("dummy audio data");
-        f.close();
+    QTemporaryDir data_dir;
+    QTemporaryDir music_dir;
+    CHECK(data_dir.isValid());
+    CHECK(music_dir.isValid());
+    if (!data_dir.isValid() || !music_dir.isValid()) {
+        return;
     }
-}
-} // namespace
+    make_audio_file(music_dir.path(), "track song.mp3");
+    make_audio_file(music_dir.path(), "other.flac");
 
-/* ---- 搜索当前播放列表(库引用条目 + 外部条目) ---- */
-static void test_search_current_playlist(QCoreApplication& app)
+    LibraryManager lib;
+    QEventLoop loop;
+    bool scanned = false;
+    QObject::connect(&lib, &LibraryManager::sgn_scan_finished, &loop, [&]() {
+        scanned = true;
+        loop.quit();
+    });
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit); // 超时保护
+    CHECK(lib.initialize(data_dir.filePath("lib.db")));
+    lib.add_watched_folder(music_dir.path());
+    loop.exec();
+    CHECK(scanned);
+    CHECK(lib.track_count() == 2);
+
+    LibrarySearchBackend backend(&lib);
+    SearchQuery query;
+    query.keyword = "song";
+    query.mode    = SearchQueryMode::Plain;
+    auto hints    = backend.search(query);
+    CHECK(hints.size() == 1);
+    if (hints.size() == 1) {
+        CHECK(hints[0].title == "track song.mp3");
+        CHECK(!hints[0].track_id.is_null());
+    }
+
+    // 前缀模式
+    query.mode    = SearchQueryMode::Prefix;
+    query.keyword = "tra";
+    hints         = backend.search(query);
+    CHECK(hints.size() == 1);
+
+    // 子串(前缀命中不了,FTS 兜底 LIKE %sub%)→ 仍应命中
+    query.mode    = SearchQueryMode::Prefix;
+    query.keyword = "ong";
+    hints         = backend.search(query);
+    CHECK(hints.size() == 1);
+    if (hints.size() == 1) {
+        CHECK(hints[0].title == "track song.mp3");
+    }
+
+    // 多 token:每个 token 前缀 AND
+    query.mode    = SearchQueryMode::Prefix;
+    query.keyword = "tra so";
+    hints         = backend.search(query);
+    CHECK(hints.size() == 1);
+    if (hints.size() == 1) {
+        CHECK(hints[0].title == "track song.mp3");
+    }
+
+    // 空关键字 → 无结果
+    query.mode    = SearchQueryMode::Plain;
+    query.keyword = "   ";
+    hints         = backend.search(query);
+    CHECK(hints.isEmpty());
+}
+
+TEST_CASE("InMemorySearchBackend: 搜索当前播放列表", "[search_backend]")
 {
     QTemporaryDir data_dir;
     QTemporaryDir music_dir;
@@ -91,7 +126,7 @@ static void test_search_current_playlist(QCoreApplication& app)
     ext.meta.is_valid = true;
     pm.repo_->find_playlist_by_id(pid)->add_track_object(ext);
 
-    PlaylistController pc(&pm, nullptr, &app);
+    PlaylistController pc(&pm, nullptr, qApp);
     pc.switch_to_playlist(pid); // 设置当前列表(resolve_pid 无显式 pid 时使用)
     InMemorySearchBackend backend(&pc);
     backend.warmup(pid);
@@ -136,14 +171,4 @@ static void test_search_current_playlist(QCoreApplication& app)
     CHECK(!pl_tracks.isEmpty());
     CHECK(pc.track_file_path(pl_tracks[0].entry_id) == norm(music_dir.path() + "/song one.mp3"));
     CHECK(pc.track_file_path(EntryId::create_uuid()).isEmpty());
-}
-
-int main(int argc, char* argv[])
-{
-    QCoreApplication app(argc, argv);
-
-    test_search_current_playlist(app);
-
-    std::printf("== tb_search_backend: %d checks, %d failures ==\n", g_checks, g_failures);
-    return g_failures == 0 ? 0 : 1;
 }

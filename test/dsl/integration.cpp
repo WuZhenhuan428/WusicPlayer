@@ -2,24 +2,14 @@
 #include "model/library/library_browse_model.h"
 #include "model/playlist/playlist.h"
 #include "model/playlist/playlist_layout.h"
-
+#include "support/helpers.hpp"
 #include <QString>
+#include <catch2/catch_test_macros.hpp>
 
-#include <cstdio>
+using namespace test_support;
 
-static int g_CHECKs;
-static int g_failures;
-
-#define CHECK(...)                                                                                 \
-    do {                                                                                           \
-        ++g_CHECKs;                                                                                \
-        if (!(__VA_ARGS__)) {                                                                      \
-            ++g_failures;                                                                          \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #__VA_ARGS__);                     \
-        }                                                                                          \
-    } while (0)
-
-/// 构造含 3 首曲目的播放列表: A(1990, rock), B(2020, jazz), C(2010, rock)。
+namespace
+{
 static Playlist make_playlist()
 {
     Playlist pl(QStringLiteral("dsl-test"));
@@ -38,7 +28,6 @@ static Playlist make_playlist()
     return pl;
 }
 
-/// 按 queue 中 EntryId 顺序返回标题列表。
 static QStringList queue_titles(const LayoutResult& res, const Playlist& pl)
 {
     QStringList out;
@@ -49,7 +38,9 @@ static QStringList queue_titles(const LayoutResult& res, const Playlist& pl)
     return out;
 }
 
-int main()
+} // namespace
+
+TEST_CASE("DSL 集成: 排序/分组/分类/持久化", "[dsl][integration]")
 {
     const Playlist pl = make_playlist();
 
@@ -215,7 +206,4 @@ int main()
         CHECK(!model.has_dsl());
         CHECK(model.dsl_source().isEmpty());
     }
-
-    std::printf("tb_dsl_integration: %d checks, %d failures\n", g_CHECKs, g_failures);
-    return g_failures == 0 ? 0 : 1;
 }

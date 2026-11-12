@@ -1,199 +1,67 @@
-# ======== tb_playlist ========
-add_executable(tb_playlist
-    playlist/tb_playlist.cpp
-)
+# ============================================================================
+# 单元测试(Catch2 v3)
+#   - 目录 / 文件名与所测源文件一一对应, 例如:
+#       test/dsl/parser.cpp          ↔ src/core/dsl/parser.{h,cpp}
+#       test/library/library_repo.cpp ↔ src/model/library/library_repo.{h,cpp}
+#   - 无 "tb_" 前缀; 每个测试文件编译为独立可执行文件(独立进程, 互不污染)
+#   - 入口 main 由 support/main.cpp 提供(QCoreApplication + Catch2 Session)
+# ============================================================================
 
-target_link_libraries(tb_playlist
-    PRIVATE
-        wusic_model
-        wusic_core
-        wusic_headers
-)
+add_library(wusic_test_main STATIC support/main.cpp)
+target_link_libraries(wusic_test_main PUBLIC Catch2::Catch2 Qt6::Core)
+target_include_directories(wusic_test_main PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_test(NAME tb_playlist COMMAND tb_playlist)
+# wusic_add_test(<target> <sources...>): 注册可执行文件与 ctest 用例
+function(wusic_add_test target)
+    add_executable(${target} ${ARGN})
+    target_link_libraries(${target} PRIVATE wusic_test_main wusic_core wusic_headers)
+    add_test(NAME ${target} COMMAND ${target})
+endfunction()
 
-# ======== tb_add_file_policy ========
-add_executable(tb_add_file_policy
-    playlist/tb_add_file_policy.cpp
-)
+# ---- dsl ----
+wusic_add_test(test_dsl_lexer dsl/lexer.cpp)
+wusic_add_test(test_dsl_parser dsl/parser.cpp)
+wusic_add_test(test_dsl_registry dsl/registry.cpp)
+wusic_add_test(test_dsl_evaluator dsl/evaluator.cpp)
+wusic_add_test(test_dsl_integration dsl/integration.cpp)
+target_link_libraries(test_dsl_integration PRIVATE wusic_model)
 
-target_link_libraries(tb_add_file_policy
-    PRIVATE
-        wusic_model
-        wusic_core
-        wusic_headers
-)
+# ---- library ----
+wusic_add_test(test_library library/library.cpp)
+wusic_add_test(test_library_repo library/library_repo.cpp)
+wusic_add_test(test_library_scanner library/library_scanner.cpp)
+wusic_add_test(test_library_manager library/library_manager.cpp)
+wusic_add_test(test_library_browse_model library/library_browse_model.cpp)
+foreach(test_name
+        test_library
+        test_library_repo
+        test_library_scanner
+        test_library_manager
+        test_library_browse_model)
+    target_link_libraries(${test_name} PRIVATE wusic_model)
+endforeach()
 
-add_test(NAME tb_add_file_policy COMMAND tb_add_file_policy)
+# ---- playlist ----
+wusic_add_test(test_playlist playlist/playlist.cpp)
+wusic_add_test(test_playlist_repo playlist/playlist_repo.cpp)
+wusic_add_test(test_playlist_manager playlist/playlist_manager.cpp)
+wusic_add_test(test_playlist_view_model playlist/playlist_view_model.cpp)
+foreach(test_name
+        test_playlist
+        test_playlist_repo
+        test_playlist_manager
+        test_playlist_view_model)
+    target_link_libraries(${test_name} PRIVATE wusic_model)
+endforeach()
 
-# ======== tb_library ========
-add_executable(tb_library
-    library/tb_library.cpp
-)
+# ---- playback_queue ----
+wusic_add_test(test_playback_queue_service playback_queue/playback_queue_service.cpp)
+target_link_libraries(test_playback_queue_service PRIVATE wusic_model)
 
-target_link_libraries(tb_library
-    PRIVATE
-        wusic_model
-        wusic_controller
-        wusic_core
-        wusic_headers
-)
+# ---- search_backend ----
+wusic_add_test(test_library_search_backend search_backend/library_search_backend.cpp)
+target_link_libraries(test_library_search_backend PRIVATE wusic_model wusic_controller)
 
-add_test(NAME tb_library COMMAND tb_library)
-
-# ======== tb_library_browse ========
-add_executable(tb_library_browse
-    library/tb_library_browse.cpp
-)
-
-target_link_libraries(tb_library_browse
-    PRIVATE
-        wusic_model
-        wusic_core
-        wusic_headers
-)
-
-add_test(NAME tb_library_browse COMMAND tb_library_browse)
-
-# ======== tb_search_backend ========
-add_executable(tb_search_backend
-    search/tb_search_backend.cpp
-)
-
-target_link_libraries(tb_search_backend
-    PRIVATE
-        wusic_controller
-        wusic_model
-        wusic_core
-        wusic_headers
-)
-
-add_test(NAME tb_search_backend COMMAND tb_search_backend)
-
-# ======== tb_playback_queue ========
-add_executable(tb_playback_queue
-    playback_queue/tb_playback_queue.cpp
-)
-
-target_link_libraries(tb_playback_queue
-    PRIVATE
-        wusic_model
-        wusic_core
-        wusic_headers
-)
-
-add_test(NAME tb_playback_queue COMMAND tb_playback_queue)
-
-# ======== utils_audio ========
-add_executable(utils_audio
-    utils_audio/main.cpp
-)
-
-target_link_libraries(utils_audio
-    PRIVATE
-        wusic_core
-)
-
-add_test(NAME utils_audio COMMAND utils_audio)
-
-# ======== utils_path ========
-add_executable(utils_path
-    utils_path/main.cpp
-)
-
-target_link_libraries(utils_path
-    PRIVATE
-        wusic_core
-)
-
-add_test(NAME utils_path COMMAND utils_path)
-
-# ======== tb_dsl_lexer ========
-add_executable(tb_dsl_lexer
-    dsl/tb_dsl_lexer.cpp
-)
-
-target_link_libraries(tb_dsl_lexer
-    PRIVATE
-        wusic_core
-)
-
-add_test(NAME tb_dsl_lexer COMMAND tb_dsl_lexer)
-
-# ======== tb_dsl_parser ========
-add_executable(tb_dsl_parser
-    dsl/tb_dsl_parser.cpp
-)
-
-target_link_libraries(tb_dsl_parser
-    PRIVATE
-        wusic_core
-)
-
-add_test(NAME tb_dsl_parser COMMAND tb_dsl_parser)
-
-# ======== tb_dsl_registry ========
-add_executable(tb_dsl_registry
-    dsl/tb_dsl_registry.cpp
-)
-
-target_link_libraries(tb_dsl_registry
-    PRIVATE
-        wusic_core
-)
-
-add_test(NAME tb_dsl_registry COMMAND tb_dsl_registry)
-
-# ======== tb_dsl_evaluator ========
-add_executable(tb_dsl_evaluator
-    dsl/tb_dsl_evaluator.cpp
-)
-
-target_link_libraries(tb_dsl_evaluator
-    PRIVATE
-        wusic_core
-)
-
-add_test(NAME tb_dsl_evaluator COMMAND tb_dsl_evaluator)
-
-# ======== tb_dsl_integration ========
-add_executable(tb_dsl_integration
-    dsl/tb_dsl_integration.cpp
-)
-
-target_link_libraries(tb_dsl_integration
-    PRIVATE
-        wusic_model
-        wusic_core
-        wusic_headers
-)
-
-add_test(NAME tb_dsl_integration COMMAND tb_dsl_integration)
-
-# ======== tb_missing_persist ========
-add_executable(tb_missing_persist
-    playlist/tb_missing_persist.cpp
-)
-
-target_link_libraries(tb_missing_persist
-    PRIVATE
-        wusic_model
-        wusic_core
-        wusic_headers
-)
-
-add_test(NAME tb_missing_persist COMMAND tb_missing_persist)
-
-# ======== tb_view_remove ========
-add_executable(tb_view_remove
-    playlist/tb_view_remove.cpp
-)
-
-target_link_libraries(tb_view_remove
-    PRIVATE
-        wusic_model
-        wusic_core
-        wusic_headers
-)
-
-add_test(NAME tb_view_remove COMMAND tb_view_remove)
+# ---- utils ----
+wusic_add_test(test_utils_path utils/path.cpp)
+wusic_add_test(test_utils_audio utils/audio.cpp)

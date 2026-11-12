@@ -139,3 +139,6 @@ thirdparty/
 
 - 依赖与平台构建: 见 [`BUILDING.md`](BUILDING.md)
 - 测试: `cmake --preset debug && cd build/debug && ctest`
+- 测试框架: Catch2 v3 (git submodule `thirdparty/Catch2`); `test/` 下目录与文件名镜像所测源文件
+  (如 `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`), 每个文件一个可执行文件 + 一个 ctest 用例;
+  入口 `test/support/main.cpp` 负责构造 `QCoreApplication` 后进入 Catch2 会话

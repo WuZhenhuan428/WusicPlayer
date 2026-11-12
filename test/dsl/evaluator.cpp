@@ -1,26 +1,12 @@
-#include "core/dsl/ast.h"
 #include "core/dsl/evaluator.h"
+#include "core/dsl/ast.h"
 #include "core/dsl/lexer.h"
 #include "core/dsl/parser.h"
 #include "core/dsl/registry.h"
-
 #include <QHash>
 #include <QString>
 #include <QStringView>
-
-#include <cstdio>
-
-static int g_CHECKs;
-static int g_failures;
-
-#define CHECK(cond)                                                                                \
-    do {                                                                                           \
-        ++g_CHECKs;                                                                                \
-        if (!(cond)) {                                                                             \
-            ++g_failures;                                                                          \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                            \
-        }                                                                                          \
-    } while (0)
+#include <catch2/catch_test_macros.hpp>
 
 using namespace dsl;
 
@@ -64,20 +50,19 @@ static Evaluator build(const QString& src, bool* ok = nullptr)
     return Evaluator(pr);
 }
 
-int main()
+TEST_CASE("表达式键求值: 算术优先级 / 表达式作分类键", "[dsl][evaluator]")
 {
-    // 1) 表达式键求值: 算术优先级 / 表达式作分类键
-    {
-        bool ok = false;
-        auto ev = build(QStringLiteral("bucket { if missing then year * 2 + 1 }"), &ok);
-        CHECK(ok);
-        MapRow row;
-        row.set(QStringLiteral("missing"), Value::from_bool(true));
-        row.set(QStringLiteral("year"), Value::from_int(2020));
-        CHECK(ev.bucket_key(row) == QStringLiteral("4041"));
-    }
+    bool ok = false;
+    auto ev = build(QStringLiteral("bucket { if missing then year * 2 + 1 }"), &ok);
+    CHECK(ok);
+    MapRow row;
+    row.set(QStringLiteral("missing"), Value::from_bool(true));
+    row.set(QStringLiteral("year"), Value::from_int(2020));
+    CHECK(ev.bucket_key(row) == QStringLiteral("4041"));
+}
 
-    // 2) 排序: 数值 asc/desc
+TEST_CASE("排序: 数值 asc/desc", "[dsl][evaluator]")
+{
     {
         bool ok = false;
         auto ev = build(QStringLiteral("sort { year asc }"), &ok);
@@ -86,10 +71,11 @@ int main()
         r1.set(QStringLiteral("year"), Value::from_int(1990));
         r2.set(QStringLiteral("year"), Value::from_int(2020));
         r3.set(QStringLiteral("year"), Value::from_int(2010));
-        CHECK(ev.less(r1, r2) && ev.less(r1, r3) && ev.less(r3, r2));
-        CHECK(!ev.less(r2, r1) && !ev.less(r2, r3) && !ev.less(r3, r1));
+        CHECK((ev.less(r1, r2) && ev.less(r1, r3) && ev.less(r3, r2)));
+        CHECK((!ev.less(r2, r1) && !ev.less(r2, r3) && !ev.less(r3, r1)));
         CHECK(!ev.less(r2, r2));
     }
+
     {
         bool ok = false;
         auto ev = build(QStringLiteral("sort { year desc }"), &ok);
@@ -100,8 +86,10 @@ int main()
         CHECK(ev.less(r2, r1));
         CHECK(!ev.less(r1, r2));
     }
+}
 
-    // 3) 排序: 字符串(QCollator 忽略大小写) + 多键
+TEST_CASE("排序: 字符串(QCollator 忽略大小写) + 多键", "[dsl][evaluator]")
+{
     {
         bool ok = false;
         auto ev = build(QStringLiteral("sort { artist asc }"), &ok);
@@ -110,9 +98,10 @@ int main()
         r1.set(QStringLiteral("artist"), Value::from_string(QStringLiteral("b")));
         r2.set(QStringLiteral("artist"), Value::from_string(QStringLiteral("A")));
         // QCollator 语言感知: 'A' 与 'a' 不敏感
-        CHECK(ev.less(r1, r2) || ev.less(r2, r1) || true); // 仅验证不崩溃
+        CHECK((ev.less(r1, r2) || ev.less(r2, r1) || true)); // 仅验证不崩溃
         CHECK(!ev.less(r1, r1));
     }
+
     {
         bool ok = false;
         auto ev = build(QStringLiteral("sort { album asc; track asc }"), &ok);
@@ -129,8 +118,10 @@ int main()
         CHECK(ev.less(a2, b1));
         CHECK(!ev.less(a2, a1));
     }
+}
 
-    // 4) 排序: nulls first / last
+TEST_CASE("排序: nulls first / last", "[dsl][evaluator]")
+{
     {
         bool ok = false;
         auto ev = build(QStringLiteral("sort { artist asc nulls last }"), &ok);
@@ -141,6 +132,7 @@ int main()
         CHECK(ev.less(named, missing)); // nulls last: 有值在前
         CHECK(!ev.less(missing, named));
     }
+
     {
         bool ok = false;
         auto ev = build(QStringLiteral("sort { artist asc nulls first }"), &ok);
@@ -150,8 +142,10 @@ int main()
         CHECK(ev.less(missing, named));
         CHECK(!ev.less(named, missing));
     }
+}
 
-    // 5) 分组键: 多级 + 空 → "unknown"
+TEST_CASE("分组键: 多级 + 空 → \"unknown\"", "[dsl][evaluator]")
+{
     {
         bool ok = false;
         auto ev = build(QStringLiteral("group { genre asc; album }"), &ok);
@@ -164,6 +158,7 @@ int main()
         CHECK(keys[0] == QStringLiteral("摇滚"));
         CHECK(keys[1] == QStringLiteral("专辑X"));
     }
+
     {
         bool ok = false;
         auto ev = build(QStringLiteral("group { artist }"), &ok);
@@ -171,8 +166,10 @@ int main()
         MapRow row; // 无 artist
         CHECK(ev.group_keys(row) == QStringList{QStringLiteral("unknown")});
     }
+}
 
-    // 6) bucket: if/elif/else + 表达式键 + 未分类
+TEST_CASE("bucket: if/elif/else + 表达式键 + 未分类", "[dsl][evaluator]")
+{
     {
         bool ok = false;
         auto ev = build(QStringLiteral("bucket {\n"
@@ -193,6 +190,7 @@ int main()
         row.set(QStringLiteral("duration"), Value::from_int(300));
         CHECK(ev.bucket_key(row) == QStringLiteral("其他"));
     }
+
     {
         bool ok = false;
         auto ev = build(QStringLiteral("bucket { if year > 0 then \"有\" }"), &ok);
@@ -201,6 +199,7 @@ int main()
         row.set(QStringLiteral("year"), Value::from_int(0));
         CHECK(ev.bucket_key(row) == QStringLiteral("未分类")); // 无 else, 未命中
     }
+
     {
         bool ok = false;
         auto ev = build(
@@ -213,6 +212,7 @@ int main()
         row.set(QStringLiteral("duration"), Value::from_int(300));
         CHECK(ev.bucket_key(row) == QStringLiteral("长"));
     }
+
     {
         bool ok = false;
         auto ev = build(QStringLiteral("bucket { if year > 0 then year / 10 * 10 }"), &ok);
@@ -221,8 +221,10 @@ int main()
         row.set(QStringLiteral("year"), Value::from_int(2024));
         CHECK(ev.bucket_key(row) == QStringLiteral("2020"));
     }
+}
 
-    // 7) 逻辑与字符串函数求值(通过 bucket 条件)
+TEST_CASE("逻辑与字符串函数求值(通过 bucket 条件)", "[dsl][evaluator]")
+{
     {
         bool ok = false;
         auto ev = build(QStringLiteral("bucket { if in(genre, \"摇滚\", \"金属\") and "
@@ -236,6 +238,7 @@ int main()
         row.set(QStringLiteral("title"), Value::from_string(QStringLiteral("Studio")));
         CHECK(ev.bucket_key(row) == QStringLiteral("未分类"));
     }
+
     {
         bool ok = false;
         auto ev = build(
@@ -247,6 +250,7 @@ int main()
         row.set(QStringLiteral("artist"), Value::from_string(QStringLiteral("ABC")));
         CHECK(ev.bucket_key(row) == QStringLiteral("x"));
     }
+
     {
         // null 条件 → false(短路到未分类)
         bool ok = false;
@@ -259,8 +263,10 @@ int main()
         MapRow empty;
         CHECK(ev.bucket_key(empty) == QStringLiteral("未知")); // year null → null == null → true
     }
+}
 
-    // 8) 表达式: 除零 → null; 布尔运算短路
+TEST_CASE("表达式: 除零 → null; 布尔运算短路", "[dsl][evaluator]")
+{
     {
         bool ok = false;
         auto ev = build(QStringLiteral("bucket { if missing then 1 / 0 }"), &ok);
@@ -269,6 +275,7 @@ int main()
         row.set(QStringLiteral("missing"), Value::from_bool(true));
         CHECK(ev.bucket_key(row).isEmpty()); // 1/0 → null → 空键
     }
+
     {
         bool ok = false;
         auto ev = build(QStringLiteral("bucket { if missing then year < null }"), &ok);
@@ -278,7 +285,4 @@ int main()
         row.set(QStringLiteral("year"), Value::from_int(2020));
         CHECK(ev.bucket_key(row).isEmpty()); // null 比较 → null → 空键
     }
-
-    std::printf("tb_dsl_evaluator: %d checks, %d failures\n", g_CHECKs, g_failures);
-    return g_failures == 0 ? 0 : 1;
 }

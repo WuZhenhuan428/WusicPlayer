@@ -1,40 +1,19 @@
+#include "model/playback_queue/playback_queue_service.h"
 #include "app_context.h"
-
 #include "core/types.h"
-#include "core/utils/path.hpp"
 #include "model/library/library_manager.h"
 #include "model/playback_queue/playback_queue.h"
-#include "model/playback_queue/playback_queue_service.h"
 #include "model/playlist/playlist_manager.h"
-
-#include <QCoreApplication>
-#include <QDir>
+#include "support/helpers.hpp"
 #include <QEventLoop>
-#include <QFile>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <catch2/catch_test_macros.hpp>
 
-#include <cstdio>
-
-static int g_checks   = 0;
-static int g_failures = 0;
-
-#define CHECK(cond)                                                                                \
-    do {                                                                                           \
-        ++g_checks;                                                                                \
-        if (!(cond)) {                                                                             \
-            ++g_failures;                                                                          \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                            \
-        }                                                                                          \
-    } while (0)
+using namespace test_support;
 
 namespace
 {
-QString norm(const QString& p)
-{
-    return utils::path::normalize_path(p);
-}
-
 QueueItem make_item(const QString& path, const QString& title = QString())
 {
     QueueItem it;
@@ -46,20 +25,6 @@ QueueItem make_item(const QString& path, const QString& title = QString())
     return it;
 }
 
-// 在临时目录中创建假音频文件(仅扩展名满足 is_audio_file)
-QString make_audio_file(const QString& dir, const QString& name)
-{
-    const QString path = dir + QLatin1Char('/') + name;
-    QFile f(path);
-    if (f.open(QIODevice::WriteOnly)) {
-        f.write("dummy audio data");
-        f.close();
-    }
-    return path;
-}
-
-// PlaybackQueueService 构造要求 playlist/library 管理器均非空(assert),
-// 为不需要实际管理器的用例构造一个持有栈上管理器的上下文。
 AppContext make_ctx(PlaylistManager* pm, LibraryManager* lib)
 {
     AppContext ctx;
@@ -67,10 +32,10 @@ AppContext make_ctx(PlaylistManager* pm, LibraryManager* lib)
     ctx.library_manager  = lib;
     return ctx;
 }
+
 } // namespace
 
-/* ---- 队列基本操作 ---- */
-static void test_queue_basic()
+TEST_CASE("PlaybackQueue: 基本操作", "[playback_queue]")
 {
     PlaybackQueue q;
     CHECK(q.is_empty());
@@ -82,7 +47,7 @@ static void test_queue_basic()
     const int i0 = q.enqueue(make_item("/a/1.mp3", "one"));
     const int i1 = q.enqueue(make_item("/a/2.mp3", "two"));
     const int i2 = q.enqueue(make_item("/a/3.mp3", "three"));
-    CHECK(i0 == 0 && i1 == 1 && i2 == 2);
+    CHECK((i0 == 0 && i1 == 1 && i2 == 2));
     CHECK(q.size() == 3);
     CHECK(!q.is_empty());
     CHECK(q.item_at(1)->meta.title == "two");
@@ -90,8 +55,7 @@ static void test_queue_basic()
     CHECK(q.items().size() == 3);
 }
 
-/* ---- 当前项 ---- */
-static void test_current()
+TEST_CASE("PlaybackQueue: current 语义", "[playback_queue]")
 {
     PlaybackQueue q;
     q.enqueue(make_item("/a/1.mp3"));
@@ -112,8 +76,7 @@ static void test_current()
     CHECK(!q.current().has_value());
 }
 
-/* ---- enqueue_next ---- */
-static void test_enqueue_next()
+TEST_CASE("PlaybackQueue: 入队/下一首插入", "[playback_queue]")
 {
     PlaybackQueue q;
     q.enqueue(make_item("/a/1.mp3"));
@@ -130,8 +93,7 @@ static void test_enqueue_next()
     CHECK(q.current_index() == 2); // 当前项不变
 }
 
-/* ---- remove / move / clear ---- */
-static void test_remove_move_clear()
+TEST_CASE("PlaybackQueue: 移除/移动/清空", "[playback_queue]")
 {
     PlaybackQueue q;
     q.enqueue(make_item("/a/1.mp3"));
@@ -191,8 +153,7 @@ static void test_remove_move_clear()
     CHECK(m.size() == 3);
 }
 
-/* ---- 导航:in_order 不自动回绕 ---- */
-static void test_nav_in_order()
+TEST_CASE("PlaybackQueue: 顺序播放导航", "[playback_queue]")
 {
     PlaybackQueue q;
     q.enqueue(make_item("/a/1.mp3"));
@@ -222,8 +183,7 @@ static void test_nav_in_order()
     CHECK(q.current_index() == 0);
 }
 
-/* ---- 导航:loop 回绕 ---- */
-static void test_nav_loop()
+TEST_CASE("PlaybackQueue: 列表循环导航", "[playback_queue]")
 {
     PlaybackQueue q;
     q.enqueue(make_item("/a/1.mp3"));
@@ -239,8 +199,7 @@ static void test_nav_loop()
     CHECK(q.current_index() == 1);
 }
 
-/* ---- 导航:shuffle 范围内 ---- */
-static void test_nav_shuffle()
+TEST_CASE("PlaybackQueue: 随机播放导航", "[playback_queue]")
 {
     PlaybackQueue q;
     q.enqueue(make_item("/a/1.mp3"));
@@ -254,16 +213,15 @@ static void test_nav_shuffle()
 #else
         CHECK(n->filepath.startsWith("/a/"));
 #endif
-        CHECK(q.current_index() >= 0 && q.current_index() < 3);
+        CHECK((q.current_index() >= 0 && q.current_index() < 3));
         // out_of_order_* 同样走随机
         auto g = q.prev(PlayMode::OutOfOrderByTrack);
         CHECK(g.has_value());
-        CHECK(q.current_index() >= 0 && q.current_index() < 3);
+        CHECK((q.current_index() >= 0 && q.current_index() < 3));
     }
 }
 
-/* ---- 空队列导航 ---- */
-static void test_nav_empty()
+TEST_CASE("PlaybackQueue: 空队列导航", "[playback_queue]")
 {
     PlaybackQueue q;
     CHECK(!q.next(PlayMode::InOrder).has_value());
@@ -272,8 +230,7 @@ static void test_nav_empty()
     CHECK(!q.prev(PlayMode::InOrder).has_value());
 }
 
-/* ---- 信号 ---- */
-static void test_signals()
+TEST_CASE("PlaybackQueue: 变更信号", "[playback_queue]")
 {
     PlaybackQueue q;
     int queue_changes   = 0;
@@ -291,16 +248,15 @@ static void test_signals()
     q.enqueue_many({make_item("/a/3.mp3"), make_item("/a/4.mp3")});
     CHECK(queue_changes == 3); // 批量只发一次
     q.set_current(1);
-    CHECK(current_changes == 1 && last_current == 1);
+    CHECK((current_changes == 1 && last_current == 1));
     q.next(PlayMode::InOrder);
-    CHECK(current_changes == 2 && last_current == 2);
+    CHECK((current_changes == 2 && last_current == 2));
     q.clear();
     CHECK(queue_changes == 4);
-    CHECK(current_changes == 3 && last_current == -1); // 清空带当前项 → 发 -1
+    CHECK((current_changes == 3 && last_current == -1)); // 清空带当前项 → 发 -1
 }
 
-/* ---- 持久化 round-trip ---- */
-static void test_persistence()
+TEST_CASE("PlaybackQueue: 持久化", "[playback_queue]")
 {
     QTemporaryDir dir;
     CHECK(dir.isValid());
@@ -355,8 +311,7 @@ static void test_persistence()
     CHECK(!s2.load_from(dir.filePath("nope.json")));
 }
 
-/* ---- 服务:播放(入队 + 设当前 + 发信号) ---- */
-static void test_service_play()
+TEST_CASE("PlaybackQueueService: 播放库曲目", "[playback_queue]")
 {
     PlaylistManager pm;
     LibraryManager lib;
@@ -386,8 +341,7 @@ static void test_service_play()
     CHECK(s.queue()->size() == 1); // 未入队
 }
 
-/* ---- 服务:外部文件 ---- */
-static void test_service_external()
+TEST_CASE("PlaybackQueueService: 播放外部文件", "[playback_queue]")
 {
     PlaylistManager pm;
     LibraryManager lib;
@@ -412,8 +366,7 @@ static void test_service_external()
     CHECK(it2->meta.filename == "x.flac");
 }
 
-/* ---- 服务:播放列表条目解析 ---- */
-static void test_service_playlist_entry()
+TEST_CASE("PlaybackQueueService: 播放列表条目", "[playback_queue]")
 {
     PlaylistManager pm;
     pm.create_playlist();
@@ -446,8 +399,7 @@ static void test_service_playlist_entry()
     CHECK(!s.enqueue_playlist_entry(pid, EntryId::create_uuid()));
 }
 
-/* ---- 服务:媒体库曲目解析(扫描后) ---- */
-static void test_service_library_track()
+TEST_CASE("PlaybackQueueService: 库曲目入队", "[playback_queue]")
 {
     QTemporaryDir data_dir;
     QTemporaryDir music_dir;
@@ -488,27 +440,4 @@ static void test_service_library_track()
 
     // 未知曲目 → 失败
     CHECK(!s.enqueue_library_track(TrackId::create_uuid()));
-}
-
-int main(int argc, char* argv[])
-{
-    QCoreApplication app(argc, argv);
-
-    test_queue_basic();
-    test_current();
-    test_enqueue_next();
-    test_remove_move_clear();
-    test_nav_in_order();
-    test_nav_loop();
-    test_nav_shuffle();
-    test_nav_empty();
-    test_signals();
-    test_persistence();
-    test_service_play();
-    test_service_external();
-    test_service_playlist_entry();
-    test_service_library_track();
-
-    std::printf("== tb_playback_queue: %d checks, %d failures ==\n", g_checks, g_failures);
-    return g_failures == 0 ? 0 : 1;
 }

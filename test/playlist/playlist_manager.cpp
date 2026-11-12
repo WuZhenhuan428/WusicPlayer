@@ -1,0 +1,343 @@
+#include "model/playlist/playlist_manager.h"
+#include "model/library/library_manager.h"
+#include "model/library/library_track.h"
+#include "support/library_helpers.hpp"
+#include <QEventLoop>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <catch2/catch_test_macros.hpp>
+
+using namespace test_support;
+
+TEST_CASE("PlaylistManager: 单文件添加策略", "[playlist]")
+{
+    QTemporaryDir data_dir;
+    QTemporaryDir music_dir;
+    CHECK(data_dir.isValid());
+    CHECK(music_dir.isValid());
+    if (!data_dir.isValid() || !music_dir.isValid()) {
+        return;
+    }
+
+    PlaylistManager pm;
+    LibraryManager lib;
+    CHECK(lib.initialize(data_dir.filePath("lib.db")));
+    pm.set_library_manager(&lib);
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    CHECK(playlists.size() == 1);
+    if (playlists.isEmpty()) {
+        return;
+    }
+    const PlaylistId pid = playlists.first()->id();
+
+    // keep_external:未命中 → 外部条目,不注册父目录
+    const QString f1     = music_dir.path() + "/external song.mp3";
+    make_audio_file(music_dir.path(), "external song.mp3");
+    pm.add_track(pid, f1, AddFilePolicy::KeepExternal);
+    CHECK(lib.watched_folders().isEmpty());
+    auto tracks = playlists.first()->get_tracks();
+    CHECK(tracks.size() == 1);
+    CHECK(tracks[0].source == TrackSource::External);
+    CHECK(tracks[0].filepath == norm(f1));
+
+    // import_to_library:未命中 → 注册父目录(库扫描完成后 upgrade 为库引用)
+    const QString f2 = music_dir.path() + "/sub/imported.mp3";
+    make_audio_file(music_dir.path() + "/sub", "imported.mp3");
+    pm.add_track(pid, f2, AddFilePolicy::ImportToLibrary);
+    CHECK(lib.watched_folders().contains(norm(music_dir.path() + "/sub")));
+    tracks = playlists.first()->get_tracks();
+    CHECK(tracks.size() == 2);
+    CHECK(tracks[1].source == TrackSource::External); // 扫描未完成 → 仍为外部条目
+
+    // by_operation(全局默认 by_operation):单文件 → 仅外部,不注册
+    const QString f3 = music_dir.path() + "/plain.mp3";
+    make_audio_file(music_dir.path(), "plain.mp3");
+    pm.add_track(pid, f3, AddFilePolicy::ByOperation);
+    CHECK(lib.watched_folders().size() == 1); // 只有 sub
+    tracks = playlists.first()->get_tracks();
+    CHECK(tracks.size() == 3);
+    CHECK(tracks[2].source == TrackSource::External);
+}
+
+TEST_CASE("PlaylistManager: 全局策略与目录添加", "[playlist]")
+{
+    QTemporaryDir data_dir;
+    QTemporaryDir music_dir;
+    CHECK(data_dir.isValid());
+    CHECK(music_dir.isValid());
+    if (!data_dir.isValid() || !music_dir.isValid()) {
+        return;
+    }
+
+    PlaylistManager pm;
+    LibraryManager lib;
+    CHECK(lib.initialize(data_dir.filePath("lib.db")));
+    pm.set_library_manager(&lib);
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    CHECK(playlists.size() == 1);
+    if (playlists.isEmpty()) {
+        return;
+    }
+    const PlaylistId pid = playlists.first()->id();
+
+    // 全局策略 import_to_library:单文件 by_operation 也注册父目录
+    pm.set_add_file_policy(AddFilePolicy::ImportToLibrary);
+    CHECK(pm.add_file_policy() == AddFilePolicy::ImportToLibrary);
+    make_audio_file(music_dir.path(), "a.mp3");
+    pm.add_track(pid, music_dir.path() + "/a.mp3", AddFilePolicy::ByOperation);
+    CHECK(lib.watched_folders().contains(norm(music_dir.path())));
+
+    // add_folder keep_external:不注册目录,文件作为外部条目
+    make_audio_file(music_dir.path() + "/dir2", "b.mp3");
+    pm.add_folder(pid, music_dir.path() + "/dir2", AddFilePolicy::KeepExternal);
+    CHECK(!lib.watched_folders().contains(norm(music_dir.path() + "/dir2")));
+    auto tracks = playlists.first()->get_tracks();
+    CHECK(tracks.size() == 2);
+    CHECK(tracks[1].source == TrackSource::External);
+
+    // add_folder import_to_library:注册目录
+    make_audio_file(music_dir.path() + "/dir3", "c.mp3");
+    pm.add_folder(pid, music_dir.path() + "/dir3", AddFilePolicy::ImportToLibrary);
+    CHECK(lib.watched_folders().contains(norm(music_dir.path() + "/dir3")));
+    tracks = playlists.first()->get_tracks();
+    CHECK(tracks.size() == 3);
+}
+
+TEST_CASE("PlaylistManager: 库内曲目策略", "[playlist]")
+{
+    QTemporaryDir data_dir;
+    QTemporaryDir music_dir;
+    CHECK(data_dir.isValid());
+    CHECK(music_dir.isValid());
+    if (!data_dir.isValid() || !music_dir.isValid()) {
+        return;
+    }
+    make_audio_file(music_dir.path(), "in lib.mp3");
+
+    LibraryManager lib;
+    QEventLoop loop;
+    bool scanned = false;
+    QObject::connect(&lib, &LibraryManager::sgn_scan_finished, &loop, [&]() {
+        scanned = true;
+        loop.quit();
+    });
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit); // 超时保护
+    CHECK(lib.initialize(data_dir.filePath("lib.db")));
+    lib.add_watched_folder(music_dir.path());
+    loop.exec();
+    CHECK(scanned);
+    CHECK(lib.track_count() == 1);
+
+    PlaylistManager pm;
+    pm.set_library_manager(&lib);
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    CHECK(playlists.size() == 1);
+    if (playlists.isEmpty()) {
+        return;
+    }
+    const PlaylistId pid = playlists.first()->id();
+
+    // keep_external 下命中库 → 仍为库引用
+    pm.add_track(pid, music_dir.path() + "/in lib.mp3", AddFilePolicy::KeepExternal);
+    auto tracks = playlists.first()->get_tracks();
+    CHECK(tracks.size() == 1);
+    CHECK(tracks[0].source == TrackSource::Library);
+    CHECK(!tracks[0].library_track_id.is_null());
+    CHECK(tracks[0].filepath == norm(music_dir.path() + "/in lib.mp3"));
+}
+
+TEST_CASE("PlaylistManager: 通过库解析曲目", "[playlist]")
+{
+    QTemporaryDir data_dir;
+    QTemporaryDir music_dir;
+    CHECK(data_dir.isValid());
+    CHECK(music_dir.isValid());
+    if (!data_dir.isValid() || !music_dir.isValid()) {
+        return;
+    }
+    make_audio_file(music_dir.path(), "r1.mp3");
+    make_audio_file(music_dir.path(), "r2.flac");
+
+    LibraryManager lib;
+    QEventLoop loop;
+    bool scanned = false;
+    QObject::connect(&lib, &LibraryManager::sgn_scan_finished, &loop, [&]() {
+        scanned = true;
+        loop.quit();
+    });
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit); // 超时保护
+
+    CHECK(lib.initialize(data_dir.filePath("lib.db")));
+    lib.add_watched_folder(music_dir.path());
+    loop.exec();
+    CHECK(scanned);
+    CHECK(lib.track_count() == 2);
+
+    PlaylistManager pm;
+    pm.set_library_manager(&lib);
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    CHECK(playlists.size() == 1);
+    const PlaylistId pid = playlists.last()->id();
+
+    // 库内文件 → 库引用条目(元数据走库缓存)
+    const QString f1     = music_dir.path() + "/r1.mp3";
+    pm.add_track(pid, f1);
+    auto tracks = playlists.last()->get_tracks();
+    CHECK(tracks.size() == 1);
+    CHECK(tracks[0].source == TrackSource::Library);
+    CHECK(!tracks[0].library_track_id.is_null());
+    CHECK(tracks[0].filepath == norm(f1));
+    CHECK(tracks[0].meta.title == "r1.mp3"); // 假文件回退文件名
+
+    // 库外文件 → 外部条目(不强制入库)
+    const QString f3 = make_audio_file(music_dir.path(), "external.mp3");
+    pm.add_track(pid, f3);
+    tracks = playlists.last()->get_tracks();
+    CHECK(tracks.size() == 2);
+    CHECK(tracks[1].source == TrackSource::External);
+    CHECK(tracks[1].library_track_id.is_null());
+}
+
+TEST_CASE("PlaylistManager: 库条目路径变化跟随", "[playlist]")
+{
+    QTemporaryDir data_dir;
+    QTemporaryDir music_dir;
+    CHECK(data_dir.isValid());
+    CHECK(music_dir.isValid());
+    if (!data_dir.isValid() || !music_dir.isValid()) {
+        return;
+    }
+    const QString oldp = make_audio_file(music_dir.path(), "p.mp3");
+    const QString newp = music_dir.path() + "/renamed.mp3";
+
+    LibraryManager lib;
+    CHECK(lib.initialize(data_dir.filePath("lib.db")));
+    CHECK(scan_and_wait(lib, [&]() { lib.add_watched_folder(music_dir.path()); }));
+
+    PlaylistManager pm;
+    pm.set_library_manager(&lib);
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    CHECK(!playlists.isEmpty());
+    if (playlists.isEmpty()) {
+        return;
+    }
+    const PlaylistId pid = playlists.last()->id();
+    pm.add_track(pid, oldp);
+    auto tracks = playlists.last()->get_tracks();
+    CHECK(tracks.size() == 1);
+    CHECK(tracks[0].source == TrackSource::Library);
+    CHECK(tracks[0].filepath == norm(oldp));
+    const TrackId id = tracks[0].library_track_id;
+
+    CHECK(QFile::rename(oldp, newp));
+    CHECK(scan_and_wait(lib, [&]() { lib.start_scan(); }));
+
+    tracks = playlists.last()->get_tracks();
+    CHECK(tracks.size() == 1);
+    CHECK(tracks[0].library_track_id == id);
+    CHECK(tracks[0].filepath == norm(newp)); // 条目路径跟随库条目迁移
+    CHECK(!tracks[0].missing);
+    CHECK(QFileInfo::exists(tracks[0].filepath));
+}
+
+TEST_CASE("PlaylistManager: add_folder 同步入库", "[playlist]")
+{
+    QTemporaryDir data_dir;
+    QTemporaryDir music_dir;
+    CHECK(data_dir.isValid());
+    CHECK(music_dir.isValid());
+    if (!data_dir.isValid() || !music_dir.isValid()) {
+        return;
+    }
+    make_audio_file(music_dir.path(), "f1.mp3");
+    make_audio_file(music_dir.path(), "f2.flac");
+
+    LibraryManager lib;
+    QEventLoop loop;
+    bool lib_scanned = false;
+    QObject::connect(&lib, &LibraryManager::sgn_scan_finished, &loop, [&]() {
+        lib_scanned = true;
+        loop.quit();
+    });
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit); // 超时保护
+    CHECK(lib.initialize(data_dir.filePath("lib.db")));
+
+    PlaylistManager pm;
+    pm.set_library_manager(&lib);
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    CHECK(playlists.size() == 1);
+    const PlaylistId pid = playlists.last()->id();
+
+    // add_folder 应同时把目录加入库监控并触发扫描
+    pm.add_folder(pid, music_dir.path());
+    loop.exec();
+    CHECK(lib_scanned);
+    CHECK(lib.track_count() == 2); // 库被填充 → 搜索可用
+
+    // 库扫描完成后,播放列表外部条目升级为库引用
+    const auto& tracks = playlists.last()->get_tracks();
+    CHECK(tracks.size() == 2);
+    for (const auto& t : tracks) {
+        CHECK(t.source == TrackSource::Library);
+        CHECK(!t.library_track_id.is_null());
+    }
+}
+
+TEST_CASE("PlaylistManager: 上一首/下一首身份", "[playlist]")
+{
+    PlaylistManager pm;
+    pm.create_playlist();
+    auto pls = pm.get_playlists();
+    CHECK(pls.size() == 1);
+    if (pls.isEmpty()) {
+        return;
+    }
+    const PlaylistId pid = pls.first()->id();
+    pm.switch_to_playlist(pid);
+    pm.add_track(pid, "/mnt/next/1.mp3");
+    pm.add_track(pid, "/mnt/next/2.mp3");
+    pm.get_view_model()->rebuild(); // 同步构建播放队列
+
+    const auto& tracks = pls.first()->get_tracks();
+    CHECK(tracks.size() == 2);
+    pm.context_->set_play_track(tracks[0].entry_id);
+
+    // in_order:第一首 → 第二首
+    const EntryId next = pm.next_track(PlayMode::InOrder);
+    CHECK(next == tracks[1].entry_id);
+
+    // 第二首 → 第一首
+    const EntryId prev = pm.prev_track(PlayMode::InOrder);
+    CHECK(prev == tracks[0].entry_id);
+
+    // 首部不回绕:返回空
+    const EntryId none = pm.prev_track(PlayMode::InOrder);
+    CHECK(none.is_null());
+
+    // 当前项已被更新(m_context 副作用)
+    CHECK(pm.context_->get_play_track_id() == tracks[0].entry_id);
+}
+
+TEST_CASE("PlaylistManager: 移除最后一个列表", "[playlist]")
+{
+    PlaylistManager pm;
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    CHECK(playlists.size() == 1);
+    const PlaylistId pid = playlists.last()->id();
+    pm.switch_to_playlist(pid);
+
+    pm.remove_playlist(pid); // 删除最后一个列表,不应崩溃
+    CHECK(pm.get_playlists().isEmpty());
+    CHECK(pm.get_current_playlist_id().is_null());
+    CHECK(pm.get_current_playlist_name().isEmpty()); // 空列表名
+    CHECK(pm.get_playlist_by_id(pid).isEmpty());     // 不存在的列表
+    CHECK(pm.get_current_track().isEmpty());
+    CHECK(!pm.get_current_metadata().is_valid); // 空元数据
+}
