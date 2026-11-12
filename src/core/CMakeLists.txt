@@ -22,6 +22,8 @@ add_library(wusic_core STATIC
     utils/font.hpp
     utils/icon.cpp
     utils/icon.hpp
+    utils/meta.cpp
+    utils/meta.hpp
     utils/path.cpp
     utils/path.hpp
     utils/string.cpp
