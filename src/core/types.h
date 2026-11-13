@@ -121,6 +121,17 @@ struct SortRule
 };
 
 /**
+ * @brief 歌词来源: 决定"编辑后保存"应该写到哪里。
+ */
+enum class LyricsSource
+{
+    None = 0, // 无歌词(仅显示默认信息)
+    Tag,      // 音频文件内嵌标签(LYRICS)
+    Sidecar,  // 与音频同目录同名的 .lrc
+    External, // 用户手动指定的外部歌词文件
+};
+
+/**
  * @brief 元数据可信度: 区分"容器可识别" / "暂时读不到" / "明确不是音频"。
  *
  * 设计见 docs/design/library_scan_validation.md。

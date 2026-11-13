@@ -1,12 +1,17 @@
 #include "view/side_panel/side_panel.h"
-#include "core/utils/audio.hpp"
-#include "lyrics_search_widget.h"
 
+#include "core/utils/audio.hpp"
+#include "core/utils/lyrics.hpp"
+#include "lyrics_search_widget.h"
+#include "view/dialogs/text_editor_dialog.h"
+
+#include <QActionGroup>
 #include <QFile>
 #include <QFileDialog>
-
+#include <QFileInfo>
 #include <QMenu>
 #include <QMessageBox>
+
 #include <utility>
 
 const QString gDefaultCoverPath = ":/images/test_cover_chirno.png";
@@ -142,7 +147,7 @@ bool SidePanel::load_lyrics(const TrackMetaData& meta)
 
     if (meta.is_valid) {
         if (!meta.lyrics.isEmpty()) {
-            lyrics_panel_->set_raw_lyrics(meta.lyrics);
+            lyrics_panel_->set_raw_lyrics(meta.lyrics, LyricsSource::Tag);
             logger->debug("[LRC] Loaded from metadata.");
         } else if (lyrics_panel_->set_local_lrc(meta.filepath)) {
             logger->debug("[LRC] Loaded from local .lrc file.");
@@ -153,6 +158,84 @@ bool SidePanel::load_lyrics(const TrackMetaData& meta)
         return true;
     }
     return false;
+}
+
+QString SidePanel::lyrics_source_label() const
+{
+    if (!lyrics_panel_) {
+        return tr("Lyrics source: none");
+    }
+    switch (lyrics_panel_->lyrics_source()) {
+    case LyricsSource::Tag:
+        return tr("Lyrics source: embedded tag");
+    case LyricsSource::Sidecar:
+        return tr("Lyrics source: %1 (sidecar)")
+            .arg(QFileInfo(lyrics_panel_->lyrics_source_path()).fileName());
+    case LyricsSource::External:
+        return tr("Lyrics source: %1")
+            .arg(QFileInfo(lyrics_panel_->lyrics_source_path()).fileName());
+    case LyricsSource::None:
+        break;
+    }
+    return tr("Lyrics source: none");
+}
+
+void SidePanel::open_lyrics_editor()
+{
+    if (!lyrics_panel_) {
+        return;
+    }
+    auto* editor = new TextEditorDialog(lyrics_panel_->raw_lyrics_text(), this);
+    editor->setWindowFlag(Qt::Window, true);
+    editor->setAttribute(Qt::WA_DeleteOnClose, true);
+    connect(editor, &TextEditorDialog::sgn_text, this,
+            [this](const QString& text) { save_lyrics_by_source(text); });
+    editor->show();
+}
+
+void SidePanel::save_lyrics_by_source(const QString& text)
+{
+    if (!has_last_lyrics_meta_ || last_lyrics_meta_.filepath.isEmpty()) {
+        QMessageBox::warning(this, tr("Save Failed"), tr("Unable to locate current audio file."));
+        return;
+    }
+
+    const LyricsSource source          = lyrics_panel_->lyrics_source();
+    const utils::lyrics::SavePlan plan = utils::lyrics::plan_save(
+        source, last_lyrics_meta_.filepath, lyrics_panel_->lyrics_source_path());
+
+    switch (plan.target) {
+    case utils::lyrics::SavePlan::Target::Tag: {
+        QMap<QString, QStringList> tags;
+        tags.insert(QStringLiteral("LYRICS"), QStringList{text});
+        if (tag_writer_) {
+            tag_writer_(last_lyrics_meta_.filepath, tags);
+        } else if (utils::audio::taglib_writeback(last_lyrics_meta_.filepath, tags)) {
+            last_lyrics_meta_.lyrics = text;
+            lyrics_panel_->set_raw_lyrics(text, LyricsSource::Tag);
+        } else {
+            QMessageBox::warning(this, tr("Save Failed"), tr("Unable to save lyrics into tags."));
+        }
+        return;
+    }
+    case utils::lyrics::SavePlan::Target::File: {
+        if (!utils::lyrics::write_text_file(plan.file_path, text)) {
+            QMessageBox::warning(this, tr("Save Failed"), tr("Unable to write lyrics file."));
+            return;
+        }
+        // 保存后以该文件为当前来源: 与音频同目录同名 → Sidecar, 否则 → External
+        const QString sidecar = utils::lyrics::sidecar_path_for(last_lyrics_meta_.filepath);
+        if (QFileInfo(plan.file_path) == QFileInfo(sidecar)) {
+            lyrics_panel_->set_local_lrc(last_lyrics_meta_.filepath);
+        } else {
+            lyrics_panel_->set_lrc_file_path(plan.file_path);
+        }
+        return;
+    }
+    case utils::lyrics::SavePlan::Target::None:
+        break;
+    }
+    QMessageBox::warning(this, tr("Save Failed"), tr("Unable to locate current audio file."));
 }
 
 void SidePanel::resizeEvent(QResizeEvent* event)
@@ -173,9 +256,17 @@ void SidePanel::resizeEvent(QResizeEvent* event)
 void SidePanel::show_lyrics_context_menu(const QPoint& pos)
 {
     QMenu menu(this);
+    // 来源标记: 让用户明确当前歌词是"标签内置"还是外部文件
+    {
+        QAction* source_info = menu.addAction(lyrics_source_label());
+        source_info->setEnabled(false);
+        menu.addSeparator();
+    }
     QAction* act_load_lyrics    = menu.addAction(tr("Load Lyrics"));
     QAction* act_reload_lyrics  = menu.addAction(tr("Reload Lyrics"));
-    QAction* act_search_lyrics  = menu.addAction(tr("Lyrics Search"));
+    QAction* act_search_lyrics  = menu.addAction(tr("Search Lyrics"));
+    QAction* act_edit_lyrics    = menu.addAction(tr("Edit Lyrics"));
+    // 子菜单: 歌词保存位置
     QMenu* sub_save             = menu.addMenu(tr("Save Lyrics As"));
     QAction* act_save_to_tag    = sub_save->addAction(tr("Save To Tag"));
     QAction* act_save_to_source = sub_save->addAction(tr("Save To Source Location"));
@@ -207,13 +298,9 @@ void SidePanel::show_lyrics_context_menu(const QPoint& pos)
     };
 
     auto write_lyrics_file = [this](const QString& path, const QString& text) {
-        QFile out(path);
-        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (!utils::lyrics::write_text_file(path, text)) {
             QMessageBox::warning(this, tr("Save Failed"), tr("Unable to write lyrics file."));
-            return;
         }
-        out.write(text.toUtf8());
-        out.close();
     };
 
     connect(act_desktop_config, &QAction::triggered, this,
@@ -222,7 +309,7 @@ void SidePanel::show_lyrics_context_menu(const QPoint& pos)
     connect(act_toggle_lyrics, &QAction::triggered, this,
             [this]() { emit sgn_toggle_desktop_lyrics(); });
     connect(act_toggle_lock, &QAction::triggered, this,
-            [this]() { emit sgn_toggle_desktop_lyricsLock(); });
+            [this]() { emit sgn_toggle_desktop_lyrics_lock(); });
 
     connect(act_load_lyrics, &QAction::triggered, this, [this]() {
         const QString file_path = QFileDialog::getOpenFileName(
@@ -317,7 +404,10 @@ void SidePanel::show_lyrics_context_menu(const QPoint& pos)
                                                      tr("Selected result has empty lyrics."));
                             return;
                         }
-                        lyrics_panel_->set_raw_lyrics(meta.lyric_text);
+                        // 搜索结果替换当前显示内容, 但来源保持不变:
+                        // 由"编辑歌词"或保存菜单决定最终写到哪里
+                        lyrics_panel_->set_raw_lyrics(meta.lyric_text,
+                                                      lyrics_panel_->lyrics_source());
                     });
 
             connect(lyrics_search_widget_, &QObject::destroyed, this,
@@ -339,6 +429,15 @@ void SidePanel::show_lyrics_context_menu(const QPoint& pos)
         lyrics_search_widget_->show();
         lyrics_search_widget_->raise();
         lyrics_search_widget_->activateWindow();
+    });
+
+    connect(act_edit_lyrics, &QAction::triggered, this, [this]() {
+        if (!has_last_lyrics_meta_ || last_lyrics_meta_.filepath.isEmpty()) {
+            QMessageBox::warning(this, tr("Save Failed"),
+                                 tr("Unable to locate current audio file."));
+            return;
+        }
+        open_lyrics_editor();
     });
 
     menu.exec(lyrics_panel_->viewport()->mapToGlobal(pos));

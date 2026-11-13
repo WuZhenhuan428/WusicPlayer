@@ -49,7 +49,8 @@ thirdparty/
 - `theme/` - 主题引擎 (QStyle 渲染 + 插件) : `ThemeManager`, `WusicProxyStyle`, 内置主题
 - `lyrics_fetcher/` - 网络歌词获取 (网易云)
 - `utils/` - `audio.hpp` (TagLib 标签/封面解析) , `path.hpp` (路径规范化) , `meta.hpp` (`SortType` → 元数据字段值) ,
-  `media_file.hpp` (staging 命名 / 预检 / 原子提交 / 容器探测 / 残留清扫)
+  `media_file.hpp` (staging 命名 / 预检 / 原子提交 / 容器探测 / 残留清扫) ,
+  `lyrics.hpp` (歌词来源 → 保存计划: 标签 / 同名 sidecar / 外部文件)
 
 ### model (`src/model/`)
 - `playlist/` - 播放列表数据层
@@ -81,7 +82,7 @@ thirdparty/
 - `song_table/` - 当前列表歌曲表 (单选/多选右键 / 组节点箭头 / 接收拖入 / 拖拽源)
 - `library_browser/` - 媒体库浏览 (右键 / 表头列编辑 / 拖拽源 / 双击播放; 组标题跨列显示)
 - `common/` - 视图共用菜单工具: `view_menus` (复制当前位置文本 / 表头列编辑菜单)
-- `control_bar/`, `side_panel/`, `desktop_lyrics_widget/`, `eq_widget/`, `settings_panel/`, `search_panel/`, `dialogs/`, `tag_edit_widget/`
+- `control_bar/`, `side_panel/` (歌词来源标记 + 按来源保存) , `desktop_lyrics_widget/`, `eq_widget/`, `settings_panel/`, `search_panel/`, `dialogs/`, `tag_edit_widget/`
 
 ## 3. 关键机制
 

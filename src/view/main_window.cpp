@@ -223,7 +223,7 @@ void MainWindow::build_central_area()
             desktop_lyrics_widget_->setVisible(!desktop_lyrics_widget_->isVisible());
         }
     });
-    connect(side_panel_, &SidePanel::sgn_toggle_desktop_lyricsLock, this, [this]() {
+    connect(side_panel_, &SidePanel::sgn_toggle_desktop_lyrics_lock, this, [this]() {
         if (desktop_lyrics_widget_) {
             desktop_lyrics_widget_->set_locked(!desktop_lyrics_widget_->is_locked());
         }

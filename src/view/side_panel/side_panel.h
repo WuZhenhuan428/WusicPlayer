@@ -40,10 +40,18 @@ public:
 signals:
     void sgn_desktop_lyrics_config_requested();
     void sgn_toggle_desktop_lyrics();
-    void sgn_toggle_desktop_lyricsLock();
+    void sgn_toggle_desktop_lyrics_lock();
 
 private slots:
     void show_lyrics_context_menu(const QPoint& pos);
+
+private:
+    /// 菜单顶部的来源标记文案("Embedded tag" / "xxx.lrc" / "No lyrics")
+    [[nodiscard]] QString lyrics_source_label() const;
+    /// 打开歌词编辑器, 并按当前来源执行对应的保存动作
+    void open_lyrics_editor();
+    /// 按来源保存歌词(标签 / 原歌词文件 / 新建 sidecar)
+    void save_lyrics_by_source(const QString& text);
 
 protected:
     void resizeEvent(QResizeEvent* event) override;

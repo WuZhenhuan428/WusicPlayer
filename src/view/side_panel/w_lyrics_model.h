@@ -22,9 +22,23 @@ public:
     explicit WLyricsModel(QObject* parent = nullptr);
 
     void set_default_info(const TrackMetaData& meta);
+    /// 加载同目录同名 .lrc(成功时来源记为 Sidecar)
     bool set_local_lrc(const QString& filepath);
+    /// 加载指定歌词文件(来源记为 External)
     bool set_lrc_file_path(const QString& lrc_path);
-    bool set_raw_lyrics(const QString& raw_data);
+    /// 直接设置文本(来源由调用方声明, 例如标签内置 = Tag)
+    bool set_raw_lyrics(const QString& raw_data, LyricsSource source = LyricsSource::Tag);
+
+    /// 当前歌词来源(决定"编辑后保存"的目标)
+    [[nodiscard]] LyricsSource lyrics_source() const
+    {
+        return source_;
+    }
+    /// Sidecar/External 时为歌词文件路径; Tag 时为音频路径
+    [[nodiscard]] const QString& lyrics_source_path() const
+    {
+        return source_path_;
+    }
     int get_row_by_position(qint64 pos_ms);
     QString raw_lyrics_text() const;
     void set_current_position(qint64 pos_ms);
@@ -48,5 +62,7 @@ private:
     LrcParser parser_;
     LrcParser::LrcFile lrc_file_;
     QString raw_lyrics_text_;
-    int current_row_ = -1;
+    int current_row_     = -1;
+    LyricsSource source_ = LyricsSource::None;
+    QString source_path_;
 };

@@ -25,9 +25,9 @@ void WLyricsPanel::scroll_by_position(qint64 position_ms)
     }
 }
 
-bool WLyricsPanel::set_raw_lyrics(const QString& raw_data)
+bool WLyricsPanel::set_raw_lyrics(const QString& raw_data, LyricsSource source)
 {
-    if (lrc_model_->set_raw_lyrics(raw_data)) {
+    if (lrc_model_->set_raw_lyrics(raw_data, source)) {
         return true;
     }
     return false;
@@ -52,6 +52,16 @@ bool WLyricsPanel::set_lrc_file_path(const QString& lrc_path)
 QString WLyricsPanel::raw_lyrics_text() const
 {
     return lrc_model_->raw_lyrics_text();
+}
+
+LyricsSource WLyricsPanel::lyrics_source() const
+{
+    return lrc_model_->lyrics_source();
+}
+
+QString WLyricsPanel::lyrics_source_path() const
+{
+    return lrc_model_->lyrics_source_path();
 }
 
 void WLyricsPanel::set_default_info(const TrackMetaData& meta)

@@ -13,8 +13,8 @@ TextEditorDialog::TextEditorDialog(const QString& string, QWidget* parent) : QWi
 
 void TextEditorDialog::init_ui()
 {
-    btn_import_file_ = new QPushButton("Import file", this);
-    btn_save_as_     = new QPushButton("Save as", this);
+    btn_import_file_ = new QPushButton(tr("Import file"), this);
+    btn_save_as_     = new QPushButton(tr("Save as"), this);
     lb_font_         = new QLabel(tr("Font: "), this);
     cb_font_         = new QFontComboBox(this);
     lb_font_size_    = new QLabel(tr("Size: "), this);
@@ -35,8 +35,8 @@ void TextEditorDialog::init_ui()
     cb_font_->setCurrentFont(default_font);
     sb_font_size_->setValue(default_font.pointSize() > 0 ? default_font.pointSize() : 12);
 
-    btn_apply_  = new QPushButton("OK", this);
-    btn_cancel_ = new QPushButton("Cancel", this);
+    btn_apply_  = new QPushButton(tr("OK"), this);
+    btn_cancel_ = new QPushButton(tr("Cancel"), this);
     hbl_btn_    = new QHBoxLayout();
     hbl_btn_->addStretch();
     hbl_btn_->addWidget(btn_apply_);
