@@ -5,6 +5,9 @@
 #include <QFileInfo>
 #include <QStandardPaths>
 
+#include <chrono>
+#include <filesystem>
+
 #include "core/logger/logger_manager.h"
 namespace
 {
@@ -165,6 +168,33 @@ LibraryManager::search(const QString& keyword, SearchQueryMode mode, int limit) 
         result.append(std::make_shared<const LibraryTrack>(t));
     }
     return result;
+}
+
+void LibraryManager::on_file_rewritten(const QString& normalized_path, const TrackMetaData& meta)
+{
+    if (!library_ || normalized_path.isEmpty()) {
+        return;
+    }
+    const auto current = library_->track_by_path(normalized_path);
+    if (!current) {
+        return; // 不在库中(外部条目), 无需更新库
+    }
+    LibraryTrack updated = *current;
+    const QFileInfo fi(normalized_path);
+    updated.file_size = fi.size();
+    // mtime(秒): 与扫描器口径一致
+    std::error_code ec;
+    const auto ftime =
+        std::filesystem::last_write_time(std::filesystem::path(normalized_path.toStdString()), ec);
+    updated.mtime =
+        ec ? 0 : std::chrono::duration_cast<std::chrono::seconds>(ftime.time_since_epoch()).count();
+    updated.meta        = meta;
+    updated.duration_ms = meta.duration_s * 1000;
+
+    library_->upsert(updated);
+    if (repo_) {
+        repo_->upsert_track(updated);
+    }
 }
 
 void LibraryManager::start_scan()

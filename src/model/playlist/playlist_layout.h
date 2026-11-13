@@ -4,6 +4,7 @@
 #include "core/types.h"
 #include "model/playlist/playlist.h"
 
+#include <QSet>
 #include <QString>
 #include <QUuid>
 #include <QVector>
@@ -74,6 +75,9 @@ public:
     void set_sort_rule(const QVector<SortRule>& sort_rule);
     [[nodiscard]] QVector<SortRule> sort_rules() const;
     [[nodiscard]] QVector<SortRule> group_rules() const;
+
+    /// 当前布局(排序/分组/DSL)依赖的 DSL 属性名集合; 用于判断元数据变化是否需要重建
+    [[nodiscard]] QSet<QString> dependent_properties() const;
 
     /**
      * @brief DSL 路径(与 SortRule 二选一; 设置成功后 build 优先使用 DSL)。

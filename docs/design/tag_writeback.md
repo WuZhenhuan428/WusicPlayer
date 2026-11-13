@@ -1,6 +1,6 @@
 # 标签写回 (Tag Writeback) 重新设计
 
-> **状态**: 设计定稿, 待实现 · **最后更新**: 2026-11-13
+> **状态**: 阶段 1–4 已实现 (POSIX 已验证; Windows 退化路径未在实机验证) · **最后更新**: 2026-11-13
 >
 > **相关文档**: [架构设计](../ARCHITECTURE.md) · [音频后端](../AUDIO_BACKEND.md) · [使用说明](../USAGE.md) · [库扫描内容校验](library_scan_validation.md)
 >

@@ -48,7 +48,8 @@ thirdparty/
 - `config_manager/` - JSON 配置持久化 (`IConfigurable` 接口 + `ConfigManager` 单例)
 - `theme/` - 主题引擎 (QStyle 渲染 + 插件) : `ThemeManager`, `WusicProxyStyle`, 内置主题
 - `lyrics_fetcher/` - 网络歌词获取 (网易云)
-- `utils/` - `audio.hpp` (TagLib 标签/封面解析) , `path.hpp` (路径规范化) , `meta.hpp` (`SortType` → 元数据字段值)
+- `utils/` - `audio.hpp` (TagLib 标签/封面解析) , `path.hpp` (路径规范化) , `meta.hpp` (`SortType` → 元数据字段值) ,
+  `media_file.hpp` (staging 命名 / 预检 / 原子提交 / 容器探测 / 残留清扫)
 
 ### model (`src/model/`)
 - `playlist/` - 播放列表数据层
@@ -63,8 +64,9 @@ thirdparty/
 - `playback_service` - 播放生命周期: `handle_play_track_request` (读文件 -> 更新封面/歌词/元数据面板)
 - `playback_restore_service` - 启动时恢复播放状态
 - `library_interaction_service` - 播放列表树 / 歌曲表右键动作, 批量操作, 拖拽落点接线
-- `tag_writeback_service` - 元数据写回文件 (重新设计: 唯一写入口 + 草稿副本 + journal,
-  见 [`design/tag_writeback.md`](design/tag_writeback.md))
+- `tag_writeback_service` - 元数据写回文件 (唯一写入口: pending 只存 delta + journal;
+  提交时同目录 staging → 应用 delta → fsync → 校验 → 原子 rename; 写后统一收敛)
+  + `pending_tag_store` (journal 持久化), 详见 [`design/tag_writeback.md`](design/tag_writeback.md)
 - `theme_service` - 主题应用与外部插件扫描
 
 ### controller (`src/controller/`)

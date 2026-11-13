@@ -34,6 +34,14 @@ public:
     void flip_mute();
     void read(const QString& filepath);
 
+    // ---- 标签写回协调 ----
+    /// 播放层当前是否持有该文件的句柄
+    [[nodiscard]] bool holds_file(const QString& filepath) const;
+    /// 释放解码器持有的文件(设备保持运行)
+    void release_held_file();
+    /// 释放后重载并恢复位置/播放状态
+    bool reload_file(const QString& filepath, qint64 pos_ms, bool resume_playing);
+
     void set_device(const AudioDeviceInfo& dev);
     void set_device_by_id(const QByteArray& id);
     QVector<AudioDeviceInfo> available_devices();

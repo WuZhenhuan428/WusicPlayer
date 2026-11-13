@@ -4,8 +4,10 @@
 
 #include <QFile>
 #include <QFileDialog>
+
 #include <QMenu>
 #include <QMessageBox>
+#include <utility>
 
 const QString gDefaultCoverPath = ":/images/test_cover_chirno.png";
 
@@ -67,6 +69,11 @@ SidePanel::SidePanel(QWidget* parent) : QWidget(parent)
     resize_timer_->setSingleShot(true);
     resize_timer_->setInterval(10);
     connect(resize_timer_, &QTimer::timeout, this, &SidePanel::update_cover_scale);
+}
+
+void SidePanel::set_tag_writer(TagWriter writer)
+{
+    tag_writer_ = std::move(writer);
 }
 
 void SidePanel::load_cover(const QString& filepath)
@@ -252,8 +259,10 @@ void SidePanel::show_lyrics_context_menu(const QPoint& pos)
 
                 QMap<QString, QStringList> tags;
                 tags.insert("LYRICS", QStringList{get_current_lyrics_text()});
-                const bool ok = utils::audio::taglib_writeback(last_lyrics_meta_.filepath, tags);
-                if (!ok) {
+                if (tag_writer_) {
+                    // 统一写入者: 异步提交, 失败通过服务信号提示
+                    tag_writer_(last_lyrics_meta_.filepath, tags);
+                } else if (!utils::audio::taglib_writeback(last_lyrics_meta_.filepath, tags)) {
                     QMessageBox::warning(this, tr("Save Failed"),
                                          tr("Unable to save lyrics into tags."));
                 }

@@ -3,6 +3,7 @@
 #include "core/dsl/ast.h"
 
 #include <QCollator>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -114,6 +115,9 @@ public:
     {
         return prog_.group;
     }
+
+    /// 该程序依赖的全部属性名(sort/group/bucket 条件与键中的 Property 节点)
+    [[nodiscard]] QSet<QString> dependent_properties() const;
 
 private:
     [[nodiscard]] Value eval_primitive(const Node& n, const Row& row) const;

@@ -1,5 +1,7 @@
 #include "core/player/player_engine.h"
 
+#include "core/utils/path.hpp"
+
 #include <chrono>
 #include <thread>
 
@@ -141,6 +143,57 @@ void PlayerEngine::pause()
         device_->pause();
         state_ = PlayingState::Pause;
     }
+}
+
+bool PlayerEngine::has_decoder() const
+{
+    return decoder_ != nullptr;
+}
+
+bool PlayerEngine::holds_file(const QString& normalized_path) const
+{
+    if (!decoder_) {
+        return false;
+    }
+    const QString held = utils::path::normalize_path(QString::fromStdString(decoder_->filepath()));
+    return !held.isEmpty() && held == normalized_path;
+}
+
+void PlayerEngine::release_file()
+{
+    if (!decoder_) {
+        return;
+    }
+    decoder_->stop();
+    decoder_->join();
+    decoder_.reset();
+    if (buffer_) {
+        buffer_->clear();
+    }
+    decode_finished_.store(false, std::memory_order_release);
+}
+
+bool PlayerEngine::reload_file(const std::string& url, int64_t pos_ms, bool resume_playing)
+{
+    if (!device_) {
+        return false;
+    }
+    const bool was_playing = (state_ == PlayingState::Playing);
+    set_url(url);
+    if (!decoder_) {
+        return false;
+    }
+    if (pos_ms > 0) {
+        decoder_->seek(pos_ms);
+    }
+    if (resume_playing && !was_playing) {
+        device_->resume();
+        state_.store(PlayingState::Playing, std::memory_order_release);
+    } else if (!resume_playing && state_ == PlayingState::Playing) {
+        device_->pause();
+        state_.store(PlayingState::Pause, std::memory_order_release);
+    }
+    return true;
 }
 
 void PlayerEngine::stop()

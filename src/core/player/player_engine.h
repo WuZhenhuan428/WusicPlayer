@@ -46,6 +46,16 @@ public:
     void resume();
     void pause();
     void stop();
+
+    // ---- 文件持有者视角(供标签写回协调) ----
+    /// 是否持有一个已打开的解码器
+    [[nodiscard]] bool has_decoder() const;
+    /// 是否正在持有该文件(规范化比较); 注意 stop() 后仍可能为 true
+    [[nodiscard]] bool holds_file(const QString& normalized_path) const;
+    /// 真正释放文件: abort → join → 销毁解码器(不改变播放状态之外的任何状态)
+    void release_file();
+    /// 释放后重载并恢复到给定位置/播放状态(设备不停, 靠 ring buffer 续流)
+    bool reload_file(const std::string& url, int64_t pos_ms, bool resume_playing);
     PlayerEngine::PlayingState state();
     void seek(int64_t pos_ms);
     void set_volume(float volume);

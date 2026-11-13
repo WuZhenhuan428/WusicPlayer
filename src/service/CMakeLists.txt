@@ -9,6 +9,8 @@ add_library(wusic_service STATIC
     library_interaction_service.h
     tag_writeback_service.cpp
     tag_writeback_service.h
+    pending_tag_store.cpp
+    pending_tag_store.h
 
     theme_service.cpp
     theme_service.h
@@ -22,6 +24,7 @@ target_link_libraries(wusic_service
     PUBLIC
         Qt6::Core
         Qt6::Widgets
+        Qt6::Sql
         wusic_core
         wusic_headers
         lrc_parser

@@ -30,6 +30,12 @@ public:
     void play();
     void pause();
     void stop();
+    // ---- 标签写回协调: 文件持有者视角 ----
+    [[nodiscard]] bool holds_file(const QString& filepath) const;
+    /// 释放解码器持有的文件(设备保持运行), 供原地写入等退化路径使用
+    void release_file();
+    /// 释放后重载并恢复位置/播放状态
+    bool reload_file(const QString& filepath, qint64 pos_ms, bool resume_playing);
     [[nodiscard]] bool is_muted() const;
     void seek(qint64 pos_ms);
     void set_mute(bool mute);

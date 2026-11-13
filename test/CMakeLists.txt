@@ -62,6 +62,11 @@ target_link_libraries(test_playback_queue_service PRIVATE wusic_model)
 wusic_add_test(test_library_search_backend search_backend/library_search_backend.cpp)
 target_link_libraries(test_library_search_backend PRIVATE wusic_model wusic_controller)
 
+# ---- service ----
+wusic_add_test(test_pending_tag_store service/pending_tag_store.cpp)
+target_link_libraries(test_pending_tag_store PRIVATE wusic_service)
+
 # ---- utils ----
 wusic_add_test(test_utils_path utils/path.cpp)
 wusic_add_test(test_utils_audio utils/audio.cpp)
+wusic_add_test(test_utils_media_file utils/media_file.cpp)

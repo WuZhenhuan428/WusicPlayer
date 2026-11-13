@@ -15,6 +15,8 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+#include <functional>
+
 class LyricsSearchWidget;
 
 class SidePanel : public QWidget
@@ -27,6 +29,11 @@ public:
     void load_meta_data(const TrackMetaData& meta);
     [[nodiscard]] WLyricsPanel* get_lyrics_panel() const;
     bool load_lyrics(const TrackMetaData& meta);
+
+    /// 标签写入器(由组合根注入): 统一走 TagWritebackService
+    using TagWriter =
+        std::function<void(const QString& filepath, const QMap<QString, QStringList>& tags)>;
+    void set_tag_writer(TagWriter writer);
 
     [[nodiscard]] QSize minimumSizeHint() const override;
 
@@ -55,5 +62,6 @@ private:
     TrackMetaData last_lyrics_meta_;
     bool has_last_lyrics_meta_ = false;
     QPointer<LyricsSearchWidget> lyrics_search_widget_;
+    TagWriter tag_writer_;
     void update_cover_scale();
 };

@@ -331,6 +331,27 @@ QVector<SortRule> PlaylistLayoutBuilder::group_rules() const
     return this->group_rules_;
 }
 
+QSet<QString> PlaylistLayoutBuilder::dependent_properties() const
+{
+    QSet<QString> out;
+    if (dsl_) {
+        return dsl_->dependent_properties();
+    }
+    for (const auto& rule : sort_rules_) {
+        const QString prop = utils::meta::property_for_sort_type(rule.type);
+        if (!prop.isEmpty()) {
+            out.insert(prop);
+        }
+    }
+    for (const auto& rule : group_rules_) {
+        const QString prop = utils::meta::property_for_sort_type(rule.type);
+        if (!prop.isEmpty()) {
+            out.insert(prop);
+        }
+    }
+    return out;
+}
+
 QVariant PlaylistLayoutBuilder::get_metadata_value(const TrackMetaData& meta, SortType type)
 {
     return utils::meta::get_value(meta, type);

@@ -1,5 +1,7 @@
 #include "core/player/player.h"
 
+#include "core/utils/path.hpp"
+
 #include <QMetaObject>
 #include <algorithm>
 
@@ -125,10 +127,41 @@ void Player::stop()
     emit sgn_position_changed(0);
 
     const PlayingState prev_state = player_engine_->state();
-    if (prev_state == PlayingState::Stop) {
+    if (prev_state != PlayingState::Stop) {
+        player_engine_->stop();
+    }
+    // 真释放: 不留"逻辑停止但仍占用文件"的中间态
+    player_engine_->release_file();
+}
+
+bool Player::holds_file(const QString& filepath) const
+{
+    if (!player_engine_ || filepath.isEmpty()) {
+        return false;
+    }
+    return player_engine_->holds_file(utils::path::normalize_path(filepath));
+}
+
+void Player::release_file()
+{
+    if (!player_engine_) {
         return;
     }
-    player_engine_->stop();
+    player_engine_->release_file();
+}
+
+bool Player::reload_file(const QString& filepath, qint64 pos_ms, bool resume_playing)
+{
+    if (!player_engine_ || filepath.isEmpty()) {
+        return false;
+    }
+    loaded_track_path_ = filepath;
+    const bool ok = player_engine_->reload_file(filepath.toStdString(), pos_ms, resume_playing);
+    if (ok) {
+        emit sgn_state_changed(player_engine_->state());
+        emit sgn_position_changed(this->position());
+    }
+    return ok;
 }
 
 void Player::seek(qint64 pos_ms)

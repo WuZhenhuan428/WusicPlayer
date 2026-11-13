@@ -179,3 +179,83 @@ TEST_CASE("PlaylistViewModel: 表头列编辑", "[playlist][view_model]")
     QCoreApplication::processEvents();
     QDir(cacheRoot).removeRecursively();
 }
+
+TEST_CASE("PlaylistViewModel: 元数据刷新分档", "[playlist][view_model]")
+{
+    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+                              QStringLiteral("/playlists");
+    QDir(cacheRoot).removeRecursively();
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString pathA = dir.filePath(QStringLiteral("a.mp3"));
+    const QString pathB = dir.filePath(QStringLiteral("b.mp3"));
+    for (const QString& p : {pathA, pathB}) {
+        QFile f(p);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("x");
+        f.close();
+    }
+
+    PlaylistRepo repo;
+    const PlaylistId pid = repo.create_list();
+    auto pl              = repo.find_playlist_by_id(pid);
+    REQUIRE(pl != nullptr);
+
+    Track ta         = Track::from_filepath(pathA);
+    ta.meta.title    = QStringLiteral("A");
+    ta.meta.artist   = QStringLiteral("Artist 1");
+    ta.meta.is_valid = true;
+    Track tb         = Track::from_filepath(pathB);
+    tb.meta.title    = QStringLiteral("B");
+    tb.meta.artist   = QStringLiteral("Artist 2");
+    tb.meta.is_valid = true;
+    pl->add_track_object(ta);
+    pl->add_track_object(tb);
+    repo.save_list_to_cache(pl);
+
+    PlaylistViewModel vm(&repo);
+    vm.set_playlist(pid);
+    wait_until([&] { return vm.rowCount(QModelIndex()) == 2; });
+    REQUIRE(vm.rowCount(QModelIndex()) == 2);
+
+    int resets       = 0;
+    int data_changed = 0;
+    QObject::connect(&vm, &QAbstractItemModel::modelReset, &vm, [&] { ++resets; });
+    QObject::connect(
+        &vm, &QAbstractItemModel::dataChanged, &vm,
+        [&](const QModelIndex&, const QModelIndex&, const QList<int>&) { ++data_changed; });
+
+    // ---- 1) 只改歌词(既不显示也不参与布局) → 不动视图 ----
+    vm.on_meta_updated({ta.entry_id}, QSet<QString>{QStringLiteral("lyrics")});
+    QCoreApplication::processEvents();
+    CHECK(resets == 0);
+    CHECK(data_changed == 0);
+
+    // ---- 2) 改显示列(artist) → 只有 dataChanged, 不重建 ----
+    vm.on_meta_updated({ta.entry_id}, QSet<QString>{QStringLiteral("artist")});
+    QCoreApplication::processEvents();
+    CHECK(resets == 0);
+    CHECK(data_changed >= 1);
+
+    // ---- 3) 改布局依赖字段(分组键) → 恰好一次重建 ----
+    vm.set_sort_expression(QStringLiteral("group { artist }"));
+    wait_until([&] { return resets >= 1; });
+    REQUIRE(resets >= 1);
+    const int resets_before = resets;
+    data_changed            = 0;
+
+    vm.on_meta_updated({ta.entry_id}, QSet<QString>{QStringLiteral("artist")});
+    wait_until([&] { return resets > resets_before; });
+    CHECK(resets == resets_before + 1);
+
+    // 只改歌词在分组状态下同样不动视图
+    data_changed = 0;
+    vm.on_meta_updated({ta.entry_id}, QSet<QString>{QStringLiteral("lyrics")});
+    QCoreApplication::processEvents();
+    CHECK(resets == resets_before + 1);
+    CHECK(data_changed == 0);
+
+    QCoreApplication::processEvents();
+    QDir(cacheRoot).removeRecursively();
+}

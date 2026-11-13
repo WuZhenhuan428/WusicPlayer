@@ -49,6 +49,23 @@ void PlaybackController::play()
     player_->play();
 }
 
+bool PlaybackController::holds_file(const QString& filepath) const
+{
+    return player_ != nullptr && player_->holds_file(filepath);
+}
+
+void PlaybackController::release_held_file()
+{
+    if (player_ != nullptr) {
+        player_->release_file();
+    }
+}
+
+bool PlaybackController::reload_file(const QString& filepath, qint64 pos_ms, bool resume_playing)
+{
+    return player_ != nullptr && player_->reload_file(filepath, pos_ms, resume_playing);
+}
+
 void PlaybackController::pause()
 {
     if (!player_) {

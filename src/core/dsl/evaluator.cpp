@@ -50,6 +50,36 @@ int compare_cmp(const Value& a, const Value& b)
 }
 } // namespace
 
+namespace
+{
+void collect_property_names(const Node& n, QSet<QString>& out)
+{
+    if (n.kind == NodeKind::Property) {
+        out.insert(n.name);
+        return;
+    }
+    for (const auto& arg : n.args) {
+        collect_property_names(arg, out);
+    }
+}
+} // namespace
+
+QSet<QString> Evaluator::dependent_properties() const
+{
+    QSet<QString> out;
+    for (const auto& item : prog_.sort) {
+        out.insert(item.property);
+    }
+    for (const auto& item : prog_.group) {
+        out.insert(item.property);
+    }
+    for (const auto& branch : prog_.bucket) {
+        collect_property_names(branch.cond, out);
+        collect_property_names(branch.key, out);
+    }
+    return out;
+}
+
 QString value_to_string(const Value& v)
 {
     switch (v.type) {

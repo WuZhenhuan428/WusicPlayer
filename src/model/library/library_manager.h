@@ -52,6 +52,13 @@ public:
     [[nodiscard]] QVector<std::shared_ptr<const LibraryTrack>>
     search(const QString& keyword, SearchQueryMode mode, int limit = 200) const;
 
+    /**
+     * @brief 标签写回成功后的就地更新: 保持 TrackId, 只刷新 size/mtime/元数据。
+     *
+     * 不发出 sgn_library_changed(那会触发全量刷新); 视图侧由调用方按改动字段分档刷新。
+     */
+    void on_file_rewritten(const QString& normalized_path, const TrackMetaData& meta);
+
     // ---- 扫描 ----
     void start_scan();                     // 全量对账(刷新媒体库/启动/定时):整理库并清理失效条目
     void scan_folder(const QString& path); // 单根目录增量扫描(不删除条目)

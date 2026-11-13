@@ -103,69 +103,74 @@
         <translation>媒体库已整理: %1 个根目录不可用, 其条目已保留</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="354"/>
+        <location filename="../src/app_controller.cpp" line="289"/>
+        <source>Failed to write tags: %1 (%2)</source>
+        <translation>写入标签失败：%1（%2）</translation>
+    </message>
+    <message>
+        <location filename="../src/app_controller.cpp" line="382"/>
         <source>Sort Rule Error</source>
         <translation>分组规则错误</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="458"/>
+        <location filename="../src/app_controller.cpp" line="486"/>
         <source>PAUSE</source>
         <translation>暂停播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="461"/>
+        <location filename="../src/app_controller.cpp" line="489"/>
         <source>PLAYING</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="464"/>
+        <location filename="../src/app_controller.cpp" line="492"/>
         <source>STOP</source>
         <translation>停止播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="478"/>
-        <location filename="../src/app_controller.cpp" line="485"/>
+        <location filename="../src/app_controller.cpp" line="506"/>
+        <location filename="../src/app_controller.cpp" line="513"/>
         <source>track(s)</source>
         <translation>音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="479"/>
-        <location filename="../src/app_controller.cpp" line="486"/>
+        <location filename="../src/app_controller.cpp" line="507"/>
+        <location filename="../src/app_controller.cpp" line="514"/>
         <source>0 track</source>
         <translation>0 音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="517"/>
+        <location filename="../src/app_controller.cpp" line="545"/>
         <source>Play/Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="519"/>
+        <location filename="../src/app_controller.cpp" line="547"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="521"/>
+        <location filename="../src/app_controller.cpp" line="549"/>
         <source>Mute</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="523"/>
+        <location filename="../src/app_controller.cpp" line="551"/>
         <source>Next</source>
         <translation>下一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="525"/>
+        <location filename="../src/app_controller.cpp" line="553"/>
         <source>Previous</source>
         <translation>上一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="527"/>
+        <location filename="../src/app_controller.cpp" line="555"/>
         <source>Show/Hide</source>
         <translation>显示/隐藏</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="529"/>
+        <location filename="../src/app_controller.cpp" line="557"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
@@ -1020,7 +1025,7 @@ Add to library (library reference), or keep as external file?</source>
         <translation>搜索</translation>
     </message>
     <message>
-        <location filename="../src/view/search_panel/search_panel.cpp" line="180"/>
+        <location filename="../src/view/search_panel/search_panel.cpp" line="179"/>
         <source>Column %1</source>
         <translation>列%1</translation>
     </message>
@@ -1092,119 +1097,119 @@ Add to library (library reference), or keep as external file?</source>
 <context>
     <name>SidePanel</name>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="33"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="35"/>
         <source>Version 0.01</source>
         <translation>版本 0.01</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="169"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="176"/>
         <source>Load Lyrics</source>
         <translation>加载歌词</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="170"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="177"/>
         <source>Reload Lyrics</source>
         <translation>重新加载歌词</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="171"/>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="307"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="178"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="316"/>
         <source>Lyrics Search</source>
         <translation>歌词搜索</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="172"/>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="288"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="179"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="297"/>
         <source>Save Lyrics As</source>
         <translation>歌词另存为</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="173"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="180"/>
         <source>Save To Tag</source>
         <translation>保存到标签</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="174"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="181"/>
         <source>Save To Source Location</source>
         <translation>保存到源位置</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="175"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="182"/>
         <source>Save As</source>
         <translation>另存为</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="178"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="185"/>
         <source>Desktop Lyrics Config</source>
         <translation>桌面歌词设置</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="179"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="186"/>
         <source>Show/Hide Desktop Lyrics</source>
         <translation>显示/隐藏桌面歌词</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="180"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="187"/>
         <source>Lock/Unlock Desktop Lyrics</source>
         <translation>锁定/解锁桌面歌词</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="188"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="195"/>
         <source>No Lyrics</source>
         <translation>无歌词</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="189"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="196"/>
         <source>Current playing audio has no lyrics.</source>
         <translation>当前播放的音频没有歌词。</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="205"/>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="248"/>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="257"/>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="269"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="212"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="255"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="266"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="278"/>
         <source>Save Failed</source>
         <translation>保存失败</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="205"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="212"/>
         <source>Unable to write lyrics file.</source>
         <translation>无法写入歌词文件。</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="222"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="229"/>
         <source>Load Lyrics File</source>
         <translation>加载歌词文件</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="223"/>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="289"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="230"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="298"/>
         <source>LRC files (*.lrc);;Text files (*.txt);;All files (*)</source>
         <translation>歌词文件 (*.lrc);;文本文件 (*.txt);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="230"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="237"/>
         <source>Lyrics Format Error</source>
         <translation>歌词格式错误</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="231"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="238"/>
         <source>The selected file format is invalid.</source>
         <translation>所选文件格式无效。</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="249"/>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="270"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="256"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="279"/>
         <source>Unable to locate current audio file.</source>
         <translation>无法定位当前音频文件。</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="258"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="267"/>
         <source>Unable to save lyrics into tags.</source>
         <translation>无法将歌词保存到标签中。</translation>
     </message>
     <message>
-        <location filename="../src/view/side_panel/side_panel.cpp" line="308"/>
+        <location filename="../src/view/side_panel/side_panel.cpp" line="317"/>
         <source>Selected result has empty lyrics.</source>
         <translation>选中的结果歌词为空。</translation>
     </message>
@@ -1414,6 +1419,19 @@ Add to library (library reference), or keep as external file?</source>
         <location filename="../src/view/tag_edit_widget/tag_edit_widget.cpp" line="325"/>
         <source>Track number</source>
         <translation>音轨号</translation>
+    </message>
+</context>
+<context>
+    <name>TagWritebackService</name>
+    <message>
+        <location filename="../src/service/tag_writeback_service.cpp" line="119"/>
+        <source>Unable to locate current audio file.</source>
+        <translation>无法定位当前音频文件。</translation>
+    </message>
+    <message>
+        <location filename="../src/service/tag_writeback_service.cpp" line="143"/>
+        <source>File does not exist.</source>
+        <translation>文件不存在。</translation>
     </message>
 </context>
 <context>

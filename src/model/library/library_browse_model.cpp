@@ -199,6 +199,61 @@ void LibraryBrowseModel::refresh()
     rebuild();
 }
 
+void LibraryBrowseModel::on_meta_updated(const QStringList& paths,
+                                         const QSet<QString>& changed_properties)
+{
+    Q_UNUSED(paths)
+    if (changed_properties.isEmpty()) {
+        return;
+    }
+
+    QSet<QString> deps;
+    if (dsl_) {
+        deps = dsl_->dependent_properties();
+    } else {
+        switch (grouping_) {
+        case LibraryGrouping::Artist:
+            deps.insert(QStringLiteral("artist"));
+            break;
+        case LibraryGrouping::Album:
+            deps.insert(QStringLiteral("album"));
+            break;
+        case LibraryGrouping::Genre:
+            deps.insert(QStringLiteral("genre"));
+            break;
+        case LibraryGrouping::Folder:
+            deps.insert(QStringLiteral("directory"));
+            deps.insert(QStringLiteral("filepath"));
+            break;
+        case LibraryGrouping::Year:
+            deps.insert(QStringLiteral("year"));
+            break;
+        case LibraryGrouping::None:
+            break;
+        }
+    }
+    for (const QString& prop : changed_properties) {
+        if (deps.contains(prop)) {
+            rebuild();
+            return;
+        }
+    }
+    // 非分组字段: 只有当它出现在显示列里才需要刷新(列内容变化)
+    QSet<QString> displayed;
+    for (const TableColumn& column : columns_) {
+        const QString prop = utils::meta::property_for_sort_type(column.sort_type);
+        if (!prop.isEmpty()) {
+            displayed.insert(prop);
+        }
+    }
+    for (const QString& prop : changed_properties) {
+        if (displayed.contains(prop)) {
+            rebuild();
+            return;
+        }
+    }
+}
+
 void LibraryBrowseModel::set_library(LibraryManager* lib)
 {
     if (lib_ == lib) {

@@ -42,6 +42,16 @@ bool is_audio_file(const fs::path& path)
         return false;
     }
 
+    // 排除标签写回的 staging 副本与常见系统垃圾文件(staging 本身是合法音频,
+    // 只能靠名字识别, 见 utils::media_file::is_staging_path)
+    const std::string name = path.filename().string();
+    if (name.rfind("._", 0) == 0 || name == "Thumbs.db" || name == "desktop.ini") {
+        return false;
+    }
+    if (name.find(".wusic-edit") != std::string::npos) {
+        return false;
+    }
+
     static const std::vector<std::string> audio_exts = {
         ".mp3", ".wav", ".flac", ".aac", ".m4a", ".ogg", ".wma", ".opus", ".alac", ".aiff",
     };

@@ -43,6 +43,11 @@ public:
     {
         return has_init_;
     }
+    /// 当前持有的文件路径(用于判断"是否正在读这个文件")
+    [[nodiscard]] const std::string& filepath() const
+    {
+        return filepath_;
+    }
     const std::unordered_map<std::string, std::string>& metadata();
     /// 插件路径: 任意 band, 无增益上下限
     void set_eq_config(std::shared_ptr<const EqConfig> cfg);

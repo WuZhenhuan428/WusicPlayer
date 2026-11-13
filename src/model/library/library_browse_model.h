@@ -6,6 +6,7 @@
 
 #include <QAbstractItemModel>
 #include <QMimeData>
+#include <QSet>
 #include <QStringList>
 #include <QVector>
 
@@ -73,6 +74,11 @@ public:
     }
     // 重新拉取库数据(库变更后调用)
     void refresh();
+
+    /**
+     * @brief 标签写回后的元数据刷新: 命中分组/DSL 依赖字段才重建。
+     */
+    void on_meta_updated(const QStringList& paths, const QSet<QString>& changed_properties);
 
     // 后注入数据源(非拥有,可空);切换时保留当前分组/关键字并重建
     void set_library(LibraryManager* lib);

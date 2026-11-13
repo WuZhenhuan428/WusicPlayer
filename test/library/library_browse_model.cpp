@@ -221,3 +221,39 @@ TEST_CASE("LibraryBrowseModel: 表头列可编辑", "[library]")
     CHECK(model.columnCount() == 4);
     CHECK(model.headerData(0, Qt::Horizontal, Qt::DisplayRole).toString() == "Title");
 }
+
+TEST_CASE("LibraryBrowseModel: 元数据刷新分档", "[library]")
+{
+    QTemporaryDir data_dir;
+    QTemporaryDir music_root;
+    CHECK(data_dir.isValid());
+    CHECK(music_root.isValid());
+    if (!data_dir.isValid() || !music_root.isValid()) {
+        return;
+    }
+
+    make_audio_file(music_root.path() + "/A", "alpha.mp3");
+    LibraryManager lib;
+    scan_music(&lib, data_dir.filePath("lib.db"), music_root.path(), 1);
+
+    LibraryBrowseModel model(&lib);
+    model.set_grouping(LibraryGrouping::Artist); // 分组依赖 artist
+
+    int resets = 0;
+    QObject::connect(&model, &QAbstractItemModel::modelReset, &model, [&] { ++resets; });
+
+    // 只改歌词: 既不是分组键也不在显示列 → 不动
+    model.on_meta_updated({music_root.path() + "/A/alpha.mp3"},
+                          QSet<QString>{QStringLiteral("lyrics")});
+    CHECK(resets == 0);
+
+    // 改 artist: 命中分组键 → 重建
+    model.on_meta_updated({music_root.path() + "/A/alpha.mp3"},
+                          QSet<QString>{QStringLiteral("artist")});
+    CHECK(resets == 1);
+
+    // 改显示列(album)但不是分组键 → 仍需刷新显示内容
+    model.on_meta_updated({music_root.path() + "/A/alpha.mp3"},
+                          QSet<QString>{QStringLiteral("album")});
+    CHECK(resets == 2);
+}

@@ -268,6 +268,33 @@ void AppController::initialize_core_connections()
     connect(song_table_view, &SongTableView::sgn_track_property_requested,
             tag_writeback_service_.get(), &TagWritebackService::request_track_property);
 
+    // ---- 标签写回: 唯一入口 + 状态收敛 + 退出 flush ----
+    side_panel->set_tag_writer([this](const QString& path, const QMap<QString, QStringList>& tags) {
+        tag_writeback_service_->submit(path, tags, TagWritebackService::WriteOrigin::LyricsPanel);
+    });
+    connect(tag_writeback_service_.get(), &TagWritebackService::sgn_meta_updated, this,
+            [library_browser](const QString& path, [[maybe_unused]] const TrackMetaData& refreshed,
+                              const QSet<QString>& changed) {
+                if (auto* model = library_browser->model()) {
+                    model->on_meta_updated({path}, changed);
+                }
+            });
+    connect(tag_writeback_service_.get(), &TagWritebackService::sgn_write_failed, this,
+            [this](const QString& path, const QString& error) {
+                const QString name = QFileInfo(path).fileName();
+                event_bus_->publish(
+                    EventBus::Topic::NotificationShown,
+                    AppNotification{AppNotification::Level::Warn,
+                                    tr("Failed to write tags: %1 (%2)").arg(name, error), 6000});
+            });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
+        if (tag_writeback_service_) {
+            tag_writeback_service_->flush_all(3000);
+        }
+    });
+    // 启动恢复: 丢弃上次未提交的修改、清扫 staging、按文件重同步
+    tag_writeback_service_->recover_after_crash();
+
     auto* lyrics_model = qobject_cast<WLyricsModel*>(side_panel->get_lyrics_panel()->model());
     connect(playback_controller, &PlaybackController::sgn_position_changed,
             side_panel->get_lyrics_panel(), &WLyricsPanel::scroll_by_position);

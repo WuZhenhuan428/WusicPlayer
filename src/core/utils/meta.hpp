@@ -2,6 +2,8 @@
 
 #include "core/types.h"
 
+#include <QSet>
+#include <QStringList>
 #include <QVariant>
 
 class QString;
@@ -16,5 +18,14 @@ namespace utils::meta
 
 /// @return SortType 对应的字段值; NotSorted 返回无效 QVariant
 [[nodiscard]] QVariant get_value(const TrackMetaData& meta, SortType type);
+
+/// SortType → DSL 规范属性名(如 SortType::AlbumArtist → "album_artist")
+[[nodiscard]] QString property_for_sort_type(SortType type);
+
+/// TagLib 属性键(大写, 已去分隔符, 如 "ALBUMARTIST") → DSL 属性名; 未知键返回空
+[[nodiscard]] QString property_for_tag_key(const QString& key);
+
+/// 一组 TagLib 属性键 → DSL 属性名集合(未知键忽略)
+[[nodiscard]] QSet<QString> properties_for_tag_keys(const QStringList& keys);
 
 } // namespace utils::meta

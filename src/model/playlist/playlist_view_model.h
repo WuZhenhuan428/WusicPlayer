@@ -10,6 +10,7 @@
 #include <QMimeData>
 #include <QModelIndex>
 #include <QPersistentModelIndex>
+#include <QSet>
 #include <QStringList>
 #include <QTimer>
 #include <QUuid>
@@ -30,6 +31,14 @@ public:
 
     void rebuild();
     void rebuild_async();
+
+    /**
+     * @brief 元数据已更新(标签写回): 按"改动字段 ∩ 布局依赖字段"分档刷新。
+     * - 命中排序/分组/DSL 字段 → 重建(唯一会改变行序的情形)
+     * - 仅命中显示列 → 精确 dataChanged
+     * - 都不命中 → 不动视图(例如只改歌词)
+     */
+    void on_meta_updated(const QVector<EntryId>& ids, const QSet<QString>& changed_properties);
 
     /// 内容级刷新: 仅同步这些条目的 missing 状态并以 dataChanged 通知,
     /// 不 reset 模型 → 滚动位置/展开状态保持不变(用于库刷新的缺失变化)。

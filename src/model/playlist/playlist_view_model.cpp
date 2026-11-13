@@ -1,5 +1,7 @@
 #include "model/playlist/playlist_view_model.h"
 
+#include "core/utils/meta.hpp"
+
 #include <QColor>
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -206,6 +208,47 @@ void PlaylistViewModel::rebuild_async()
 
     QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     worker->start();
+}
+
+void PlaylistViewModel::on_meta_updated(const QVector<EntryId>& ids,
+                                        const QSet<QString>& changed_properties)
+{
+    if (ids.isEmpty() || changed_properties.isEmpty()) {
+        return;
+    }
+    const QSet<QString> deps = layout_builder_.dependent_properties();
+    for (const QString& prop : changed_properties) {
+        if (deps.contains(prop)) {
+            rebuild_async(); // 行序/分组可能改变 → 必须重建
+            return;
+        }
+    }
+
+    QSet<QString> displayed;
+    for (const TableColumn& column : columns_) {
+        const QString prop = utils::meta::property_for_sort_type(column.sort_type);
+        if (!prop.isEmpty()) {
+            displayed.insert(prop);
+        }
+    }
+    bool visible_change = false;
+    for (const QString& prop : changed_properties) {
+        if (displayed.contains(prop)) {
+            visible_change = true;
+            break;
+        }
+    }
+    if (!visible_change) {
+        return; // 只改了歌词之类不显示也不参与布局的字段
+    }
+
+    for (const EntryId& id : ids) {
+        const QModelIndex idx = find_track_index(id);
+        if (!idx.isValid()) {
+            continue;
+        }
+        emit dataChanged(idx, idx.siblingAtColumn(columnCount() - 1));
+    }
 }
 
 void PlaylistViewModel::apply_missing_changes(const QVector<EntryId>& ids)
@@ -684,11 +727,16 @@ QModelIndex PlaylistViewModel::find_track_index(const EntryId& tid) const
         return {};
     }
 
-    for (Node* group : root_->children) {
-        for (int track_row = 0; track_row < group->children.size(); ++track_row) {
-            Node* track_node = group->children.at(track_row);
+    for (int row = 0; row < root_->children.size(); ++row) {
+        Node* node = root_->children.at(row);
+        // 平铺: 曲目直接挂在根下
+        if (node->id == tid) {
+            return createIndex(row, 0, node);
+        }
+        // 分组: 组节点 → 子曲目
+        for (int track_row = 0; track_row < node->children.size(); ++track_row) {
+            Node* track_node = node->children.at(track_row);
             if (track_node->id == tid) {
-                // QModelIndex parent_index = createIndex(group_row, 0, group); // unused
                 return createIndex(track_row, 0, track_node);
             }
         }
