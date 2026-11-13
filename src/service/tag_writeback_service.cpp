@@ -101,7 +101,7 @@ void TagWritebackService::request_track_property(EntryId tid,
     tag_edit_widget_ = new TagEditWidget(std::move(meta), tid);
 
     connect(
-        tag_edit_widget_, &TagEditWidget::sgnSaveTags, this,
+        tag_edit_widget_, &TagEditWidget::sgn_save_tags, this,
         [this](const QMap<QString, QStringList>& tags, EntryId changed_tid) {
             QString target_filepath;
             auto playlist =

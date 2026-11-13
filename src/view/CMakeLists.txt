@@ -64,7 +64,7 @@ add_library(wusic_view STATIC
     dialogs/hsv_dialog/hsv_dialog.h
     dialogs/hsv_dialog/hsv_palette.cpp
     dialogs/hsv_dialog/hsv_palette.h
-    dialogs/hsv_dialog/hsv_to_rgb.c
+    dialogs/hsv_dialog/hsv_to_rgb.cpp
     dialogs/hsv_dialog/hsv_to_rgb.h
     dialogs/hsv_dialog/label_matrix.cpp
     dialogs/hsv_dialog/label_matrix.h

@@ -1,21 +1,41 @@
 #include "hsv_to_rgb.h"
 
-#include <float.h>
-#include <math.h>
+#include <cfloat>
+#include <cmath>
+#include <cstdint>
+#include <type_traits>
 
-#define MAX(x, y, z) (((x) > (y)) ? ((x) > (z) ? (x) : (z)) : ((y) > (z) ? (y) : (z)))
-#define MIN(x, y, z) (((x) < (y)) ? ((x) < (z) ? (x) : (z)) : ((y) < (z) ? (y) : (z)))
+namespace
+{
+template <typename N, typename... Args>
+constexpr auto max_of_all(N first, Args... rest)
+{
+    using common_t  = std::common_type_t<N, Args...>;
+    common_t result = static_cast<common_t>(first);
+    ((result = result < static_cast<common_t>(rest) ? static_cast<common_t>(rest) : result), ...);
+    return result;
+}
+
+template <typename N, typename... Args>
+constexpr auto min_of_all(N first, Args... rest)
+{
+    using common_t  = std::common_type_t<N, Args...>;
+    common_t result = static_cast<common_t>(first);
+    ((result = result > static_cast<common_t>(rest) ? static_cast<common_t>(rest) : result), ...);
+    return result;
+}
+} // namespace
 
 // hsv: 360, 100, 100
 hsv_t rgb_to_hsv(rgb_t rgb)
 {
-    hsv_t hsv    = {0};
+    hsv_t hsv    = {};
 
     double r     = rgb.r / 255.0;
     double g     = rgb.g / 255.0;
     double b     = rgb.b / 255.0;
-    double max   = MAX(r, g, b);
-    double min   = MIN(r, g, b);
+    double max   = max_of_all(r, g, b);
+    double min   = min_of_all(r, g, b);
 
     hsv.v        = max * 100.0;
     double delta = max - min;
@@ -26,7 +46,7 @@ hsv_t rgb_to_hsv(rgb_t rgb)
         hsv.s = 0;
     }
 
-    if (delta < FLT_EPSILON) {
+    if (delta < __FLT_EPSILON__) {
         hsv.h = 0; // 灰色，色相未定义，通常设为0
     } else {
         if (max == r) {
@@ -70,7 +90,7 @@ rgb_t hsv_to_rgb(hsv_t hsv)
     if (s <= 0.0f) {
         r = g = b = v;
     } else {
-        hi = (int)(h * 6) % 6;
+        hi = static_cast<int>(h * 6) % 6;
         f  = (h * 6) - hi;
         p  = v * (1 - s);
         q  = v * (1 - (f * s));
@@ -112,9 +132,9 @@ rgb_t hsv_to_rgb(hsv_t hsv)
         }
     }
 
-    rgb.r = (unsigned char)((r * 255.0f) + 0.5f);
-    rgb.g = (unsigned char)((g * 255.0f) + 0.5f);
-    rgb.b = (unsigned char)((b * 255.0f) + 0.5f);
+    rgb.r = static_cast<uint8_t>(std::lround((r * 255.0f) + 0.5f));
+    rgb.g = static_cast<uint8_t>(std::lround((g * 255.0f) + 0.5f));
+    rgb.b = static_cast<uint8_t>(std::lround((b * 255.0f) + 0.5f));
 
     return rgb;
 }

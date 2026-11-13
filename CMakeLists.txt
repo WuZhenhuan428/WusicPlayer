@@ -10,10 +10,7 @@
 # ============================================================================
 
 cmake_minimum_required(VERSION 3.24)
-project(WusicPlayer LANGUAGES C CXX)
-
-set(CMAKE_C_STANDARD 17)
-set(CMAKE_C_STANDARD_REQUIRED ON)
+project(WusicPlayer LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -17,11 +17,13 @@
 #include "core/logger/logger_manager.h"
 namespace
 {
+// NOLINTNEXTLINE
 Logger* logger = LoggerManager::file_logger("tag_edit_widget", {"console", "gui"});
-}
+} // namespace
 
-TagEditWidget::TagEditWidget(TrackMetaData meta, EntryId tid, QWidget* parent) :
-    QWidget(parent), m_tid(tid)
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
+TagEditWidget::TagEditWidget(const TrackMetaData& meta, EntryId tid, QWidget* parent) :
+    QWidget(parent), tid_(tid)
 {
     this->init_ui();
     this->init_ui_properties(meta.filepath);
@@ -29,31 +31,29 @@ TagEditWidget::TagEditWidget(TrackMetaData meta, EntryId tid, QWidget* parent) :
     this->init_table_model(meta);
 }
 
-TagEditWidget::~TagEditWidget() {}
-
 void TagEditWidget::init_ui()
 {
-    m_hbl_filepath = new QHBoxLayout();
-    m_lb_filepath  = new QLabel(tr("Location: "), this);
-    m_le_filepath  = new QLineEdit(this);
-    m_hbl_filepath->addWidget(m_lb_filepath);
-    m_hbl_filepath->addWidget(m_le_filepath);
+    hbl_filepath_ = new QHBoxLayout();
+    lb_filepath_  = new QLabel(tr("Location: "), this);
+    le_filepath_  = new QLineEdit(this);
+    hbl_filepath_->addWidget(lb_filepath_);
+    hbl_filepath_->addWidget(le_filepath_);
 
-    m_table_metadata = new QTableView(this);
+    table_metadata_ = new QTableView(this);
 
-    m_btn_help       = new QPushButton(tr("Help"), this);
-    m_btn_ok         = new QPushButton(tr("OK"), this);
-    m_btn_cancel     = new QPushButton(tr("Cancel"), this);
-    m_hbl_buttons    = new QHBoxLayout();
-    m_hbl_buttons->addWidget(m_btn_help);
-    m_hbl_buttons->addStretch();
-    m_hbl_buttons->addWidget(m_btn_ok);
-    m_hbl_buttons->addWidget(m_btn_cancel);
+    btn_help_       = new QPushButton(tr("Help"), this);
+    btn_ok_         = new QPushButton(tr("OK"), this);
+    btn_cancel_     = new QPushButton(tr("Cancel"), this);
+    hbl_buttons_    = new QHBoxLayout();
+    hbl_buttons_->addWidget(btn_help_);
+    hbl_buttons_->addStretch();
+    hbl_buttons_->addWidget(btn_ok_);
+    hbl_buttons_->addWidget(btn_cancel_);
 
     vbl_main_ = new QVBoxLayout();
-    vbl_main_->addLayout((m_hbl_filepath));
-    vbl_main_->addWidget(m_table_metadata);
-    vbl_main_->addLayout(m_hbl_buttons);
+    vbl_main_->addLayout(hbl_filepath_);
+    vbl_main_->addWidget(table_metadata_);
+    vbl_main_->addLayout(hbl_buttons_);
 
     this->setLayout(vbl_main_);
 
@@ -62,19 +62,19 @@ void TagEditWidget::init_ui()
 
 void TagEditWidget::init_ui_properties(const QString& filepath)
 {
-    m_le_filepath->setText(filepath);
-    m_le_filepath->setReadOnly(true);
+    le_filepath_->setText(filepath);
+    le_filepath_->setReadOnly(true);
 
-    m_table_metadata->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    m_table_metadata->horizontalHeader()->setStretchLastSection(true);
-    m_table_metadata->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_table_metadata->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_table_metadata->verticalHeader()->setVisible(false);
+    table_metadata_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    table_metadata_->horizontalHeader()->setStretchLastSection(true);
+    table_metadata_->setSelectionMode(QAbstractItemView::SingleSelection);
+    table_metadata_->setContextMenuPolicy(Qt::CustomContextMenu);
+    table_metadata_->verticalHeader()->setVisible(false);
 }
 
 void TagEditWidget::init_connections()
 {
-    connect(m_btn_help, &QPushButton::clicked, this, [this]() {
+    connect(btn_help_, &QPushButton::clicked, this, [this]() {
         QMessageBox* msb = new QMessageBox(this);
         msb->setWindowTitle(tr("Help"));
         msb->setText(tr("This is help message box"));
@@ -83,16 +83,16 @@ void TagEditWidget::init_connections()
         msb->setAttribute(Qt::WA_DeleteOnClose);
         msb->show();
     });
-    connect(m_btn_cancel, &QPushButton::clicked, this, &QWidget::close);
-    connect(m_btn_ok, &QPushButton::clicked, this, &TagEditWidget::handle_save_tags);
+    connect(btn_cancel_, &QPushButton::clicked, this, &QWidget::close);
+    connect(btn_ok_, &QPushButton::clicked, this, &TagEditWidget::handle_save_tags);
 
-    connect(m_table_metadata, &QTableView::customContextMenuRequested, this,
+    connect(table_metadata_, &QTableView::customContextMenuRequested, this,
             &TagEditWidget::handle_show_menu);
 }
 
 void TagEditWidget::handle_show_menu(const QPoint& pos)
 {
-    QModelIndex index = this->m_table_metadata->indexAt(pos);
+    QModelIndex index = this->table_metadata_->indexAt(pos);
     QMenu menu(this);
     if (index.isValid()) {                                   // right click on item: edit or delete
         index               = index.sibling(index.row(), 1); // move to value
@@ -109,25 +109,25 @@ void TagEditWidget::handle_show_menu(const QPoint& pos)
     QAction* act_add = menu.addAction(tr("Add new field"));
 
     connect(act_add, &QAction::triggered, this, [this]() { handle_add_new_field(); });
-    menu.exec(this->m_table_metadata->viewport()->mapToGlobal(pos));
+    menu.exec(this->table_metadata_->viewport()->mapToGlobal(pos));
 }
 
 void TagEditWidget::handle_save_tags()
 {
-    if (!m_table_model) {
+    if (!table_model_) {
         logger->debug("[TagEdit]: table_model does not exist!");
         return;
     }
 
     QMap<QString, QStringList> tag_buffer;
     QSet<QString> current_keys;
-    for (int row = 0; row < m_table_model->rowCount(); ++row) {
-        QModelIndex prop_index  = m_table_model->index(row, 0);
-        QModelIndex value_index = m_table_model->index(row, 1);
+    for (int row = 0; row < table_model_->rowCount(); ++row) {
+        QModelIndex prop_index  = table_model_->index(row, 0);
+        QModelIndex value_index = table_model_->index(row, 1);
 
-        QString prop_str        = m_table_model->data(prop_index, Qt::UserRole + 1).toString();
+        QString prop_str        = table_model_->data(prop_index, Qt::UserRole + 1).toString();
         if (prop_str.isEmpty()) {
-            prop_str = m_table_model->data(prop_index).toString();
+            prop_str = table_model_->data(prop_index).toString();
         }
 
         const QString tag_key = name_to_key(prop_str);
@@ -137,7 +137,7 @@ void TagEditWidget::handle_save_tags()
 
         current_keys.insert(tag_key);
 
-        QString value_str       = m_table_model->data(value_index).toString();
+        QString value_str       = table_model_->data(value_index).toString();
         const QStringList parts = value_str.split(QRegularExpression("[,;]"), Qt::SkipEmptyParts);
         QStringList values;
         values.reserve(parts.size());
@@ -153,7 +153,7 @@ void TagEditWidget::handle_save_tags()
 
     // Explicitly submit removed keys so writeback can erase them from file tags.
     QSet<QString> original_keys;
-    for (auto it = m_meta_buffer.constBegin(); it != m_meta_buffer.constEnd(); ++it) {
+    for (auto it = meta_buffer_.constBegin(); it != meta_buffer_.constEnd(); ++it) {
         const QString key = name_to_key(it.key());
         if (!key.isEmpty()) {
             original_keys.insert(key);
@@ -165,26 +165,26 @@ void TagEditWidget::handle_save_tags()
         tag_buffer.insert(key, QStringList{});
     }
 
-    emit sgnSaveTags(tag_buffer, m_tid);
+    emit sgn_save_tags(tag_buffer, tid_);
     this->close();
 }
 
 void TagEditWidget::handle_edit_item(QModelIndex index)
 {
-    if (!m_table_model || !index.isValid()) {
+    if (!table_model_ || !index.isValid()) {
         return;
     }
 
     const QModelIndex prop_index  = index.sibling(index.row(), 0);
     const QModelIndex value_index = index.sibling(index.row(), 1);
 
-    QString prop_key              = m_table_model->data(prop_index, Qt::UserRole + 1).toString();
+    QString prop_key              = table_model_->data(prop_index, Qt::UserRole + 1).toString();
     if (prop_key.isEmpty()) {
-        prop_key = m_table_model->data(prop_index, Qt::DisplayRole).toString();
+        prop_key = table_model_->data(prop_index, Qt::DisplayRole).toString();
     }
 
     if (name_to_key(prop_key) == "LYRICS") {
-        const QString text       = m_table_model->data(value_index, Qt::DisplayRole).toString();
+        const QString text       = table_model_->data(value_index, Qt::DisplayRole).toString();
 
         TextEditorDialog* dialog = new TextEditorDialog(text, this);
         dialog->setWindowFlag(Qt::Window, true);
@@ -193,7 +193,7 @@ void TagEditWidget::handle_edit_item(QModelIndex index)
 
         connect(dialog, &TextEditorDialog::sgn_text, this,
                 [this, value_index](const QString& new_text) {
-                    m_table_model->setData(value_index, new_text, Qt::DisplayRole);
+                    table_model_->setData(value_index, new_text, Qt::DisplayRole);
                 });
 
         dialog->show();
@@ -202,13 +202,13 @@ void TagEditWidget::handle_edit_item(QModelIndex index)
         return;
     }
 
-    m_table_metadata->edit(value_index);
+    table_metadata_->edit(value_index);
 }
 
 void TagEditWidget::handle_delete_item(QModelIndex index)
 {
-    this->m_table_model->removeRow(index.row());
-    this->m_table_metadata->update();
+    this->table_model_->removeRow(index.row());
+    this->table_metadata_->update();
 }
 
 void TagEditWidget::handle_add_new_field()
@@ -217,8 +217,8 @@ void TagEditWidget::handle_add_new_field()
     // if select `other`, then input title in a QLineEdit
     // then press `OK` button to create new item
     QStringList list;
-    for (int i = 0; i < m_table_model->rowCount(); ++i) {
-        QString key = name_to_key(m_table_model->item(i)->data().toString());
+    for (int i = 0; i < table_model_->rowCount(); ++i) {
+        QString key = name_to_key(table_model_->item(i)->data().toString());
         list << key;
         // qDebug() << key; // OK
     }
@@ -230,7 +230,7 @@ void TagEditWidget::handle_add_new_field()
 
     connect(widget, &NewTagItemDialog::sgn_result, this,
             [this](const QPair<QString, QString>& result) {
-                if (!m_table_model) {
+                if (!table_model_) {
                     return;
                 }
 
@@ -239,9 +239,9 @@ void TagEditWidget::handle_add_new_field()
                     return;
                 }
 
-                for (int row = 0; row < m_table_model->rowCount(); ++row) {
+                for (int row = 0; row < table_model_->rowCount(); ++row) {
                     const QString existing_key =
-                        name_to_key(m_table_model->item(row, 0)->data(Qt::UserRole + 1).toString());
+                        name_to_key(table_model_->item(row, 0)->data(Qt::UserRole + 1).toString());
                     if (existing_key == key) {
                         return;
                     }
@@ -253,29 +253,28 @@ void TagEditWidget::handle_add_new_field()
 
                 QStandardItem* value = new QStandardItem(result.second);
 
-                const int row        = m_table_model->rowCount();
-                m_table_model->setItem(row, 0, prop);
-                m_table_model->setItem(row, 1, value);
+                const int row        = table_model_->rowCount();
+                table_model_->setItem(row, 0, prop);
+                table_model_->setItem(row, 1, value);
 
-                QModelIndex value_index = m_table_model->index(row, 1);
-                m_table_metadata->setCurrentIndex(value_index);
-                m_table_metadata->scrollTo(value_index, QAbstractItemView::PositionAtCenter);
+                QModelIndex value_index = table_model_->index(row, 1);
+                table_metadata_->setCurrentIndex(value_index);
+                table_metadata_->scrollTo(value_index, QAbstractItemView::PositionAtCenter);
             });
 
     widget->show();
     widget->raise();
     widget->activateWindow();
-    return;
 }
 
-void TagEditWidget::init_table_model(TrackMetaData meta)
+void TagEditWidget::init_table_model(const TrackMetaData& meta)
 {
-    m_meta_buffer.clear();
-    m_meta_buffer   = utils::audio::parse_meta_to_map(meta.filepath);
+    meta_buffer_.clear();
+    meta_buffer_     = utils::audio::parse_meta_to_map(meta.filepath);
 
-    auto firstValue = [&](std::initializer_list<QString> keys) -> QString {
+    auto first_value = [&](std::initializer_list<QString> keys) -> QString {
         for (const QString& key : keys) {
-            const QStringList values = m_meta_buffer.value(key);
+            const QStringList values = meta_buffer_.value(key);
             if (!values.isEmpty()) {
                 return values.first().trimmed();
             }
@@ -283,26 +282,26 @@ void TagEditWidget::init_table_model(TrackMetaData meta)
         return {};
     };
 
-    if (!m_table_model) {
-        m_table_model = new QStandardItemModel(this);
+    if (!table_model_) {
+        table_model_ = new QStandardItemModel(this);
     }
-    m_table_model->clear();
+    table_model_->clear();
 
-    m_table_model->setColumnCount(2);
-    m_table_model->setHeaderData(0, Qt::Horizontal, tr("Property"));
-    m_table_model->setHeaderData(1, Qt::Horizontal, tr("Value"));
+    table_model_->setColumnCount(2);
+    table_model_->setHeaderData(0, Qt::Horizontal, tr("Property"));
+    table_model_->setHeaderData(1, Qt::Horizontal, tr("Value"));
 
-    this->m_table_metadata->setModel(m_table_model);
-    this->m_table_metadata->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft);
+    this->table_metadata_->setModel(table_model_);
+    this->table_metadata_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft);
 
     int index = 0;
-    for (auto it = m_meta_buffer.begin(); it != m_meta_buffer.end(); ++it) {
+    for (auto it = meta_buffer_.begin(); it != meta_buffer_.end(); ++it) {
         QStandardItem* prop = new QStandardItem(key_to_name(it.key()));
         prop->setData(it.key(), Qt::UserRole + 1);
         prop->setEditable(false);
-        QStandardItem* value = new QStandardItem(firstValue({it.key()}));
-        m_table_model->setItem(index, 0, prop);
-        m_table_model->setItem(index, 1, value);
+        QStandardItem* value = new QStandardItem(first_value({it.key()}));
+        table_model_->setItem(index, 0, prop);
+        table_model_->setItem(index, 1, value);
         index++;
     }
 }
@@ -310,25 +309,26 @@ void TagEditWidget::init_table_model(TrackMetaData meta)
 QString TagEditWidget::key_to_name(const QString& key)
 {
     /* key = TagLib property, value = name (QString) */
-    static QMap<QString, QString> map = {{"ALBUM", tr("Album")},
-                                         {"ALBUMARTIST", tr("Album artist")},
-                                         {"ARTIST", tr("Artist")},
-                                         {"COMMENT", tr("Comment")},
-                                         {"COMPOSER", tr("Composer")},
-                                         {"DATE", tr("Date")},
-                                         {"DISCNUMBER", tr("Disc number")},
-                                         {"GENRE", tr("Genre")},
-                                         {"LANGUAGE", tr("Language")},
-                                         {"LENGTH", tr("Length")},
-                                         {"LYRICS", tr("Lyrics")},
-                                         {"TITLE", tr("Title")},
-                                         {"TRACKNUMBER", tr("Track number")}};
+    static QMap<QString, QString> map = {
+        {"ALBUM", tr("Album")},
+        {"ALBUMARTIST", tr("Album artist")},
+        {"ARTIST", tr("Artist")},
+        {"COMMENT", tr("Comment")},
+        {"COMPOSER", tr("Composer")},
+        {"DATE", tr("Date")},
+        {"DISCNUMBER", tr("Disc number")},
+        {"GENRE", tr("Genre")},
+        {"LANGUAGE", tr("Language")},
+        {"LENGTH", tr("Length")},
+        {"LYRICS", tr("Lyrics")},
+        {"TITLE", tr("Title")},
+        {"TRACKNUMBER", tr("Track number")},
+    };
 
     if (map.contains(key)) {
         return map.value(key);
-    } else {
-        return QString("<%1>").arg(key);
     }
+    return QString("<%1>").arg(key);
 }
 
 QString TagEditWidget::name_to_key(const QString& name)
@@ -353,6 +353,8 @@ void TagEditWidget::keyPressEvent(QKeyEvent* event)
     switch (event->key()) {
     case Qt::Key_Escape:
         this->close();
+        break;
+    default:
         break;
     }
 }

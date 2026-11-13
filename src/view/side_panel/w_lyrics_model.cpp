@@ -29,8 +29,8 @@ void WLyricsModel::set_default_info(const TrackMetaData& meta)
     lrc_file_             = {};
     QString default_lines = QStringLiteral("[00:00.00] %1\n[00:01.00] %2").arg(title_artist, album);
     raw_lyrics_text_      = default_lines;
-    parser_.parseString(default_lines.toUtf8().toStdString());
-    lrc_file_    = parser_.getData();
+    parser_.parse_string(default_lines.toUtf8().toStdString());
+    lrc_file_    = parser_.get_data();
     current_row_ = -1;
     // 默认提示文本不是真歌词: 来源记为 None(编辑保存时会新建 sidecar)
     source_      = LyricsSource::None;
@@ -55,19 +55,19 @@ bool WLyricsModel::set_raw_lyrics(const QString& raw_data, LyricsSource source)
         emit current_line_changed(QString(), QString());
         return false;
     }
-    if (!parser_.parseString(raw_data.toStdString())) {
+    if (!parser_.parse_string(raw_data.toStdString())) {
         endResetModel();
         emit current_line_changed(QString(), QString());
         return false;
     }
-    lrc_file_        = parser_.getData();
+    lrc_file_        = parser_.get_data();
     raw_lyrics_text_ = raw_data;
     source_          = source;
     if (source != LyricsSource::Tag) {
         source_path_.clear(); // 调用方如需路径请用 set_lrc_file_path
     }
     if (lrc_file_.type == LrcParser::LrcType::WordSync) {
-        lrc_file_ = LrcParser::wordToLine(lrc_file_);
+        lrc_file_ = LrcParser::word_to_line(lrc_file_);
     }
     endResetModel();
     emit sgn_use_timeline_follow(true);
@@ -106,13 +106,13 @@ bool WLyricsModel::set_local_lrc(const QString& filepath)
             lrc_file.close();
         }
 
-        parser_.parseFile(lrc_path.toStdString());
-        lrc_file_ = parser_.getData();
+        parser_.parse_file(lrc_path.toStdString());
+        lrc_file_ = parser_.get_data();
         if (lrc_file_.type == LrcParser::LrcType::WordSync) {
-            lrc_file_ = LrcParser::wordToLine(lrc_file_);
+            lrc_file_ = LrcParser::word_to_line(lrc_file_);
         }
         source_      = LyricsSource::Sidecar;
-        source_path_ = lrc_path;
+        source_path_ = std::move(lrc_path);
         endResetModel();
         emit sgn_use_timeline_follow(true);
         emit current_line_changed(QString(), QString());
@@ -154,16 +154,16 @@ bool WLyricsModel::set_lrc_file_path(const QString& lrc_path)
         lrc_file.close();
     }
 
-    if (!parser_.parseFile(lrc_path.toStdString())) {
+    if (!parser_.parse_file(lrc_path.toStdString())) {
         raw_lyrics_text_.clear();
         endResetModel();
         emit current_line_changed(QString(), QString());
         return false;
     }
 
-    lrc_file_ = parser_.getData();
+    lrc_file_ = parser_.get_data();
     if (lrc_file_.type == LrcParser::LrcType::WordSync) {
-        lrc_file_ = LrcParser::wordToLine(lrc_file_);
+        lrc_file_ = LrcParser::word_to_line(lrc_file_);
     }
 
     source_      = LyricsSource::External;

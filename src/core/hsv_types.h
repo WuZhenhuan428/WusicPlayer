@@ -1,23 +1,17 @@
 #pragma once
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+#include <cstdint>
 
-typedef struct
+using hsv_t = struct HSV
 {
     double h;
     double s;
     double v;
-} hsv_t;
+};
 
-typedef struct
+using rgb_t = struct RGB
 {
-    unsigned char r;
-    unsigned char g;
-    unsigned char b;
-} rgb_t;
-
-#ifdef __cplusplus
-}
-#endif
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+};

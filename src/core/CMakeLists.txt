@@ -75,7 +75,7 @@ add_library(wusic_core STATIC
     player/decoder.h
     player/device.cpp
     player/device.h
-    player/miniaudio_impl.c
+    player/miniaudio_impl.cpp
     player/player.cpp
     player/player_engine.cpp
     player/player_engine.h
