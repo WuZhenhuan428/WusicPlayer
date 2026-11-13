@@ -10,6 +10,7 @@ class LibraryManager;
 class PlaylistManager;
 class PluginController;
 class EventBus;
+class DisplayTextService;
 
 /**
  * @brief 用于聚合 PanelCoordinator 中非持有的资源, 在组合根 (AppCpntroller) 中一次性构建
@@ -26,4 +27,5 @@ struct AppContext
     LibraryManager* library_manager                 = nullptr;
     PluginController* plugin_controller             = nullptr;
     EventBus* event_bus                             = nullptr;
+    DisplayTextService* display_text_service        = nullptr;
 };

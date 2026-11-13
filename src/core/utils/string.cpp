@@ -54,4 +54,27 @@ std::expected<int, size_t> string_to_int(const std::string& str) noexcept
 
     return std::unexpected<size_t>(failed_pos);
 }
+
+std::string trim(std::string str) noexcept
+{
+    size_t start = 0;
+    while (start < str.size() && str[start] == ' ') {
+        start++;
+    }
+
+    if (start == str.size()) {
+        str.clear();
+        return {};
+    }
+
+    /* 找最后一个非空格字符 */
+    size_t end = str.size() - 1;
+    while (end > start && str[end] == ' ') {
+        end--;
+    }
+
+    str = str.substr(start, end - start + 1);
+    return str;
+}
+
 } // namespace utils::string

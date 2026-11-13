@@ -12,10 +12,12 @@
 #include "model/library/library_manager.h"
 #include "model/shortcuts_view_model/shortcuts_types.hpp"
 // #include "service/theme_service.h"
+#include "service/display_text_service.h"
 #include "view/dialogs/log_viewer_dialog.h"
 #include "view/eq_widget/eq_widget.h"
 #include "view/main_window.h"
 #include "view/search_panel/search_panel.h"
+#include "view/settings_panel/display/display.h"
 #include "view/settings_panel/language_settings_page.h"
 #include "view/settings_panel/library_settings_page.h"
 #include "view/settings_panel/lyrics_setting_panel/lyrics_setting_panel.h"
@@ -112,6 +114,8 @@ void PanelCoordinator::open_settings_panel()
         settings_panel_->register_widget(library_settings_page_->get_title_item(),
                                          library_settings_page_);
     }
+
+    ensure_display_page();
 
     auto& plugin_controller = this->ctx_.plugin_controller;
     if (!plugin_panel_) {
@@ -211,6 +215,32 @@ bool PanelCoordinator::eventFilter(QObject* obj, QEvent* event)
         }
     }
     return QObject::eventFilter(obj, event);
+}
+
+void PanelCoordinator::ensure_display_page()
+{
+    if (display_page_ || !settings_panel_) {
+        return;
+    }
+    auto* display_text = this->ctx_.display_text_service;
+
+    display_page_ =
+        new DisplayWidget(display_text ? display_text->pattern() : QString(), settings_panel_);
+    if (display_text) {
+        // 预览使用当前播放曲目; 尚无曲目时用空元数据(仍可看到字面量与兜底效果)
+        display_page_->set_preview_provider(
+            [display_text](const QString& pattern) { return display_text->preview(pattern); });
+        // 用户点击 Apply → 服务校验并持久化; 成功后服务回灌(规范化后的)pattern
+        connect(display_page_, &DisplayWidget::sgn_pattern_changed, this,
+                [this](const QString& pattern) {
+                    if (this->ctx_.display_text_service) {
+                        this->ctx_.display_text_service->set_pattern(pattern);
+                    }
+                });
+        connect(display_text, &DisplayTextService::sgn_pattern_changed, display_page_,
+                &DisplayWidget::set_pattern);
+    }
+    settings_panel_->register_widget(display_page_->get_title_item(), display_page_);
 }
 
 void PanelCoordinator::ensure_settings_panel()

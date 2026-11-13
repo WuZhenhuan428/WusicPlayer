@@ -34,6 +34,8 @@ public:
 
 signals:
     void sgn_request_locate_current_track();
+    /// 一次播放请求的元数据已就绪(用于窗口标题/托盘提示等展示层)
+    void sgn_track_display_meta(const TrackMetaData& meta);
 
 private:
     void play_track_request(const EntryId& eid);

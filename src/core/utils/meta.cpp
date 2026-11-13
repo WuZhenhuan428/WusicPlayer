@@ -166,10 +166,12 @@ const QVector<FieldEntry>& fields()
         {"track_number", [](const TrackMetaData& m) { return QString::number(m.track_number); }},
         {"year", [](const TrackMetaData& m) { return QString::number(m.year); }},
         {"unreadable_reason", [](const TrackMetaData& m) { return m.unreadable_reason; }},
-        {"is_valid",
-         [](const TrackMetaData& m) {
-             return m.is_valid ? QStringLiteral("true") : QStringLiteral("false");
-         }},
+        {
+            "is_valid",
+            [](const TrackMetaData& m) {
+                return m.is_valid ? QStringLiteral("true") : QStringLiteral("false");
+            },
+        },
     };
     return table;
 }
@@ -187,23 +189,6 @@ const QHash<QString, QString (*)(const TrackMetaData&)>& field_getters()
     return map;
 }
 
-/// 用户友好别名(与 docs/DSL.md 的属性名保持一致): 别名 → 规范名
-const QVector<QPair<QString, QString>>& alias_pairs()
-{
-    static const QVector<QPair<QString, QString>> aliases = {
-        {QStringLiteral("duration"), QStringLiteral("duration_s")},
-        {QStringLiteral("length"), QStringLiteral("duration_s")},
-        {QStringLiteral("track"), QStringLiteral("track_number")},
-        {QStringLiteral("tracknumber"), QStringLiteral("track_number")},
-        {QStringLiteral("disc"), QStringLiteral("disc_number")},
-        {QStringLiteral("discnumber"), QStringLiteral("disc_number")},
-        {QStringLiteral("path"), QStringLiteral("filepath")},
-        {QStringLiteral("file"), QStringLiteral("filename")},
-        {QStringLiteral("albumartist"), QStringLiteral("album_artist")},
-    };
-    return aliases;
-}
-
 /// 规范化名(含别名) → 规范属性名
 const QHash<QString, QString>& canonical_map()
 {
@@ -213,8 +198,20 @@ const QHash<QString, QString>& canonical_map()
             const QString name = QString::fromLatin1(entry.name);
             out.insert(normalize_property_name(name), name);
         }
-        for (const auto& [alias, target] : alias_pairs()) {
-            out.insert(normalize_property_name(alias), target);
+        // 用户友好别名(与 docs/DSL.md 的属性名保持一致)
+        const QVector<QPair<QString, QString>> aliases = {
+            {QStringLiteral("duration"), QStringLiteral("duration_s")},
+            {QStringLiteral("length"), QStringLiteral("duration_s")},
+            {QStringLiteral("track"), QStringLiteral("track_number")},
+            {QStringLiteral("tracknumber"), QStringLiteral("track_number")},
+            {QStringLiteral("disc"), QStringLiteral("disc_number")},
+            {QStringLiteral("discnumber"), QStringLiteral("disc_number")},
+            {QStringLiteral("path"), QStringLiteral("filepath")},
+            {QStringLiteral("file"), QStringLiteral("filename")},
+            {QStringLiteral("albumartist"), QStringLiteral("album_artist")},
+        };
+        for (const auto& [alias, target] : aliases) {
+            out.insert(alias, target);
         }
         return out;
     }();
@@ -274,13 +271,12 @@ QString canonical_property_name(const QString& name)
 QStringList pattern_property_names()
 {
     QStringList out;
-    for (const FieldEntry& entry : fields()) {
-        out << QString::fromLatin1(entry.name);
+    const auto& map = canonical_map();
+    for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
+        if (!out.contains(it.value())) {
+            out << it.value();
+        }
     }
-    for (const auto& [alias, target] : alias_pairs()) {
-        out << alias; // 别名同样可用, 一并列出便于补全
-    }
-    out.removeDuplicates();
     out.sort();
     return out;
 }
@@ -348,7 +344,7 @@ QString format_pattern(QStringView pattern, const TrackMetaData& meta)
     return format_pattern(parse_pattern(pattern), meta);
 }
 
-std::string parse_pattern(const TrackMetaData& meta, std::string pattern)
+std::string parse_pattern(const TrackMetaData& meta, const std::string& pattern)
 {
     const QString text    = QString::fromStdString(pattern);
     // 历史入口: 首尾空白来自误输入, 先裁剪再格式化

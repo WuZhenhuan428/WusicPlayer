@@ -70,6 +70,8 @@ thirdparty/
   提交时同目录 staging → 应用 delta → fsync → 校验 → 原子 rename; 写后统一收敛)
   + `pending_tag_store` (journal 持久化), 详见 [`design/tag_writeback.md`](design/tag_writeback.md)
 - `theme_service` - 主题应用与外部插件扫描
+- `display_text_service` - 窗口标题 / 托盘提示: 持有 pattern(IConfigurable, sub_key `display_text`),
+  随切歌格式化并广播 `sgn_display_text_changed` (由组合根写到窗口标题与托盘提示)
 
 ### controller (`src/controller/`)
 - `playback_controller` - 播放编排 (状态/位置/音量/设备/EQ)
@@ -83,7 +85,8 @@ thirdparty/
 - `song_table/` - 当前列表歌曲表 (单选/多选右键 / 组节点箭头 / 接收拖入 / 拖拽源)
 - `library_browser/` - 媒体库浏览 (右键 / 表头列编辑 / 拖拽源 / 双击播放; 组标题跨列显示)
 - `common/` - 视图共用菜单工具: `view_menus` (复制当前位置文本 / 表头列编辑菜单)
-- `control_bar/`, `side_panel/` (歌词来源标记 + 按来源保存) , `desktop_lyrics_widget/`, `eq_widget/`, `settings_panel/`, `search_panel/`, `dialogs/`, `tag_edit_widget/`
+- `control_bar/`, `side_panel/` (歌词来源标记 + 按来源保存) , `desktop_lyrics_widget/`, `eq_widget/`,
+  `settings_panel/` (含 `display/` 显示样式页) , `search_panel/`, `dialogs/`, `tag_edit_widget/`
 
 ## 3. 关键机制
 

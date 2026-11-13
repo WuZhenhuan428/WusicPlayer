@@ -58,6 +58,9 @@ add_library(wusic_view STATIC
     settings_panel/plugin_panel/plugin_panel.cpp
     settings_panel/plugin_panel/plugin_panel.h
 
+    settings_panel/display/display.cpp
+    settings_panel/display/display.h
+
     dialogs/hsv_dialog/color_preview_item.cpp
     dialogs/hsv_dialog/color_preview_item.h
     dialogs/hsv_dialog/hsv_dialog.cpp

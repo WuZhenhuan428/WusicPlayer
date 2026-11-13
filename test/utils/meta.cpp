@@ -171,12 +171,12 @@ TEST_CASE("meta pattern: 片段结构与属性清单", "[utils][meta][pattern]")
     // 无属性
     CHECK(!utils::meta::parse_pattern(QStringLiteral("plain")).has_properties());
 
-    // 属性清单包含规范名与别名, 且不含 pattern 外的字段(如 validity 枚举)
+    // 属性清单列出规范名(别名仍可使用, 但不必出现在提示列表里)
     const QStringList names = utils::meta::pattern_property_names();
     CHECK(names.contains(QStringLiteral("title")));
     CHECK(names.contains(QStringLiteral("album_artist")));
     CHECK(names.contains(QStringLiteral("duration_s")));
-    CHECK(names.contains(QStringLiteral("duration"))); // 别名
+    CHECK(names.contains(QStringLiteral("filepath")));
     CHECK(!names.contains(QStringLiteral("validity")));
 }
 

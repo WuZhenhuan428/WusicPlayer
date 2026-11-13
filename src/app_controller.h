@@ -27,6 +27,7 @@ class ThemeService;
 class LibraryManager;
 class PlaybackQueueService;
 class NotificationService;
+class DisplayTextService;
 
 class EventBus;
 
@@ -60,6 +61,8 @@ private:
     void setup_status_bar_connections();
 
     void initialize_sys_tray();
+    // 窗口标题 / 托盘提示: 由 DisplayTextService 的文本驱动
+    void apply_display_text(const QString& text);
 
 private:
     PlaybackController* playback_controller_ = nullptr; // main 函数注入并统一管理, 约等于持有
@@ -82,6 +85,7 @@ private:
     std::unique_ptr<PlaybackQueueService> playback_queue_service_;
     std::unique_ptr<PanelCoordinator> panel_coordinator_;
     std::unique_ptr<NotificationService> notification_service_;
+    std::unique_ptr<DisplayTextService> display_text_service_;
 
     std::unique_ptr<EventBus> event_bus_;
 

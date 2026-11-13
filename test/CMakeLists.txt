@@ -68,7 +68,12 @@ target_link_libraries(test_w_lyrics_model PRIVATE wusic_view wusic_service wusic
 
 # ---- service ----
 wusic_add_test(test_pending_tag_store service/pending_tag_store.cpp)
+wusic_add_test(test_display_text_service service/display_text_service.cpp)
 target_link_libraries(test_pending_tag_store PRIVATE wusic_service)
+# QSignalSpy 需要 Qt6::Test
+find_package(Qt6 REQUIRED COMPONENTS Test)
+target_link_libraries(test_display_text_service PRIVATE wusic_service wusic_view
+                          wusic_controller wusic_model Qt6::Test)
 
 # ---- utils ----
 wusic_add_test(test_utils_path utils/path.cpp)

@@ -100,6 +100,6 @@ struct ParsedPattern
  *
  * 例: `"${title} - ${album} ${undefined_prop}"` → `"<标题> - <专辑> ${undefined_prop}"`
  */
-[[nodiscard]] std::string parse_pattern(const TrackMetaData& meta, std::string pattern);
+[[nodiscard]] std::string parse_pattern(const TrackMetaData& meta, const std::string& pattern);
 
 } // namespace utils::meta

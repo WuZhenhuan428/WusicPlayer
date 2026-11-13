@@ -23,6 +23,7 @@
 #include "model/playlist/playlist_manager.h"
 #include "panel_coordinator.h"
 #include "plugin/i_eq_plugin.h"
+#include "service/display_text_service.h"
 #include "service/library_interaction_service.h"
 #include "service/notification_service/notification_service.h"
 #include "service/playback_restore_service.h"
@@ -77,10 +78,12 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
     // 先构造 AppContext 引用的服务, 再构建上下文——
     // theme_service_ 必须在 app_context_ 之前构造, 否则上下文里是空指针
     // (PanelCoordinator/ThemeSettingsPage 会 connect/解引用 null → 段错误)。
-    theme_service_     = std::make_unique<ThemeService>(this);
+    theme_service_        = std::make_unique<ThemeService>(this);
+    // 展示文本(窗口标题/托盘提示): PanelCoordinator 的 Display 页需要它, 故先于 app_context_ 构造
+    display_text_service_ = std::make_unique<DisplayTextService>(this);
 
     // 其他资源初始化
-    this->app_context_ = {
+    this->app_context_    = {
         .main_window              = this->main_window_.get(),
         .playback_controller      = this->playback_controller_,
         .playlist_controller      = this->playlist_controller_.get(),
@@ -89,9 +92,10 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
         .in_memory_search_backend = this->search_backend_.get(),
         .log_sink_gui =
             dynamic_cast<LogSinkGui*>(LoggerManager::instance().get_sink_by_name("gui").get()),
-        .library_manager   = this->library_manager_.get(),
-        .plugin_controller = this->plugin_controller_.get(),
-        .event_bus         = this->event_bus_.get(),
+        .library_manager      = this->library_manager_.get(),
+        .plugin_controller    = this->plugin_controller_.get(),
+        .event_bus            = this->event_bus_.get(),
+        .display_text_service = this->display_text_service_.get(),
     };
     // 面板编排:设置/搜索/EQ/快捷键(构造时注册默认快捷键)
     panel_coordinator_           = std::make_unique<PanelCoordinator>(app_context_, this);
@@ -104,6 +108,13 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
     notification_service_        = std::make_unique<NotificationService>(app_context_, this);
 
     this->initialize_sys_tray();
+
+    // ---- 窗口标题 / 托盘提示 ----
+    connect(playback_service_.get(), &PlaybackService::sgn_track_display_meta,
+            display_text_service_.get(), &DisplayTextService::update_meta);
+    connect(display_text_service_.get(), &DisplayTextService::sgn_display_text_changed, this,
+            &AppController::apply_display_text);
+    apply_display_text(display_text_service_->display_text());
 
     // ---- 初始化结束 ---- //
 
@@ -448,6 +459,10 @@ void AppController::initialize_config()
             logger->debug("[CONFIG] register desktop lyrics widget");
         }
     }
+    if (display_text_service_) {
+        cm.register_module(display_text_service_.get());
+        logger->debug("[CONFIG] register display text service");
+    }
     if (panel_coordinator_->shortcuts_controller()) {
         cm.register_module(panel_coordinator_->shortcuts_controller());
         logger->debug("[CONFIG] register shortcuts controller");
@@ -527,6 +542,18 @@ void AppController::setup_status_bar_connections()
         Qt::SingleShotConnection);
 }
 
+void AppController::apply_display_text(const QString& text)
+{
+    const QString title = text.trimmed().isEmpty() ? DisplayTextService::application_title() : text;
+    if (main_window_) {
+        main_window_->setWindowTitle(title);
+    }
+    if (sys_tray_ != nullptr) {
+        sys_tray_->setToolTip(title);
+    }
+    logger->debug("[DISPLAY] title/tooltip = '{}'", title.toStdString());
+}
+
 void AppController::initialize_sys_tray()
 {
     if (!QSystemTrayIcon::isSystemTrayAvailable()) {
@@ -534,7 +561,7 @@ void AppController::initialize_sys_tray()
     }
     sys_tray_ = new QSystemTrayIcon(main_window_.get());
     sys_tray_->setIcon(QIcon(":icons/main.ico"));
-    sys_tray_->setToolTip("WusicPlayer");
+    sys_tray_->setToolTip(DisplayTextService::application_title());
 
     // 仅在启动时做主题检测, 启动后将不会响应主题变化
     bool is_dark_mode =

@@ -144,6 +144,7 @@ void PlaybackService::handle_play_track_request(const QString& filepath)
     }
     side_panel->load_lyrics(meta);
     side_panel->load_meta_data(meta);
+    emit sgn_track_display_meta(meta);
 }
 
 void PlaybackService::play_track_request(const EntryId& eid)

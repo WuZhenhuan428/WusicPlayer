@@ -9,6 +9,9 @@ add_library(wusic_service STATIC
     library_interaction_service.h
     tag_writeback_service.cpp
     tag_writeback_service.h
+
+    display_text_service.cpp
+    display_text_service.h
     pending_tag_store.cpp
     pending_tag_store.h
 

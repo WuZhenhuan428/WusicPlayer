@@ -16,6 +16,7 @@ class ShortcutsController;
 class ShortcutsPanel;
 class ThemeSettingsPage;
 class PluginPanel;
+class DisplayWidget;
 
 struct AppContext;
 class InMemorySearchBackend;
@@ -56,6 +57,7 @@ private:
     void ensure_settings_panel();
     void ensure_shortcuts_controller();
     void ensure_shortcuts_page();
+    void ensure_display_page();
     void register_default_shortcuts();
     void ensure_search_panel();
     void ensure_log_viewer();
@@ -73,6 +75,7 @@ private:
     QPointer<LibrarySettingsPage> library_settings_page_;
     QPointer<LanguageSettingsPage> language_settings_page_;
     QPointer<PluginPanel> plugin_panel_;
+    QPointer<DisplayWidget> display_page_;
 
     QPointer<LogViewerDialog> log_viewer_;
     QPointer<EQWidget> eq_widget_;

@@ -127,7 +127,36 @@
 - 独立浮动窗口，搜索当前播放列表 (内存索引，实时过滤)
 - 双击结果 -> 播放并**同步定位**到主窗口歌曲表与信息面板
 
-## 6. 快捷键 (默认)
+## 6. 显示样式 (Settings → Display)
+
+窗口标题与托盘图标的鼠标悬浮提示共用同一个 `pattern`。
+
+### 语法
+
+- `${属性}` 会被替换为**当前播放曲目**的字段值, 其余内容(含空格/标点)原样保留
+- 属性名大小写不敏感, 并忽略 `_` / `-` / 空格(如 `${album artist}` 也能识别)
+- 需要字面量 `$` 时写作 `$$`(因此 `$${title}` 输出 `${title}`)
+- 未知属性或未闭合的 `${` **按原样输出**, 不会导致失败
+
+示例:
+
+| pattern | 结果 |
+| --- | --- |
+| `${title} - ${artist}` | `インヴィジブル - 天宮みや` |
+| `${artist} · ${album} · ${title} — WusicPlayer` | `天宮みや · インヴィジブル · インヴィジブル — WusicPlayer` |
+
+### 行为
+
+- 设置页实时显示 `预览:`(基于当前曲目); 含未知属性时预览会标红提示, 并列出可用属性
+- 点击 `应用`(或回车)生效并立即写入配置文件; 切换曲目时自动更新标题与托盘提示
+- 属性为空时的兜底: `title` 为空显示文件名; 其余为空则输出空串;
+  整个 pattern 结果为空(或 pattern 留空)时显示程序名
+- 可用属性: `album` `album_artist` `artist` `bitrate` `comment` `composer` `date`
+  `disc_number` `disc_total` `duration_s` `encoder` `filepath` `filename` `genre`
+  `lyrics` `start_at` `title` `track_number` `year`
+  (别名: `duration`/`length` `track` `disc` `path` `file` `albumartist`)
+
+## 7. 快捷键 (默认)
 
 | 快捷键         | 功能                |
 | -------------- | ------------------- |
@@ -142,20 +171,22 @@
 
 快捷键可在 **Settings -> Shortcuts** 中自定义. 
 
-## 7. 设置 (Settings)
+## 8. 设置 (Settings)
 
 - **Media Library**: 管理被监控的音乐文件夹 (添加/移除) ，设置"添加未入库文件时"的策略
 - **Lyrics**: 歌词显示选项
 - **Theme**: 选择系统/内置/外部插件主题
 - **Shortcuts**: 自定义快捷键
+- **Display**: 窗口标题 / 托盘提示的 pattern (见 §6)
 
-## 8. 配置文件
+## 9. 配置文件
 
 `~/.config/WusicPlayer/WusicPlayer.json`
 
-保存: 窗口布局、播放设置、播放列表缓存引用、歌曲表头状态、媒体库浏览状态、搜索面板状态、快捷键绑定、桌面歌词设置、添加文件策略等. 
+保存: 窗口布局、播放设置、播放列表缓存引用、歌曲表头状态、媒体库浏览状态、搜索面板状态、
+快捷键绑定、桌面歌词设置、添加文件策略、显示样式 (pattern) 等. 
 
-## 9. 常见问题
+## 10. 常见问题
 
 - **Wayland 下部分效果异常**: 自定义标题栏等依赖 X11/XCB 的功能在 Wayland 下可能不完整. 
 - **搜索无结果**: 媒体库为空或未添加被监控目录 (见 Settings -> Media Library).
