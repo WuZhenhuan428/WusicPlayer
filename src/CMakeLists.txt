@@ -9,6 +9,11 @@ target_include_directories(wusic_headers INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty/headeronly
 )
 
+# 静态反射仅用于本项目源码(C++26); 通过 INTERFACE 传播, 不影响使用其它标准的第三方目标
+if (WUSIC_REFLECTION_FLAG)
+    target_compile_options(wusic_headers INTERFACE ${WUSIC_REFLECTION_FLAG})
+endif()
+
 add_subdirectory(core)
 add_subdirectory(model)
 add_subdirectory(view)

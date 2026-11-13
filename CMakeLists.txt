@@ -20,6 +20,13 @@ option(WUSIC_BUILD_TESTS "Build unit tests" ON)
 option(WUSIC_ENABLE_GPROF "Enable gprof instrumentation (-pg)" OFF)
 option(WUSIC_USE_ASAN "Enable AddressSanitizer on \'sanitize\' preset" OFF)
 
+# Use Static Reflection
+# 注意: 只对本项目(C++26)的目标生效; 第三方库可能使用更低标准(如 lrc_parser 为 C++23),
+# 全局 -freflection 会让它们直接编译失败。故以变量形式交给 wusic_headers 的 INTERFACE 传播。
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+    set(WUSIC_REFLECTION_FLAG "-freflection")
+endif()
+
 if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Werror -Wall -Wextra)
 elseif (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")

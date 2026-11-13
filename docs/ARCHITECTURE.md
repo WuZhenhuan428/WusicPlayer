@@ -50,7 +50,8 @@ thirdparty/
 - `lyrics_fetcher/` - 网络歌词获取 (网易云)
 - `utils/` - `audio.hpp` (TagLib 标签/封面解析) , `path.hpp` (路径规范化) , `meta.hpp` (`SortType` → 元数据字段值) ,
   `media_file.hpp` (staging 命名 / 预检 / 原子提交 / 容器探测 / 残留清扫) ,
-  `lyrics.hpp` (歌词来源 → 保存计划: 标签 / 同名 sidecar / 外部文件)
+  `lyrics.hpp` (歌词来源 → 保存计划: 标签 / 同名 sidecar / 外部文件) ;
+  `meta.hpp` 内含 pattern 的解析与格式化 (`${属性}` 占位符, 未知属性按字面量保留)
 
 ### model (`src/model/`)
 - `playlist/` - 播放列表数据层
