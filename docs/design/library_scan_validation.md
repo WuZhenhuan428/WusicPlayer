@@ -80,12 +80,21 @@
 `GIF87a/GIF89a`、`%PDF`、`PK\x03\x04`(ZIP)、`<html`、`<?xml`、`<!doctype`)既便宜又不会误伤,
 作为"连 probe 都不想跑"的快速否定; 未命中负向签名时**绝不**据此判定为非音频。
 
-### 4.2 为什么探测要设置信度阈值
+### 4.2 为什么不能依赖 probe 分数
 
-FFmpeg 对随机数据也会以极低分"误判"为 flac/ogg(`score=1`)。若只看"能否打开", 一个内容是
-`dummy audio data` 的 `.mp3` 会被当成有效音频。因此实现里要求
-`av_probe_input_format3()` 的 `score >= 25`, 并用 TagLib 的 `audioProperties()->sampleRate() > 0`
-作为"真的是音频"的强信号(TagLib 对随机数据也可能构造出 `File` 对象)。
+`av_probe_input_format3()` 的 `score` **两个方向都不可靠**:
+
+| 样本 | 分数 | 实际 |
+| --- | --- | --- |
+| 真实的 MP3(带 ID3v2, 10 MB) | **24** | 完全有效, 可播放 |
+| 内容为 `dummy audio data` 的 `.mp3` | 1 | 不是音频(误判为 flac) |
+| PNG 改名成 `.mp3` | **99** | 不是音频(被识别为 png_pipe) |
+
+因此判定改为"**能打开 + 能解析出流信息 + 存在参数有效的音频流**"
+(`codec_type == AUDIO && codec_id != NONE && sample_rate > 0 && nb_channels > 0`),
+这正是播放端依赖的同一判据; 而"明确非音频"只由 magic 负向签名给出。
+TagLib 侧另用 `audioProperties()->sampleRate() > 0` 作为"真的是音频"的强信号
+(TagLib 对随机数据也可能构造出 `File` 对象)。
 
 ## 5. 处置策略
 

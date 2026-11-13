@@ -147,37 +147,9 @@ bool preflight_write(const QString& path, QString* error)
     return true;
 }
 
-namespace
-{
-/// 容器探测的最低置信度: FFmpeg 对随机数据会以极低分误判(如 score=1),
-/// 必须设阈值, 否则"dummy 文本"会被当成 flac。
-constexpr int kMinProbeScore = 25;
-} // namespace
-
 bool probe_audio_container(const QString& path)
 {
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) {
-        return false;
-    }
-    const QByteArray head = f.read(64 * 1024);
-    if (head.isEmpty()) {
-        return false;
-    }
-
     const QByteArray raw = path.toUtf8();
-    AVProbeData probe{};
-    probe.buf      = reinterpret_cast<unsigned char*>(const_cast<char*>(head.constData()));
-    probe.buf_size = static_cast<int>(head.size());
-    probe.filename = raw.constData();
-
-    int score      = 0;
-    const AVInputFormat* fmt = av_probe_input_format3(&probe, 1, &score);
-    f.close();
-    if (fmt == nullptr || score < kMinProbeScore) {
-        return false;
-    }
-
     AVFormatContext* ctx = avformat_alloc_context();
     if (ctx == nullptr) {
         return false;
@@ -185,16 +157,23 @@ bool probe_audio_container(const QString& path)
     if (avformat_open_input(&ctx, raw.constData(), nullptr, nullptr) < 0) {
         return false;
     }
-    bool has_audio = false;
-    for (unsigned int i = 0; i < ctx->nb_streams; ++i) {
-        if (ctx->streams[i]->codecpar != nullptr &&
-            ctx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
-            has_audio = true;
-            break;
+    // 仅"能打开"不够: FFmpeg 对随机数据会以极低分误判容器(如把文本当成 flac)。
+    // 要求能解析出流信息, 且确实存在参数有效的音频流 —— 与播放端判据一致。
+    bool ok = (avformat_find_stream_info(ctx, nullptr) >= 0);
+    if (ok) {
+        ok = false;
+        for (unsigned int i = 0; i < ctx->nb_streams; ++i) {
+            const AVCodecParameters* par = ctx->streams[i]->codecpar;
+            if (par != nullptr && par->codec_type == AVMEDIA_TYPE_AUDIO &&
+                par->codec_id != AV_CODEC_ID_NONE && par->sample_rate > 0 &&
+                par->ch_layout.nb_channels > 0) {
+                ok = true;
+                break;
+            }
         }
     }
     avformat_close_input(&ctx);
-    return has_audio;
+    return ok;
 }
 
 bool looks_like_non_audio(const QString& path)
