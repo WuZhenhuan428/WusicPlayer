@@ -1,6 +1,6 @@
 # 库扫描的内容校验 (Scan Content Validation)
 
-> **状态**: 设计定稿, 待实现 · **最后更新**: 2026-11-13
+> **状态**: 阶段 1–3 已实现 (阶段 4 的 L2 复核已随实现落地) · **最后更新**: 2026-11-13
 >
 > **相关文档**: [架构设计](../ARCHITECTURE.md) · [标签写回重新设计](tag_writeback.md) · [使用说明](../USAGE.md)
 >
@@ -76,7 +76,16 @@
 | ADTS/AAC             | 只有 `0xFFFx` 弱同步字, 误判率高                             |
 | WAV64 / AIFF-C / DSD | 变体多, 魔术字不唯一                                         |
 
-⇒ 正向白名单必然误杀真实音频。**负向黑名单**(只拒绝"明确不是音频"的签名: `\x89PNG`、`\xFF\xD8\xFF`(JPEG)、`%PDF`、`PK\x03\x04`(ZIP)、`<html`、`<?xml`、`GIF8`)既便宜又不会误伤, 可作为"连 probe 都不想跑"的快速否定。
+⇒ 正向白名单必然误杀真实音频。**负向黑名单**(只拒绝"明确不是音频"的签名: `\x89PNG`、`\xFF\xD8\xFF`(JPEG)、
+`GIF87a/GIF89a`、`%PDF`、`PK\x03\x04`(ZIP)、`<html`、`<?xml`、`<!doctype`)既便宜又不会误伤,
+作为"连 probe 都不想跑"的快速否定; 未命中负向签名时**绝不**据此判定为非音频。
+
+### 4.2 为什么探测要设置信度阈值
+
+FFmpeg 对随机数据也会以极低分"误判"为 flac/ogg(`score=1`)。若只看"能否打开", 一个内容是
+`dummy audio data` 的 `.mp3` 会被当成有效音频。因此实现里要求
+`av_probe_input_format3()` 的 `score >= 25`, 并用 TagLib 的 `audioProperties()->sampleRate() > 0`
+作为"真的是音频"的强信号(TagLib 对随机数据也可能构造出 `File` 对象)。
 
 ## 5. 处置策略
 

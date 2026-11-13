@@ -9,6 +9,7 @@
 #include "model/library/library_manager.h"
 
 #include <QCollator>
+#include <QColor>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -482,7 +483,13 @@ QVariant LibraryBrowseModel::data(const QModelIndex& index, int role) const
         return utils::meta::get_value(lt->meta, column.sort_type);
     }
     if (role == Qt::ToolTipRole) {
+        if (!lt->meta.unreadable_reason.isEmpty()) {
+            return lt->filepath + QLatin1Char('\n') + lt->meta.unreadable_reason;
+        }
         return lt->filepath;
+    }
+    if (role == Qt::ForegroundRole && (lt->missing || lt->meta.validity != MetaValidity::Ok)) {
+        return QColor(128, 128, 128); // 缺失 / 暂时读不到: 灰显但保留
     }
     return {};
 }

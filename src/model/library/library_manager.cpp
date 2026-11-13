@@ -33,7 +33,12 @@ LibraryManager::LibraryManager(QObject* parent) : QObject(parent)
     connect(scanner_, &LibraryScanner::sgn_progress, this, &LibraryManager::sgn_scan_progress);
     connect(scanner_, &LibraryScanner::sgn_root_status, this, &LibraryManager::on_root_status);
     connect(scanner_, &LibraryScanner::sgn_batch_ready, this, &LibraryManager::apply_batch);
-    connect(scanner_, &LibraryScanner::sgn_finished, this, &LibraryManager::on_scan_finished);
+    connect(scanner_, &LibraryScanner::sgn_finished, this,
+            [this](int skipped_not_audio, int unreadable) {
+                last_scan_skipped_not_audio_ = skipped_not_audio;
+                last_scan_unreadable_        = unreadable;
+                on_scan_finished();
+            });
 
     watcher_ = std::make_unique<LibraryFileWatcher>();
     connect(watcher_.get(), &LibraryFileWatcher::sgn_root_changed, this,
@@ -337,6 +342,16 @@ void LibraryManager::on_scan_finished()
     if (!scan_running_ && (pending_scan_all_roots_ || !pending_scan_roots_.isEmpty())) {
         dispatch_scan();
     }
+}
+
+int LibraryManager::last_scan_skipped_not_audio() const
+{
+    return last_scan_skipped_not_audio_;
+}
+
+int LibraryManager::last_scan_unreadable() const
+{
+    return last_scan_unreadable_;
 }
 
 LibrarySnapshot LibraryManager::make_snapshot() const

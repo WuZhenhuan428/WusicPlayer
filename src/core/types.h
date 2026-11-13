@@ -120,6 +120,18 @@ struct SortRule
     Qt::SortOrder order = Qt::AscendingOrder;
 };
 
+/**
+ * @brief 元数据可信度: 区分"容器可识别" / "暂时读不到" / "明确不是音频"。
+ *
+ * 设计见 docs/design/library_scan_validation.md。
+ */
+enum class MetaValidity
+{
+    Ok = 0,     // 容器可识别(可播放)
+    Unreadable, // 暂时读不到或无法定论(权限/网络/未知容器): 保留条目
+    NotAudio,   // 明确不是音频: 不新增条目
+};
+
 struct TrackMetaData
 {
     // cover analysis separately
@@ -140,10 +152,12 @@ struct TrackMetaData
     QString lyrics;
     int start_at = 0;
     QString title;
-    int track_number                            = 0;
-    int year                                    = 0;
+    int track_number      = 0;
+    int year              = 0;
 
-    bool is_valid                               = false;
+    bool is_valid         = false;            // 文件存在(历史语义, 保留兼容)
+    MetaValidity validity = MetaValidity::Ok; // 容器识别结果
+    QString unreadable_reason;                // validity != Ok 时的原因
 
     // 用于判断元数据是否真正发生变化(库刷新/播放列表刷新去重);
     // 注意: 依赖上方所有标量字段的默认初始化, 否则比较结果不确定

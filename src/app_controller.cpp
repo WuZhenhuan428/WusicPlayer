@@ -163,6 +163,10 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
                 text = tr("Library refreshed: %1 root(s) unavailable, entries kept").arg(missing);
             }
         }
+        const int skipped = library_manager_->last_scan_skipped_not_audio();
+        if (skipped > 0) {
+            text += QLatin1Char(' ') + tr("(%1 unrecognizable file(s) skipped)").arg(skipped);
+        }
         event_bus_->publish(EventBus::Topic::NotificationShown,
                             AppNotification{AppNotification::Level::Info, text, 5000});
     });

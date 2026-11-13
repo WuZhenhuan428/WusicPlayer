@@ -67,5 +67,6 @@ signals:
     // 根目录可用性(独立于曲目缺失): missing=true 表示目录不存在/疑似未挂载,其曲目不做缺失或删除处理
     void sgn_root_status(const QString& root, bool missing);
     void sgn_batch_ready(QVector<TrackUpdate> batch);
-    void sgn_finished();
+    // 本轮统计: 明确非音频被跳过 / 无法定论但保留条目(unreadable)
+    void sgn_finished(int skipped_not_audio, int unreadable);
 };

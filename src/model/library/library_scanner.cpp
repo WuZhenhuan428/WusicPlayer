@@ -212,6 +212,8 @@ void LibraryScanner::start_scan(const QStringList& roots, const LibrarySnapshot&
     batch.reserve(512);
     constexpr int batch_size = 512;
     int processed            = 0;
+    int skipped_not_audio    = 0;
+    int unreadable           = 0;
 
     for (const auto& file : files) {
         const QString filepath = utils::audio::from_fs_path(file);
@@ -251,6 +253,19 @@ void LibraryScanner::start_scan(const QStringList& roots, const LibrarySnapshot&
         t.file_size        = size;
         t.mtime            = mtime;
         TrackMetaData meta = utils::audio::parse_to_local_meta(filepath);
+        if (meta.validity == MetaValidity::NotAudio) {
+            if (it == snapshot.constEnd()) {
+                ++skipped_not_audio; // 明确非音频: 不新增条目
+                ++processed;
+                continue;
+            }
+            // 已入库的文件变成非音频(损坏/被替换): 保留条目但标记不可读, 不静默删除
+            meta.validity          = MetaValidity::Unreadable;
+            meta.unreadable_reason = QStringLiteral("no longer a readable audio container");
+        }
+        if (meta.validity == MetaValidity::Unreadable) {
+            ++unreadable;
+        }
         if (!meta.is_valid) {
             meta.title = QFileInfo(filepath).fileName();
         }
@@ -300,5 +315,5 @@ void LibraryScanner::start_scan(const QStringList& roots, const LibrarySnapshot&
         emit sgn_batch_ready(batch);
     }
     emit sgn_progress(processed, total);
-    emit sgn_finished();
+    emit sgn_finished(skipped_not_audio, unreadable);
 }

@@ -1,5 +1,7 @@
 #include "audio.hpp"
 
+#include "core/utils/media_file.hpp"
+
 #include "core/utils/string.hpp"
 #include <algorithm>
 #include <ranges>
@@ -365,14 +367,38 @@ bool taglib_writeback(const QString& filepath, const QMap<QString, QStringList>&
     return f.file()->save();
 }
 
-QMap<QString, QStringList> parse_meta_to_map(const QString& filepath)
+namespace
 {
-    QMap<QString, QStringList> result;
+/// 一次 TagLib 打开同时产出属性映射、容器识别结果与时长(避免重复 open)
+struct TagLibScan
+{
+    QMap<QString, QStringList> props;
+    bool file_openable = false; // TagLib 能构造出 File 对象(容器可识别)
+    bool has_audio     = false; // 有 audioProperties(音频流可用)
+    int duration_s     = 0;
+};
+
+TagLibScan scan_with_taglib(const QString& filepath)
+{
+    TagLibScan out;
+    TagLibFileNameHolder fname(filepath);
+    TagLib::FileRef f(fname);
+    if (f.isNull() || f.file() == nullptr) {
+        return out;
+    }
+    out.file_openable = true;
+    if (auto* props = f.audioProperties(); props != nullptr) {
+        // TagLib 对随机数据也可能构造出 File 对象, 用采样率作为"真的是音频"的强信号
+        out.has_audio  = props->sampleRate() > 0;
+        out.duration_s = props->lengthInSeconds();
+    }
+    if (!f.tag()) {
+        return out;
+    }
 
     auto normalize_key = [](const QString& key) -> QString {
         QString normalized;
         normalized.reserve(key.size());
-
         for (const QChar& ch : key) {
             if (ch == '_' || ch == '-' || ch == ' ') {
                 continue;
@@ -382,30 +408,28 @@ QMap<QString, QStringList> parse_meta_to_map(const QString& filepath)
         return normalized;
     };
 
-    TagLibFileNameHolder fname(filepath);
-    TagLib::FileRef f(fname);
-    if (f.isNull() || !f.tag()) {
-        return {};
-    }
-
-    TagLib::PropertyMap props = f.file()->properties();
-
+    const TagLib::PropertyMap props = f.file()->properties();
     for (const auto& [raw, attrs] : props) {
         // toCString(true) returns a null-terminated UTF-8 string.
         // QString::fromUtf8() decodes correctly on all platforms
         // (unlike fromStdString, which uses the local ANSI code page on Windows).
-        QString key = QString::fromUtf8(raw.toCString(true));
+        const QString key = QString::fromUtf8(raw.toCString(true));
         QStringList values;
-
         for (const auto& a : attrs) {
             values << QString::fromUtf8(a.toCString(true));
         }
-
         // Keep both original key and normalized key for compatibility.
-        result.insert(key, values);
-        result.insert(normalize_key(key), values);
+        out.props.insert(key, values);
+        out.props.insert(normalize_key(key), values);
     }
-    return result;
+    return out;
+}
+
+} // namespace
+
+QMap<QString, QStringList> parse_meta_to_map(const QString& filepath)
+{
+    return scan_with_taglib(filepath).props;
 }
 
 TrackMetaData parse_to_local_meta(const QString& filepath)
@@ -413,7 +437,8 @@ TrackMetaData parse_to_local_meta(const QString& filepath)
     TrackMetaData meta;
     TagLibFileNameHolder fname(filepath);
 
-    const auto map = parse_meta_to_map(filepath);
+    const TagLibScan scan = scan_with_taglib(filepath);
+    const auto& map       = scan.props;
     QFileInfo ff(filepath);
     meta.filepath              = filepath;
     meta.filename              = ff.fileName();
@@ -477,14 +502,41 @@ TrackMetaData parse_to_local_meta(const QString& filepath)
     meta.disc_total      = total;
 
     // Fallback duration from audio properties when metadata map has no length.
-    if (meta.duration_s <= 0) {
-        TagLib::FileRef f(fname);
-        if (!f.isNull() && f.audioProperties()) {
-            meta.duration_s = f.audioProperties()->lengthInSeconds();
-        }
+    if (meta.duration_s <= 0 && scan.has_audio) {
+        meta.duration_s = scan.duration_s;
     }
 
     meta.is_valid = ff.exists();
+
+    // ---- 容器识别(设计见 docs/design/library_scan_validation.md) ----
+    if (!ff.exists() || !ff.isFile()) {
+        meta.validity          = MetaValidity::Unreadable;
+        meta.unreadable_reason = QStringLiteral("file does not exist");
+        return meta;
+    }
+    if (!ff.isReadable()) {
+        meta.validity          = MetaValidity::Unreadable;
+        meta.unreadable_reason = QStringLiteral("file is not readable");
+        return meta;
+    }
+    if (utils::media_file::looks_like_non_audio(filepath)) {
+        meta.validity          = MetaValidity::NotAudio;
+        meta.unreadable_reason = QStringLiteral("not an audio container (magic mismatch)");
+        return meta;
+    }
+    if (!scan.has_audio && !utils::media_file::probe_audio_container(filepath)) {
+        // 既不能解析也不能探测: 无法定论 → 保留条目但标记不可读(不丢数据)
+        meta.validity          = MetaValidity::Unreadable;
+        meta.unreadable_reason = scan.file_openable
+                                     ? QStringLiteral("container has no audio stream")
+                                     : QStringLiteral("unsupported or unrecognized container");
+        return meta;
+    }
+    if (!scan.file_openable) {
+        // TagLib 不认识但 FFmpeg 可播: 保留条目(元数据退化为文件名)
+        meta.validity          = MetaValidity::Ok;
+        meta.unreadable_reason = QStringLiteral("taglib cannot parse this container");
+    }
     return meta;
 }
 

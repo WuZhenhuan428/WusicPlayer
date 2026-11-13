@@ -37,6 +37,15 @@ bool commit_delta(const QString& path, const QMap<QString, QStringList>& delta, 
 /// 用 FFmpeg 探测能否打开且含音频流(与播放端同一判据)
 [[nodiscard]] bool probe_audio_container(const QString& path);
 
+/**
+ * @brief 是否"明确不是音频"(magic 负向判定)。
+ *
+ * 只拒绝确定的非音频签名(空文件 / PNG / JPEG / GIF / PDF / ZIP / HTML / XML),
+ * 因为正向白名单会被 ID3v2、MP4 ftyp、ADTS 等误杀;无法定论时返回 false,
+ * 交由上层记为 Unreadable(保留条目)而不是丢弃。
+ */
+[[nodiscard]] bool looks_like_non_audio(const QString& path);
+
 /// 清扫给定目录**直接子项**中的 staging 残留; 返回删除数量
 int sweep_staging(const QStringList& dirs);
 

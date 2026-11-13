@@ -147,9 +147,37 @@ bool preflight_write(const QString& path, QString* error)
     return true;
 }
 
+namespace
+{
+/// 容器探测的最低置信度: FFmpeg 对随机数据会以极低分误判(如 score=1),
+/// 必须设阈值, 否则"dummy 文本"会被当成 flac。
+constexpr int kMinProbeScore = 25;
+} // namespace
+
 bool probe_audio_container(const QString& path)
 {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const QByteArray head = f.read(64 * 1024);
+    if (head.isEmpty()) {
+        return false;
+    }
+
     const QByteArray raw = path.toUtf8();
+    AVProbeData probe{};
+    probe.buf      = reinterpret_cast<unsigned char*>(const_cast<char*>(head.constData()));
+    probe.buf_size = static_cast<int>(head.size());
+    probe.filename = raw.constData();
+
+    int score      = 0;
+    const AVInputFormat* fmt = av_probe_input_format3(&probe, 1, &score);
+    f.close();
+    if (fmt == nullptr || score < kMinProbeScore) {
+        return false;
+    }
+
     AVFormatContext* ctx = avformat_alloc_context();
     if (ctx == nullptr) {
         return false;
@@ -167,6 +195,49 @@ bool probe_audio_container(const QString& path)
     }
     avformat_close_input(&ctx);
     return has_audio;
+}
+
+bool looks_like_non_audio(const QString& path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        return false; // 读不到 → 不能定论
+    }
+    if (f.size() == 0) {
+        return true;
+    }
+    const QByteArray head = f.read(16);
+    f.close();
+    if (head.isEmpty()) {
+        return false;
+    }
+
+    auto starts_with = [&head](const char* magic, int len) {
+        return head.size() >= len && std::memcmp(head.constData(), magic, len) == 0;
+    };
+
+    if (starts_with("\x89PNG", 4)) { // PNG
+        return true;
+    }
+    if (starts_with("\xFF\xD8\xFF", 3)) { // JPEG
+        return true;
+    }
+    if (starts_with("GIF87a", 6) || starts_with("GIF89a", 6)) {
+        return true;
+    }
+    if (starts_with("%PDF", 4)) {
+        return true;
+    }
+    if (starts_with("PK\x03\x04", 4)) { // ZIP(含 docx/epub 等)
+        return true;
+    }
+    const QByteArray lower = head.toLower();
+    for (const char* tag : {"<html", "<?xml", "<!doctype"}) {
+        if (lower.startsWith(tag)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool commit_delta(const QString& path, const QMap<QString, QStringList>& delta, QString* error)

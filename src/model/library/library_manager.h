@@ -67,6 +67,10 @@ public:
     [[nodiscard]] int last_scan_removed() const;
     [[nodiscard]] int last_scan_merged() const;
     [[nodiscard]] bool last_scan_reconciled() const;
+    /// 最近一轮扫描跳过的"明确非音频"文件数
+    [[nodiscard]] int last_scan_skipped_not_audio() const;
+    /// 最近一轮扫描中"暂时读不到"的条目数(已入库并标记)
+    [[nodiscard]] int last_scan_unreadable() const;
 
 signals:
     void sgn_scan_progress(int processed, int total);
@@ -85,15 +89,17 @@ private:
     [[nodiscard]] LibrarySnapshot make_snapshot() const;
 
     /// 本次扫描中"真实变化"的条目数(新增/元数据变/缺失状态变/路径迁移/清理)
-    int scan_change_count_       = 0;
-    int last_scan_removed_       = 0;
-    int last_scan_merged_        = 0;
-    bool last_scan_reconciled_   = false;
+    int scan_change_count_           = 0;
+    int last_scan_removed_           = 0;
+    int last_scan_merged_            = 0;
+    int last_scan_skipped_not_audio_ = 0;
+    int last_scan_unreadable_        = 0;
+    bool last_scan_reconciled_       = false;
 
-    bool scan_running_           = false;
-    bool pending_scan_all_roots_ = false;
-    ScanMode pending_scan_mode_  = ScanMode::Incremental;
-    ScanMode running_scan_mode_  = ScanMode::Incremental;
+    bool scan_running_               = false;
+    bool pending_scan_all_roots_     = false;
+    ScanMode pending_scan_mode_      = ScanMode::Incremental;
+    ScanMode running_scan_mode_      = ScanMode::Incremental;
     QStringList pending_scan_roots_;
     QSet<QString> missing_roots_; // 根目录缺失标注(独立于曲目 missing)
 

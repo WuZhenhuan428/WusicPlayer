@@ -103,74 +103,79 @@
         <translation>媒体库已整理: %1 个根目录不可用, 其条目已保留</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="289"/>
+        <location filename="../src/app_controller.cpp" line="168"/>
+        <source>(%1 unrecognizable file(s) skipped)</source>
+        <translation>（跳过 %1 个无法识别的文件）</translation>
+    </message>
+    <message>
+        <location filename="../src/app_controller.cpp" line="292"/>
         <source>Failed to write tags: %1 (%2)</source>
         <translation>写入标签失败：%1（%2）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="382"/>
+        <location filename="../src/app_controller.cpp" line="385"/>
         <source>Sort Rule Error</source>
         <translation>分组规则错误</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="486"/>
+        <location filename="../src/app_controller.cpp" line="489"/>
         <source>PAUSE</source>
         <translation>暂停播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="489"/>
+        <location filename="../src/app_controller.cpp" line="492"/>
         <source>PLAYING</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="492"/>
+        <location filename="../src/app_controller.cpp" line="495"/>
         <source>STOP</source>
         <translation>停止播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="506"/>
-        <location filename="../src/app_controller.cpp" line="513"/>
+        <location filename="../src/app_controller.cpp" line="509"/>
+        <location filename="../src/app_controller.cpp" line="516"/>
         <source>track(s)</source>
         <translation>音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="507"/>
-        <location filename="../src/app_controller.cpp" line="514"/>
+        <location filename="../src/app_controller.cpp" line="510"/>
+        <location filename="../src/app_controller.cpp" line="517"/>
         <source>0 track</source>
         <translation>0 音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="545"/>
+        <location filename="../src/app_controller.cpp" line="548"/>
         <source>Play/Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="547"/>
+        <location filename="../src/app_controller.cpp" line="550"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="549"/>
+        <location filename="../src/app_controller.cpp" line="552"/>
         <source>Mute</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="551"/>
+        <location filename="../src/app_controller.cpp" line="554"/>
         <source>Next</source>
         <translation>下一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="553"/>
+        <location filename="../src/app_controller.cpp" line="556"/>
         <source>Previous</source>
         <translation>上一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="555"/>
+        <location filename="../src/app_controller.cpp" line="558"/>
         <source>Show/Hide</source>
         <translation>显示/隐藏</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="557"/>
+        <location filename="../src/app_controller.cpp" line="560"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>

@@ -3,8 +3,11 @@
 #include "support/helpers.hpp"
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QSet>
 #include <QTemporaryDir>
 #include <catch2/catch_test_macros.hpp>
+#include <cstring>
 
 using namespace test_support;
 
@@ -262,4 +265,116 @@ TEST_CASE("LibraryScanner: 全量对账与根目录缺失", "[library]")
     CHECK(updates.isEmpty());
     CHECK(root_status.size() == 1);
     CHECK(root_status[0].second == true);
+}
+
+TEST_CASE("LibraryScanner: 内容校验(非音频/0 字节/不可定论)", "[library][scanner]")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+
+    // 真实音频(最小 WAV)
+    const QString wav = dir.path() + "/tone.wav";
+    {
+        QByteArray data(44 + 160, '\0');
+        std::memcpy(data.data(), "RIFF", 4);
+        const quint32 riff = 36 + 160;
+        std::memcpy(data.data() + 4, &riff, 4);
+        std::memcpy(data.data() + 8, "WAVEfmt ", 8);
+        const quint32 fmt = 16;
+        std::memcpy(data.data() + 16, &fmt, 4);
+        const quint16 pcm = 1, ch = 1, bits = 16;
+        const quint32 sr = 8000, br = 16000;
+        const quint16 align = 2;
+        std::memcpy(data.data() + 20, &pcm, 2);
+        std::memcpy(data.data() + 22, &ch, 2);
+        std::memcpy(data.data() + 24, &sr, 4);
+        std::memcpy(data.data() + 28, &br, 4);
+        std::memcpy(data.data() + 32, &align, 2);
+        std::memcpy(data.data() + 34, &bits, 2);
+        std::memcpy(data.data() + 36, "data", 4);
+        const quint32 data_size = 160;
+        std::memcpy(data.data() + 40, &data_size, 4);
+        QFile f(wav);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(data);
+    }
+
+    // 改名的图片(明确非音频)
+    const QString fake = dir.path() + "/cover.mp3";
+    {
+        QFile f(fake);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(QByteArray::fromHex("89504e470d0a1a0a")); // PNG magic
+        f.write(QByteArray(100, '\0'));
+    }
+
+    // 0 字节文件(明确非音频)
+    const QString empty = dir.path() + "/empty.flac";
+    {
+        QFile f(empty);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+    }
+
+    // 扩展名与内容不符但可播放: 保留(标注 taglib 无法解析)
+    const QString mismatch = dir.path() + "/actually_wav.flac";
+    {
+        QFile src(wav);
+        REQUIRE(src.open(QIODevice::ReadOnly));
+        QFile dst(mismatch);
+        REQUIRE(dst.open(QIODevice::WriteOnly));
+        dst.write(src.readAll());
+    }
+
+    // 既不可解析也不可探测: 保留为 Unreadable
+    const QString unknown = dir.path() + "/unknown.mp3";
+    {
+        QFile f(unknown);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("dummy audio data");
+    }
+
+    LibraryScanner scanner;
+    QVector<TrackUpdate> updates;
+    int skipped    = -1;
+    int unreadable = -1;
+    bool finished  = false;
+    QObject::connect(&scanner, &LibraryScanner::sgn_batch_ready, &scanner,
+                     [&](const QVector<TrackUpdate>& batch) {
+                         for (const auto& u : batch) {
+                             updates.append(u);
+                         }
+                     });
+    QObject::connect(&scanner, &LibraryScanner::sgn_finished, &scanner,
+                     [&](int skipped_not_audio, int unreadable_count) {
+                         skipped    = skipped_not_audio;
+                         unreadable = unreadable_count;
+                         finished   = true;
+                     });
+
+    scanner.start_scan({dir.path()}, LibrarySnapshot{});
+    CHECK(finished);
+    CHECK(skipped == 2);    // cover.mp3 + empty.flac
+    CHECK(unreadable == 1); // unknown.mp3 保留并标记
+
+    QSet<QString> paths;
+    for (const auto& u : updates) {
+        paths.insert(QFileInfo(u.path).fileName());
+    }
+    CHECK(paths.contains("tone.wav"));
+    CHECK(paths.contains("actually_wav.flac")); // 扩展名不符但可播放 → 保留
+    CHECK(paths.contains("unknown.mp3"));       // 无法定论 → 保留
+    CHECK(!paths.contains("cover.mp3"));        // 明确非音频 → 不入库
+    CHECK(!paths.contains("empty.flac"));
+
+    // 真实音频的容器识别结果为 Ok, 无法定论的标记为 Unreadable
+    for (const auto& u : updates) {
+        if (QFileInfo(u.path).fileName() == "tone.wav") {
+            CHECK(u.track.meta.validity == MetaValidity::Ok);
+        } else if (QFileInfo(u.path).fileName() == "actually_wav.flac") {
+            CHECK(u.track.meta.validity == MetaValidity::Ok);
+        } else if (QFileInfo(u.path).fileName() == "unknown.mp3") {
+            CHECK(u.track.meta.validity == MetaValidity::Unreadable);
+            CHECK(!u.track.meta.unreadable_reason.isEmpty());
+        }
+    }
 }

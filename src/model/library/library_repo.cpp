@@ -14,6 +14,9 @@ Logger* logger = LoggerManager::file_logger("library_repo", {"console", "gui"});
 
 namespace
 {
+/// 库 schema 版本: 2 = 增加 tracks.validity/unreadable_reason 与 FTS 索引重建
+constexpr int kSchemaVersion = 2;
+
 constexpr const char* kCreateWatchedFolders =
     "CREATE TABLE IF NOT EXISTS watched_folders (path TEXT PRIMARY KEY,"
     " missing INTEGER NOT NULL DEFAULT 0)";
@@ -40,7 +43,9 @@ constexpr const char* kCreateTracks = "CREATE TABLE IF NOT EXISTS tracks ("
                                       "  comment      TEXT DEFAULT '',"
                                       "  lyrics       TEXT DEFAULT '',"
                                       "  encoder      TEXT DEFAULT '',"
-                                      "  date         TEXT DEFAULT '')";
+                                      "  date         TEXT DEFAULT '',"
+                                      "  validity     INTEGER NOT NULL DEFAULT 0,"
+                                      "  unreadable_reason TEXT DEFAULT '')";
 
 constexpr const char* kCreateIndexArtist =
     "CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist)";
@@ -155,7 +160,71 @@ bool LibraryRepo::exec_schema()
             }
         }
     }
+    // 旧库迁移: tracks 早期版本没有 validity / unreadable_reason 列
+    {
+        QSqlQuery info(db_);
+        bool has_validity = false;
+        bool has_reason   = false;
+        if (info.exec("PRAGMA table_info(tracks)")) {
+            while (info.next()) {
+                const QString column = info.value(1).toString();
+                if (column == QLatin1String("validity")) {
+                    has_validity = true;
+                } else if (column == QLatin1String("unreadable_reason")) {
+                    has_reason = true;
+                }
+            }
+        }
+        if (!has_validity) {
+            QSqlQuery alter(db_);
+            if (!alter.exec("ALTER TABLE tracks ADD COLUMN validity INTEGER NOT NULL DEFAULT 0")) {
+                last_error_ = alter.lastError().text();
+                logger->warn("[LIBRARY] validity migration failed: {}", last_error_);
+                return false;
+            }
+        }
+        if (!has_reason) {
+            QSqlQuery alter(db_);
+            if (!alter.exec("ALTER TABLE tracks ADD COLUMN unreadable_reason TEXT DEFAULT ''")) {
+                last_error_ = alter.lastError().text();
+                logger->warn("[LIBRARY] unreadable_reason migration failed: {}", last_error_);
+                return false;
+            }
+        }
+    }
+
     if (has_fts5()) {
+        // schema 版本(用普通表记录, 比 PRAGMA user_version 便于迁移)
+        {
+            QSqlQuery create_meta(db_);
+            if (!create_meta.exec("CREATE TABLE IF NOT EXISTS schema_meta ("
+                                  " key TEXT PRIMARY KEY, value TEXT)")) {
+                logger->warn("[LIBRARY] schema_meta create failed: {}",
+                             create_meta.lastError().text());
+            }
+        }
+        int schema_version = 0;
+        {
+            QSqlQuery v(db_);
+            if (v.exec("SELECT value FROM schema_meta WHERE key='schema_version'") && v.next()) {
+                schema_version = v.value(0).toInt();
+            }
+        }
+        const bool needs_rebuild = (schema_version < kSchemaVersion);
+
+        if (needs_rebuild) {
+            // 旧库的既有行是在触发器创建之前写入的, FTS 索引与内容表不一致,
+            // 之后的更新会报 SQLITE_CORRUPT_VTAB; 直接重建索引对象最稳妥。
+            for (const char* drop :
+                 {"DROP TRIGGER IF EXISTS tracks_ai", "DROP TRIGGER IF EXISTS tracks_ad",
+                  "DROP TRIGGER IF EXISTS tracks_au", "DROP TABLE IF EXISTS tracks_fts"}) {
+                QSqlQuery q(db_);
+                if (!q.exec(QString::fromLatin1(drop))) {
+                    logger->warn("[LIBRARY] fts drop failed: {}", q.lastError().text());
+                }
+            }
+        }
+
         const QStringList fts = {kCreateFts, kTriggerAi, kTriggerAd, kTriggerAu};
         for (const auto& sql : fts) {
             QSqlQuery q(db_);
@@ -163,6 +232,20 @@ bool LibraryRepo::exec_schema()
                 last_error_ = q.lastError().text();
                 logger->warn("[LIBRARY] FTS5 setup failed: {}", last_error_);
                 return false;
+            }
+        }
+
+        if (needs_rebuild) {
+            QSqlQuery rebuild(db_);
+            if (!rebuild.exec("INSERT INTO tracks_fts(tracks_fts) VALUES('rebuild')")) {
+                logger->warn("[LIBRARY] fts rebuild failed: {}", rebuild.lastError().text());
+            }
+            QSqlQuery bump(db_);
+            bump.prepare("INSERT INTO schema_meta(key, value) VALUES('schema_version', ?)"
+                         " ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+            bump.addBindValue(QString::number(kSchemaVersion));
+            if (!bump.exec()) {
+                logger->warn("[LIBRARY] schema version bump failed: {}", bump.lastError().text());
             }
         }
     } else {
@@ -246,8 +329,9 @@ bool LibraryRepo::upsert_track(const LibraryTrack& track)
     q.prepare(
         "INSERT INTO tracks (track_id, path, file_size, mtime, duration_ms, missing,"
         "  artist, title, album, album_artist, genre, composer, year, track_number,"
-        "  disc_number, disc_total, bitrate, comment, lyrics, encoder, date)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        "  disc_number, disc_total, bitrate, comment, lyrics, encoder, date,"
+        "  validity, unreadable_reason)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         " ON CONFLICT(path) DO UPDATE SET"
         "  track_id=excluded.track_id, file_size=excluded.file_size, mtime=excluded.mtime,"
         "  duration_ms=excluded.duration_ms, missing=excluded.missing,"
@@ -256,7 +340,8 @@ bool LibraryRepo::upsert_track(const LibraryTrack& track)
         "  year=excluded.year, track_number=excluded.track_number,"
         "  disc_number=excluded.disc_number, disc_total=excluded.disc_total,"
         "  bitrate=excluded.bitrate, comment=excluded.comment, lyrics=excluded.lyrics,"
-        "  encoder=excluded.encoder, date=excluded.date");
+        "  encoder=excluded.encoder, date=excluded.date,"
+        "  validity=excluded.validity, unreadable_reason=excluded.unreadable_reason");
     const auto& m = track.meta;
     q.addBindValue(track.track_id.to_string_without_brace());
     q.addBindValue(track.filepath);
@@ -279,6 +364,8 @@ bool LibraryRepo::upsert_track(const LibraryTrack& track)
     q.addBindValue(m.lyrics);
     q.addBindValue(m.encoder);
     q.addBindValue(m.date);
+    q.addBindValue(static_cast<int>(m.validity));
+    q.addBindValue(m.unreadable_reason);
     if (!q.exec()) {
         last_error_ = q.lastError().text();
         logger->warn("[LIBRARY] upsert_track failed: {}", last_error_);
@@ -477,31 +564,33 @@ QVector<LibraryTrack> LibraryRepo::search(const QString& keyword,
 LibraryTrack LibraryRepo::row_to_track(const QSqlQuery& q)
 {
     LibraryTrack t;
-    t.track_id          = TrackId(q.value("track_id").toString());
-    t.filepath          = q.value("path").toString();
-    t.file_size         = q.value("file_size").toLongLong();
-    t.mtime             = q.value("mtime").toLongLong();
-    t.duration_ms       = q.value("duration_ms").toInt();
-    t.missing           = q.value("missing").toInt() != 0;
-    t.meta.artist       = q.value("artist").toString();
-    t.meta.title        = q.value("title").toString();
-    t.meta.album        = q.value("album").toString();
-    t.meta.album_artist = q.value("album_artist").toString();
-    t.meta.genre        = q.value("genre").toString();
-    t.meta.composer     = q.value("composer").toString();
-    t.meta.year         = q.value("year").toInt();
-    t.meta.track_number = q.value("track_number").toInt();
-    t.meta.disc_number  = q.value("disc_number").toInt();
-    t.meta.disc_total   = q.value("disc_total").toInt();
-    t.meta.bitrate      = q.value("bitrate").toInt();
-    t.meta.comment      = q.value("comment").toString();
-    t.meta.lyrics       = q.value("lyrics").toString();
-    t.meta.encoder      = q.value("encoder").toString();
-    t.meta.date         = q.value("date").toString();
-    t.meta.filepath     = t.filepath;
-    t.meta.filename     = QFileInfo(t.filepath).fileName();
-    t.meta.duration_s   = t.duration_ms / 1000;
-    t.meta.start_at     = 0;
-    t.meta.is_valid     = true;
+    t.track_id               = TrackId(q.value("track_id").toString());
+    t.filepath               = q.value("path").toString();
+    t.file_size              = q.value("file_size").toLongLong();
+    t.mtime                  = q.value("mtime").toLongLong();
+    t.duration_ms            = q.value("duration_ms").toInt();
+    t.missing                = q.value("missing").toInt() != 0;
+    t.meta.artist            = q.value("artist").toString();
+    t.meta.title             = q.value("title").toString();
+    t.meta.album             = q.value("album").toString();
+    t.meta.album_artist      = q.value("album_artist").toString();
+    t.meta.genre             = q.value("genre").toString();
+    t.meta.composer          = q.value("composer").toString();
+    t.meta.year              = q.value("year").toInt();
+    t.meta.track_number      = q.value("track_number").toInt();
+    t.meta.disc_number       = q.value("disc_number").toInt();
+    t.meta.disc_total        = q.value("disc_total").toInt();
+    t.meta.bitrate           = q.value("bitrate").toInt();
+    t.meta.comment           = q.value("comment").toString();
+    t.meta.lyrics            = q.value("lyrics").toString();
+    t.meta.encoder           = q.value("encoder").toString();
+    t.meta.date              = q.value("date").toString();
+    t.meta.filepath          = t.filepath;
+    t.meta.filename          = QFileInfo(t.filepath).fileName();
+    t.meta.duration_s        = t.duration_ms / 1000;
+    t.meta.start_at          = 0;
+    t.meta.is_valid          = true;
+    t.meta.validity          = static_cast<MetaValidity>(q.value("validity").toInt());
+    t.meta.unreadable_reason = q.value("unreadable_reason").toString();
     return t;
 }
