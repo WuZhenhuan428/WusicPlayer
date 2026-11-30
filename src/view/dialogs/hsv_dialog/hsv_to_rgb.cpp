@@ -1,5 +1,6 @@
 #include "hsv_to_rgb.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
@@ -132,9 +133,17 @@ rgb_t hsv_to_rgb(hsv_t hsv)
         }
     }
 
-    rgb.r = static_cast<uint8_t>(std::lround((r * 255.0f) + 0.5f));
-    rgb.g = static_cast<uint8_t>(std::lround((g * 255.0f) + 0.5f));
-    rgb.b = static_cast<uint8_t>(std::lround((b * 255.0f) + 0.5f));
+    // 注意: 只需一次"四舍五入到最近的整数", 不能再额外 +0.5 ——
+    // lround(255.5) == 256 溢出到 uint8_t 会回绕成 0(纯色变成黑色),
+    // 而 lround(0.5) == 1 又会让 0 变成 1(黑色不够黑)。
+    auto to_channel = [](double value) {
+        const double clamped = std::clamp(value, 0.0, 1.0);
+        return static_cast<uint8_t>(std::lround(clamped * 255.0));
+    };
+
+    rgb.r = to_channel(r);
+    rgb.g = to_channel(g);
+    rgb.b = to_channel(b);
 
     return rgb;
 }

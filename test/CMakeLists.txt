@@ -64,7 +64,9 @@ target_link_libraries(test_library_search_backend PRIVATE wusic_model wusic_cont
 
 # ---- view ----
 wusic_add_test(test_w_lyrics_model view/w_lyrics_model.cpp)
+wusic_add_test(test_hsv_to_rgb view/hsv_to_rgb.cpp)
 target_link_libraries(test_w_lyrics_model PRIVATE wusic_view wusic_service wusic_controller wusic_model)
+target_link_libraries(test_hsv_to_rgb PRIVATE wusic_view wusic_service wusic_controller wusic_model)
 
 # ---- service ----
 wusic_add_test(test_pending_tag_store service/pending_tag_store.cpp)
