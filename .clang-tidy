@@ -69,6 +69,7 @@ Checks:
   - '-readability-magic-numbers'                           # 魔法数字警告过多
   - '-readability-uppercase-literal-suffix' 		           # hyw选项
   - '-readability-simplify-boolean-expr'                   # 语义清晰优于公式最简, 编译器优化比人强...
+  - '-readability-use-concise-preprocessor-directives'     # #elifdef 真的比 #elif defined 易读吗...
   - '-cppcoreguidelines-avoid-magic-numbers'               # 同上, 避免与上一条重复警告
   - '-cppcoreguidelines-pro-bounds-constant-array-index'   # 仅使用枚举转换下标，警告为工具能力限制
   - '-cppcoreguidelines-pro-bounds-pointer-arithmetic'     # 合法的指针运算会被误报

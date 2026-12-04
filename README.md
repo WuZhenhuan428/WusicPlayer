@@ -80,7 +80,7 @@ It uses a modular `view / controller / service / model / core` layered architect
 ## Screenshots
 
 | Main window                                      | Equalizer                      |
-|--------------------------------------------------|--------------------------------|
+| ------------------------------------------------ | ------------------------------ |
 | ![Main Window](docs/screenshots/main_window.png) | ![EQ](docs/screenshots/eq.png) |
 
 More screenshots in [`docs/screenshots/`](docs/screenshots/).
@@ -118,14 +118,14 @@ Unit tests use [Catch2 v3](https://github.com/catchorg/Catch2) (git submodule un
 Test directories/files mirror the source files they cover (e.g. `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`).
 Each test file is built as its own executable, registered with CTest:
 
-| Module | Executables |
-| ------ | ----------- |
-| dsl | `test_dsl_lexer`, `test_dsl_parser`, `test_dsl_registry`, `test_dsl_evaluator`, `test_dsl_integration` |
-| library | `test_library`, `test_library_repo`, `test_library_scanner`, `test_library_manager`, `test_library_browse_model` |
-| playlist | `test_playlist`, `test_playlist_repo`, `test_playlist_manager`, `test_playlist_view_model` |
-| playback queue | `test_playback_queue_service` |
-| search | `test_library_search_backend` |
-| utils | `test_utils_path`, `test_utils_audio` |
+| Module         | Executables                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| dsl            | `test_dsl_lexer`, `test_dsl_parser`, `test_dsl_registry`, `test_dsl_evaluator`, `test_dsl_integration`           |
+| library        | `test_library`, `test_library_repo`, `test_library_scanner`, `test_library_manager`, `test_library_browse_model` |
+| playlist       | `test_playlist`, `test_playlist_repo`, `test_playlist_manager`, `test_playlist_view_model`                       |
+| playback queue | `test_playback_queue_service`                                                                                    |
+| search         | `test_library_search_backend`                                                                                    |
+| utils          | `test_utils_path`, `test_utils_audio`                                                                            |
 
 Run a subset directly with Catch2 filters:
 
@@ -138,7 +138,7 @@ Run a subset directly with Catch2 filters:
 ## Documentation
 
 | Doc                                            | Description                                                        |
-|------------------------------------------------|--------------------------------------------------------------------|
+| ---------------------------------------------- | ------------------------------------------------------------------ |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture: layers, modules, key mechanisms, naming              |
 | [`docs/USAGE.md`](docs/USAGE.md)               | Usage guide: layout, context menus, drag & drop, search, shortcuts |
 | [`docs/BUILDING.md`](docs/BUILDING.md)         | Platform build instructions                                        |
@@ -158,9 +158,10 @@ GPLv3. See [LICENSE](LICENSE).
 
 ## Credits
 
-- [Foobar2000](https://www.foobar2000.org/) / [foobox](https://github.com/dream7180/foobox-en) — UI inspiration
-- [FFmpeg](https://ffmpeg.org/) — audio decoding
-- [miniaudio](https://miniaud.io/) — audio output
-- [TagLib](https://taglib.org/) — metadata
-- [magic_enum](https://github.com/Neargye/magic_enum) — enum reflection
-- [Qt](https://www.qt.io/) — application framework
+- [Foobar2000](https://www.foobar2000.org/) / [foobox](https://github.com/dream7180/foobox-en) - UI inspiration
+- [FFmpeg](https://ffmpeg.org/) - audio decoding
+- [miniaudio](https://miniaud.io/) - audio output
+- [TagLib](https://taglib.org/) - audio metadata read and edit
+- [magic_enum](https://github.com/Neargye/magic_enum) - enum reflection
+- [Qt](https://www.qt.io/) - application framework
+- [qt-solutions](https://github.com/qtproject/qt-solutions/) - Qt extension function collection

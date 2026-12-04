@@ -162,7 +162,7 @@ thirdparty/
   (如 `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`), 每个文件一个可执行文件 + 一个 ctest 用例;
   入口 `test/support/main.cpp` 负责构造 `QCoreApplication` 后进入 Catch2 会话
 - CMake 组织: 根 `CMakeLists.txt` 只做全局配置与编排, 其余拆分到 `cmake/`:
-  - `dependencies/<lib>.cmake` — 每个第三方依赖一个脚本 (`qt6`/`ffmpeg`/`taglib`/`openssl`/`zlib`/`threads`/`magic_enum`/`lrc_parser`)
+  - `dependencies/<lib>.cmake` — 每个第三方依赖一个脚本 (`qt6`/`ffmpeg`/`taglib`/`openssl`/`zlib`/`threads`/`magic_enum`/`lrc_parser`/`qtsingleapplication`)
   - `qt_i18n.cmake` — lupdate/lrelease 与 `.qm` 部署
   - `test.cmake` — Catch2 引入与 CTest 注册 (`WUSIC_BUILD_TESTS=OFF` 时跳过)
   - `sanitize.cmake` / `gprof.cmake` — 可选的插桩开关

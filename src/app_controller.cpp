@@ -217,6 +217,18 @@ void AppController::show_main_window()
     }
 }
 
+void AppController::raise_main_window()
+{
+    if (!main_window_) {
+        return;
+    }
+    // 可能被最小化或被托盘隐藏(closeEvent 隐藏而非退出): 恢复显示, 但保留最大化状态
+    main_window_->setWindowState(main_window_->windowState() & ~Qt::WindowMinimized);
+    main_window_->show();
+    main_window_->raise();
+    main_window_->activateWindow();
+}
+
 void AppController::initialize_core_connections()
 {
     PlaylistController* playlist_controller = playlist_controller_.get();
@@ -297,10 +309,12 @@ void AppController::initialize_core_connections()
     connect(tag_writeback_service_.get(), &TagWritebackService::sgn_write_failed, this,
             [this](const QString& path, const QString& error) {
                 const QString name = QFileInfo(path).fileName();
-                event_bus_->publish(
-                    EventBus::Topic::NotificationShown,
-                    AppNotification{AppNotification::Level::Warn,
-                                    tr("Failed to write tags: %1 (%2)").arg(name, error), 6000});
+                event_bus_->publish(EventBus::Topic::NotificationShown,
+                                    AppNotification{
+                                        AppNotification::Level::Warn,
+                                        tr("Failed to write tags: %1 (%2)").arg(name, error),
+                                        6000,
+                                    });
             });
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
         if (tag_writeback_service_) {

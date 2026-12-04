@@ -39,6 +39,7 @@ target_link_libraries(WusicPlayer
         wusic_core
         wusic_headers
         wusic_service
+        QtSingleApplication::QtSingleApplication
 )
 
 # 外部插件经 dlopen 加载, 需要解析宿主可执行文件中的接口符号

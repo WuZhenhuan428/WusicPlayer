@@ -44,6 +44,7 @@ include(cmake/dependencies/openssl.cmake)
 include(cmake/dependencies/zlib.cmake)
 include(cmake/dependencies/threads.cmake)
 include(cmake/dependencies/magic_enum.cmake)
+include(cmake/dependencies/qtsingleapplication.cmake)
 
 qt_standard_project_setup()
 

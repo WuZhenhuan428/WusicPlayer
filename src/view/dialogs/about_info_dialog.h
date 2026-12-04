@@ -64,11 +64,20 @@ private:
     AboutItem* it_module_miniaudio_;
     AboutItem* it_module_taglib_;
     AboutItem* it_module_magic_enum_;
+    AboutItem* it_module_qt_solutions_;
 
     // 2.3. 作者
     QWidget* wrap_authors_;
     QVBoxLayout* vbl_author_;
     AboutItem* it_author_wzh_;
+
+    // 2.4 构建信息 & 系统信息
+    QWidget* wrap_info_;
+    QVBoxLayout* vbl_info_;
+    QLabel* lb_build_info_head_;
+    QLabel* lb_build_info_;
+    QLabel* lb_system_info_head_;
+    QLabel* lb_system_info_;
 
     // 3. 底部按键
     QHBoxLayout* hbl_buttons_;

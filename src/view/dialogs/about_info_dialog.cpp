@@ -1,6 +1,7 @@
 #include "about_info_dialog.h"
 
 #include "core/utils/font.hpp"
+#include "core/utils/sysinfo.hpp"
 
 #include <QApplication>
 #include <QDesktopServices>
@@ -132,11 +133,15 @@ AboutInfoDialog::AboutInfoDialog(QWidget* parent) : QWidget(parent)
                       tr("Header-only C++17 library provides static reflection for enums, work "
                          "with any enum type without any macro or boilerplate code."),
                       "https://github.com/Neargye/magic_enum", wrap_modules_);
+    it_module_qt_solutions_ =
+        new AboutItem("qt-solutions", tr("Qt extension function collection"),
+                      "https://github.com/qtproject/qt-solutions/", wrap_modules_);
     vbl_modules_->addWidget(it_module_qt_);
     vbl_modules_->addWidget(it_module_ffmpeg_);
     vbl_modules_->addWidget(it_module_miniaudio_);
     vbl_modules_->addWidget(it_module_taglib_);
     vbl_modules_->addWidget(it_module_magic_enum_);
+    vbl_modules_->addWidget(it_module_qt_solutions_);
     vbl_modules_->addStretch();
     wrap_modules_->setLayout(vbl_modules_);
 
@@ -150,10 +155,30 @@ AboutInfoDialog::AboutInfoDialog(QWidget* parent) : QWidget(parent)
     vbl_author_->addStretch();
     wrap_authors_->setLayout(vbl_author_);
 
-    // 2.4 组装标签页
+    // 2.4 构建信息 & 系统信息
+    wrap_info_ = new QWidget(this);
+    vbl_info_  = new QVBoxLayout;
+    QFont font = QApplication::font();
+    font.setBold(true);
+    lb_build_info_head_ = new QLabel(tr("Build infomation:"));
+    lb_build_info_head_->setFont(font);
+    lb_build_info_       = new QLabel(QString::fromStdString(utils::sysinfo::build_info()));
+    lb_system_info_head_ = new QLabel(tr("System infomation:"));
+    lb_system_info_head_->setFont(font);
+    lb_system_info_ = new QLabel(QString::fromStdString(utils::sysinfo::current_system_info()));
+
+    vbl_info_->addWidget(lb_build_info_head_);
+    vbl_info_->addWidget(lb_build_info_);
+    vbl_info_->addWidget(lb_system_info_head_);
+    vbl_info_->addWidget(lb_system_info_);
+    vbl_info_->addStretch();
+    wrap_info_->setLayout(vbl_info_);
+
+    // 2.5 组装标签页
     tab_body_->addTab(wrap_about_, tr("About"));
     tab_body_->addTab(wrap_modules_, tr("Modules"));
     tab_body_->addTab(wrap_authors_, tr("Authors"));
+    tab_body_->addTab(wrap_info_, tr("Build Infomation"));
 
     // 3. 关闭按键
     btn_close_ = new QPushButton(tr("Close"), this);

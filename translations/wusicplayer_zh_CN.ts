@@ -4,83 +4,103 @@
 <context>
     <name>AboutInfoDialog</name>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="64"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="65"/>
         <source>Version: </source>
         <translation>版本：</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="83"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="84"/>
         <source>WusicPlayer, a modern, multifunctional local music player</source>
         <translation>WusicPlayer，一个多功能现代化的本地音乐播放器</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="84"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="85"/>
         <source>The WusicPlayer Authors</source>
         <translation>WusicPlayer 全体作者</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="90"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="91"/>
         <source>License</source>
         <translation>许可证</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="91"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="92"/>
         <source>GNU Generral Public License Version 3</source>
         <translation>GNU 通用公共许可证第三版</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="101"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="102"/>
         <source>Github Page</source>
         <translation>GitHub 页面</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="117"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="118"/>
         <source>A cross-platform application development framework.</source>
         <translation>一个跨平台的应用程序开发框架。</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="121"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="122"/>
         <source>A complete, cross-platform solution to record, convert and stream audio and video.</source>
         <translation>一个完整的跨平台音视频录制、转换和流式播放解决方案。</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="124"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="125"/>
         <source>An audio playback and capture library for C and C++.</source>
         <translation>一个用于 C 和 C++ 的音频播放与采集库。</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="127"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="128"/>
         <source>TagLib is a library for reading and editing the metadata of several popular audio formats.</source>
         <translation>TagLib 是一个用于读取和编辑多种流行音频格式元数据的库。</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="132"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="133"/>
         <source>Header-only C++17 library provides static reflection for enums, work with any enum type without any macro or boilerplate code.</source>
         <translation>仅头文件的 C++17 库，为枚举提供静态反射，无需任何宏或样板代码即可处理任意枚举类型。</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="147"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="137"/>
+        <source>Qt extension function collection</source>
+        <translation>Qt 拓展功能合集</translation>
+    </message>
+    <message>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="152"/>
         <source>the current main author</source>
         <translation>当前主要作者</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="56"/>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="154"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="57"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="178"/>
         <source>About</source>
         <translation>关于</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="155"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="163"/>
+        <source>Build infomation:</source>
+        <translation>构建信息：</translation>
+    </message>
+    <message>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="166"/>
+        <source>System infomation:</source>
+        <translation>系统信息：</translation>
+    </message>
+    <message>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="179"/>
         <source>Modules</source>
         <translation>模块</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="156"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="180"/>
         <source>Authors</source>
         <translation>作者</translation>
     </message>
     <message>
-        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="159"/>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="181"/>
+        <source>Build Infomation</source>
+        <translation>构建信息</translation>
+    </message>
+    <message>
+        <location filename="../src/view/dialogs/about_info_dialog.cpp" line="184"/>
         <source>Close</source>
         <translation>关闭</translation>
     </message>
@@ -108,74 +128,74 @@
         <translation>（跳过 %1 个无法识别的文件）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="303"/>
+        <location filename="../src/app_controller.cpp" line="315"/>
         <source>Failed to write tags: %1 (%2)</source>
         <translation>写入标签失败：%1（%2）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="396"/>
+        <location filename="../src/app_controller.cpp" line="410"/>
         <source>Sort Rule Error</source>
         <translation>分组规则错误</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="504"/>
+        <location filename="../src/app_controller.cpp" line="518"/>
         <source>PAUSE</source>
         <translation>暂停播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="507"/>
+        <location filename="../src/app_controller.cpp" line="521"/>
         <source>PLAYING</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="510"/>
+        <location filename="../src/app_controller.cpp" line="524"/>
         <source>STOP</source>
         <translation>停止播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="524"/>
-        <location filename="../src/app_controller.cpp" line="531"/>
+        <location filename="../src/app_controller.cpp" line="538"/>
+        <location filename="../src/app_controller.cpp" line="545"/>
         <source>track(s)</source>
         <translation>音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="525"/>
-        <location filename="../src/app_controller.cpp" line="532"/>
+        <location filename="../src/app_controller.cpp" line="539"/>
+        <location filename="../src/app_controller.cpp" line="546"/>
         <source>0 track</source>
         <translation>0 音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="576"/>
+        <location filename="../src/app_controller.cpp" line="589"/>
         <source>Play/Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="578"/>
+        <location filename="../src/app_controller.cpp" line="591"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="580"/>
+        <location filename="../src/app_controller.cpp" line="593"/>
         <source>Mute</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="582"/>
+        <location filename="../src/app_controller.cpp" line="595"/>
         <source>Next</source>
         <translation>下一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="584"/>
+        <location filename="../src/app_controller.cpp" line="597"/>
         <source>Previous</source>
         <translation>上一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="586"/>
+        <location filename="../src/app_controller.cpp" line="599"/>
         <source>Show/Hide</source>
         <translation>显示/隐藏</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="588"/>
+        <location filename="../src/app_controller.cpp" line="601"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
@@ -206,27 +226,27 @@
         <translation>应用</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/display/display.cpp" line="92"/>
+        <location filename="../src/view/settings_panel/display/display.cpp" line="91"/>
         <source>Preview: (empty) — the player name will be shown</source>
         <translation>预览：（空）——将显示播放器名称</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/display/display.cpp" line="99"/>
+        <location filename="../src/view/settings_panel/display/display.cpp" line="97"/>
         <source>Preview: &lt;b&gt;invalid&lt;/b&gt; — unknown property: %1</source>
         <translation>预览：&lt;b&gt;无效&lt;/b&gt;——未知属性：%1</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/display/display.cpp" line="107"/>
+        <location filename="../src/view/settings_panel/display/display.cpp" line="104"/>
         <source>Preview: %1</source>
         <translation>预览：%1</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/display/display.cpp" line="118"/>
+        <location filename="../src/view/settings_panel/display/display.cpp" line="114"/>
         <source>Display Pattern Error</source>
         <translation>显示样式错误</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/display/display.cpp" line="119"/>
+        <location filename="../src/view/settings_panel/display/display.cpp" line="115"/>
         <source>Unknown property: %1
 
 Valid properties: %2</source>
@@ -235,7 +255,7 @@ Valid properties: %2</source>
 可用属性：%2</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/display/display.cpp" line="131"/>
+        <location filename="../src/view/settings_panel/display/display.cpp" line="127"/>
         <source>&lt;b&gt;Syntax&lt;/b&gt;&lt;br&gt;&lt;code&gt;${property}&lt;/code&gt; is replaced by the current track&apos;s value; everything else is kept as-is. Property names are case-insensitive and &lt;code&gt;_&lt;/code&gt;/&lt;code&gt;-&lt;/code&gt;/space are ignored.&lt;br&gt;Use &lt;code&gt;$$&lt;/code&gt; for a literal &lt;code&gt;$&lt;/code&gt;; unknown or unclosed placeholders are printed literally.&lt;br&gt;&lt;br&gt;&lt;b&gt;Properties&lt;/b&gt;&lt;br&gt;&lt;code&gt;%1&lt;/code&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Examples&lt;/b&gt;&lt;br&gt;&lt;code&gt;${title} - ${artist}&lt;/code&gt;&lt;br&gt;&lt;code&gt;${artist} · ${album} · ${title} — WusicPlayer&lt;/code&gt;</source>
         <translation>&lt;b&gt;语法&lt;/b&gt;&lt;br&gt;&lt;code&gt;${属性}&lt;/code&gt; 会被替换为当前曲目的对应值，其余内容原样保留；属性名大小写不敏感，且会忽略 &lt;code&gt;_&lt;/code&gt;/&lt;code&gt;-&lt;/code&gt;/空格。&lt;br&gt;需要字面量 &lt;code&gt;$&lt;/code&gt; 时写作 &lt;code&gt;$$&lt;/code&gt;；未知或未闭合的占位符按原样输出。&lt;br&gt;&lt;br&gt;&lt;b&gt;可用属性&lt;/b&gt;&lt;br&gt;&lt;code&gt;%1&lt;/code&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;示例&lt;/b&gt;&lt;br&gt;&lt;code&gt;${title} - ${artist}&lt;/code&gt;&lt;br&gt;&lt;code&gt;${artist} · ${album} · ${title} — WusicPlayer&lt;/code&gt;</translation>
     </message>
@@ -794,42 +814,42 @@ rules of create new tag</source>
 <context>
     <name>PanelCoordinator</name>
     <message>
-        <location filename="../src/panel_coordinator.cpp" line="313"/>
+        <location filename="../src/panel_coordinator.cpp" line="312"/>
         <source>Save Playlist</source>
         <translation>保存播放列表</translation>
     </message>
     <message>
-        <location filename="../src/panel_coordinator.cpp" line="318"/>
+        <location filename="../src/panel_coordinator.cpp" line="317"/>
         <source>Open File</source>
         <translation>打开文件</translation>
     </message>
     <message>
-        <location filename="../src/panel_coordinator.cpp" line="323"/>
+        <location filename="../src/panel_coordinator.cpp" line="322"/>
         <source>Open playlist</source>
         <translation>打开播放列表</translation>
     </message>
     <message>
-        <location filename="../src/panel_coordinator.cpp" line="328"/>
+        <location filename="../src/panel_coordinator.cpp" line="327"/>
         <source>Play / Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/panel_coordinator.cpp" line="340"/>
+        <location filename="../src/panel_coordinator.cpp" line="339"/>
         <source>Open settings</source>
         <translation>打开设置</translation>
     </message>
     <message>
-        <location filename="../src/panel_coordinator.cpp" line="344"/>
+        <location filename="../src/panel_coordinator.cpp" line="343"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/panel_coordinator.cpp" line="348"/>
+        <location filename="../src/panel_coordinator.cpp" line="347"/>
         <source>Open Search Panel</source>
         <translation>打开搜索面板</translation>
     </message>
     <message>
-        <location filename="../src/panel_coordinator.cpp" line="352"/>
+        <location filename="../src/panel_coordinator.cpp" line="351"/>
         <source>Show / Hide Desktop Lyrics</source>
         <translation>显示/隐藏桌面歌词</translation>
     </message>

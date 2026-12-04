@@ -80,7 +80,7 @@ WusicPlayer 是一个个人 Qt 项目，有两个目标：
 ## 截图
 
 | 主窗口                                           | 均衡器                         |
-|--------------------------------------------------|--------------------------------|
+| ------------------------------------------------ | ------------------------------ |
 | ![Main Window](docs/screenshots/main_window.png) | ![EQ](docs/screenshots/eq.png) |
 
 更多截图见 [`docs/screenshots/`](docs/screenshots/)。
@@ -118,14 +118,14 @@ cd build/debug && ctest
 测试目录/文件名与所测源文件一一对应（例如 `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`），
 每个测试文件编译为独立可执行文件并注册到 CTest：
 
-| 模块 | 可执行文件 |
-| ---- | ---------- |
-| dsl | `test_dsl_lexer`、`test_dsl_parser`、`test_dsl_registry`、`test_dsl_evaluator`、`test_dsl_integration` |
-| library | `test_library`、`test_library_repo`、`test_library_scanner`、`test_library_manager`、`test_library_browse_model` |
-| playlist | `test_playlist`、`test_playlist_repo`、`test_playlist_manager`、`test_playlist_view_model` |
-| 播放队列 | `test_playback_queue_service` |
-| 搜索 | `test_library_search_backend` |
-| 工具 | `test_utils_path`、`test_utils_audio` |
+| 模块     | 可执行文件                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| dsl      | `test_dsl_lexer`、`test_dsl_parser`、`test_dsl_registry`、`test_dsl_evaluator`、`test_dsl_integration`           |
+| library  | `test_library`、`test_library_repo`、`test_library_scanner`、`test_library_manager`、`test_library_browse_model` |
+| playlist | `test_playlist`、`test_playlist_repo`、`test_playlist_manager`、`test_playlist_view_model`                       |
+| 播放队列 | `test_playback_queue_service`                                                                                    |
+| 搜索     | `test_library_search_backend`                                                                                    |
+| 工具     | `test_utils_path`、`test_utils_audio`                                                                            |
 
 单独运行某个模块 / 用例（Catch2 过滤器）：
 
@@ -138,7 +138,7 @@ cd build/debug && ctest
 ## 文档
 
 | 文档                                           | 说明                                             |
-|------------------------------------------------|--------------------------------------------------|
+| ---------------------------------------------- | ------------------------------------------------ |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 架构设计：分层、模块、关键机制、命名约定         |
 | [`docs/USAGE.md`](docs/USAGE.md)               | 使用指南：界面布局、右键菜单、拖拽、搜索、快捷键 |
 | [`docs/BUILDING.md`](docs/BUILDING.md)         | 各平台构建说明                                   |
@@ -158,9 +158,10 @@ cd build/debug && ctest
 
 ## 致谢
 
-- [Foobar2000](https://www.foobar2000.org/) / [foobox](https://github.com/dream7180/foobox-en) — UI 灵感
-- [FFmpeg](https://ffmpeg.org/) — 音频解码
-- [miniaudio](https://miniaud.io/) — 音频输出
-- [TagLib](https://taglib.org/) — 元数据处理
-- [magic_enum](https://github.com/Neargye/magic_enum) — C++ 枚举反射
-- [Qt](https://www.qt.io/) — 应用框架
+- [Foobar2000](https://www.foobar2000.org/) / [foobox](https://github.com/dream7180/foobox-en) - UI 灵感
+- [FFmpeg](https://ffmpeg.org/) - 音频解码
+- [miniaudio](https://miniaud.io/) - 音频输出
+- [TagLib](https://taglib.org/) - 元数据处理
+- [magic_enum](https://github.com/Neargye/magic_enum) - C++ 枚举反射
+- [Qt](https://www.qt.io/) - 应用框架
+- [qt-solutions](https://github.com/qtproject/qt-solutions/) - Qt 拓展功能合集

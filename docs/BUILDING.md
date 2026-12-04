@@ -15,6 +15,10 @@ git clone --recurse-submodules https://github.com/your/wusicplayer.git
 git submodule update --init --recursive
 ```
 
+第三方子模块位于 `thirdparty/`: `lrc-parser`、`magic_enum`、`Catch2`(测试)、`qt-solutions`.
+其中`qt-solution`取其`qtsingleapplication`, 用于单实例运行; 上游只有 qmake 工程, 由 `cmake/dependencies/qtsingleapplication.cmake`
+手工编译为静态库。
+
 ---
 
 ## Windows (MSVC)

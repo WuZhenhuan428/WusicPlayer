@@ -32,6 +32,7 @@ add_library(wusic_core STATIC
     utils/path.hpp
     utils/string.cpp
     utils/string.hpp
+    utils/sysinfo.hpp
 
     dsl/dsl_token.h
     dsl/ast.h

@@ -11,6 +11,8 @@
 #include <QTranslator>
 #include <qtenvironmentvariables.h>
 
+#include "qtsingleapplication.h"
+
 int main(int argc, char* argv[])
 {
 #ifdef Q_OS_LINUX
@@ -19,7 +21,12 @@ int main(int argc, char* argv[])
     qputenv("QT_IM_MODULE", "fcitx");
 #endif
 
-    QApplication a(argc, argv);
+    // 单实例: 第二次启动不再新建窗口, 只通知已运行实例把主窗口提到前台后退出
+    QtSingleApplication a(QStringLiteral("WuZhenhuan428.WusicPlayer"), argc, argv);
+    if (a.isRunning()) {
+        a.sendMessage(QStringLiteral("raise"));
+        return 0;
+    }
 
     // ---- 日志系统初始化 ----
     // 必须先于任何 QObject 子类 sink(LogSinkGui)的构造调用:
@@ -63,5 +70,10 @@ int main(int argc, char* argv[])
 
     AppController app_controller(&playback_controller);
     app_controller.show_main_window();
+
+    // 已有实例收到新实例的启动消息 → 恢复并激活主窗口
+    QObject::connect(&a, &QtSingleApplication::messageReceived, &app_controller,
+                     [&app_controller] { app_controller.raise_main_window(); });
+
     return QApplication::exec();
 }

@@ -7,3 +7,6 @@
 [submodule "thirdparty/Catch2"]
 	path = thirdparty/Catch2
 	url = https://github.com/catchorg/Catch2.git
+[submodule "thirdparty/qt-solutions"]
+	path = thirdparty/qt-solutions
+	url = https://github.com/qtproject/qt-solutions

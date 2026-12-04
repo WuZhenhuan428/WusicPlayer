@@ -46,6 +46,8 @@ public:
     ~AppController() override;
 
     void show_main_window();
+    // 二次启动时由新实例发送消息触发, 把已运行实例的主窗口提到前台
+    void raise_main_window();
 
 private:
     void initialize_core_connections();
