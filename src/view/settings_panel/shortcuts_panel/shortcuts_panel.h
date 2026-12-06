@@ -1,10 +1,14 @@
 #pragma once
 
+#include "model/shortcuts_view_model/shortcuts_types.hpp"
 #include <QCloseEvent>
 #include <QHBoxLayout>
+
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidgetItem>
+#include <QModelIndex>
 #include <QPushButton>
 #include <QTableView>
 #include <QWidget>
@@ -33,6 +37,8 @@ signals:
     void sgn_apply_config();
     void sgn_default_config();
     void sgn_restore_config();
+    // 携带 ActionId 而非 QModelIndex: 行序由模型决定, 不能用行号反推动作
+    void sgn_rebind_requested(ShortcutActionId action_id, const QKeySequence& target);
 
 private:
     QLabel* lb_search_;

@@ -83,6 +83,9 @@ add_library(wusic_view STATIC
 
     dialogs/about_info_dialog.cpp
     dialogs/about_info_dialog.h
+
+    dialogs/keyboard_input_read_dialog.cpp
+    dialogs/keyboard_input_read_dialog.h
     
     tag_edit_widget/tag_edit_widget.cpp
     tag_edit_widget/tag_edit_widget.h

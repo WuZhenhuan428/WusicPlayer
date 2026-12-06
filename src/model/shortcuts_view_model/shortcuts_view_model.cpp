@@ -159,13 +159,9 @@ Qt::ItemFlags ShortcutsViewModel::flags(const QModelIndex& index) const
     if (!index.isValid()) {
         return Qt::NoItemFlags;
     }
-    auto f = Qt::ItemIsSelectable | Qt::ItemIsEnabled;
-    if (index.column() == ColKeySequence) {
-        if (index.row() >= 0 && index.row() < items_.size() && items_[index.row()].desc.editable) {
-            f |= Qt::ItemIsEditable;
-        }
-    }
-    return f;
+    // 按键只能通过"双击 -> 按键捕获对话框"修改: 若标记 ItemIsEditable,
+    // 默认委托会同时开一个文本编辑器, 形成两条互相冲突的编辑路径。
+    return Qt::ItemIsSelectable | Qt::ItemIsEnabled;
 }
 
 bool ShortcutsViewModel::setData(const QModelIndex& index, const QVariant& value, int role)

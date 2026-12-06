@@ -114,35 +114,43 @@ void ShortcutsController::rebind(ShortcutActionId action_id)
         return;
     }
 
-    if (runtime_map_.contains(action_id) && runtime_map_[action_id]) {
-        runtime_map_[action_id]->deleteLater();
-        runtime_map_[action_id] = nullptr;
+    QShortcut* shortcut = runtime_map_.value(action_id);
+    // 先禁用再改键: 同一键同时存在两个 QShortcut 会触发 ambiguous shortcut
+    if (shortcut != nullptr) {
+        shortcut->setEnabled(false);
     }
 
     const ShortcutBinding binding = binding_map_.value(action_id);
-    if (!binding.enabled || binding.current_key.isEmpty()) {
-        return;
-    }
-
     const ShortcutDescriptor desc = desc_map_.value(action_id);
-    QWidget* host                 = resolve_scope_host(desc.scope, owner_map_.value(action_id));
+    QWidget* host = (binding.enabled && !binding.current_key.isEmpty())
+                        ? resolve_scope_host(desc.scope, owner_map_.value(action_id))
+                        : nullptr;
+
+    if (shortcut != nullptr && qobject_cast<QWidget*>(shortcut->parent()) != host) {
+        // 宿主变了(或不再需要安装) -> 丢弃旧对象, 下次按需重建
+        shortcut->deleteLater();
+        runtime_map_.remove(action_id);
+        shortcut = nullptr;
+    }
     if (host == nullptr) {
         return;
     }
 
-    auto* shortcut                    = new QShortcut(binding.current_key, host);
-    const Qt::ShortcutContext context = (desc.scope == ShortcutScope::Application)
-                                            ? Qt::ApplicationShortcut
-                                            : Qt::WidgetWithChildrenShortcut;
-    shortcut->setContext(context);
+    if (shortcut == nullptr) {
+        shortcut           = new QShortcut(host);
+        const auto handler = handle_map_.value(action_id);
+        connect(shortcut, &QShortcut::activated, this, [handler]() {
+            if (handler) {
+                handler();
+            }
+        });
+        runtime_map_.insert(action_id, shortcut);
+    }
 
-    const auto handler = handle_map_.value(action_id);
-    connect(shortcut, &QShortcut::activated, this, [handler]() {
-        if (handler) {
-            handler();
-        }
-    });
-    runtime_map_.insert(action_id, shortcut);
+    shortcut->setKey(binding.current_key);
+    shortcut->setContext(desc.scope == ShortcutScope::Application ? Qt::ApplicationShortcut
+                                                                  : Qt::WidgetWithChildrenShortcut);
+    shortcut->setEnabled(true);
 }
 
 void ShortcutsController::rebind_all()

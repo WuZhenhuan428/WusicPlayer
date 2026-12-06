@@ -33,8 +33,17 @@ SettingsPanel::SettingsPanel(ConfigManager* cfg_mgr, QWidget* parent) :
     QJsonObject config_obj = ConfigManager::read_sub_config(SettingsPanel::config_sub_key());
     this->load_from_json(config_obj);
 
-    connect(list_widget_, &QListWidget::doubleClicked, this,
-            [this](const QModelIndex& index) { stacked_widget_->setCurrentIndex(index.row()); });
+    // 选中即切换(单击/键盘选择都算); 双击额外做一次, 兼容旧习惯
+    connect(list_widget_, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row >= 0) {
+            stacked_widget_->setCurrentIndex(row);
+        }
+    });
+    connect(list_widget_, &QListWidget::doubleClicked, this, [this](const QModelIndex& index) {
+        if (index.isValid()) {
+            stacked_widget_->setCurrentIndex(index.row());
+        }
+    });
     connect(btn_close_, &QPushButton::clicked, this, &QWidget::close);
 }
 

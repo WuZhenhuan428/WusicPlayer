@@ -54,6 +54,5 @@ signals:
 
 private:
     [[nodiscard]] int find_row_by_action_id(ShortcutActionId action_id) const;
-    // static QStrign scopeToString(ShortcutScope s);  // replace with libmagicenum
     QVector<ShortcutItem> items_;
 };

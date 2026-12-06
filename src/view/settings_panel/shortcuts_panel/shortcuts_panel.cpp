@@ -1,6 +1,9 @@
-#include "view/settings_panel/shortcuts_panel/shortcuts_panel.h"
+#include "shortcuts_panel.h"
 
 #include "core/config_manager/config_manager.h"
+#include "view/dialogs/keyboard_input_read_dialog.h"
+#include <model/shortcuts_view_model/shortcuts_view_model.hpp>
+
 #include <QHeaderView>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -43,6 +46,23 @@ ShortcutsPanel::ShortcutsPanel(ConfigManager* cfg_mgr, QWidget* parent) :
     connect(btn_apply_, &QPushButton::clicked, this, [this]() { emit sgn_apply_config(); });
     connect(btn_default_, &QPushButton::clicked, this, [this]() { emit sgn_default_config(); });
     connect(btn_restore_, &QPushButton::clicked, this, [this]() { emit sgn_restore_config(); });
+
+    connect(table_view_shortcuts_, &QTableView::doubleClicked, this,
+            [this](const QModelIndex& idx) {
+                if (idx.column() != ShortcutsViewModel::Column::ColKeySequence) {
+                    return;
+                }
+                ShortcutActionId action_id = ShortcutActionId::PlayPause;
+                if (!shortcut_action_id_from_string(
+                        idx.data(ShortcutsViewModel::RoleActionId).toString(), action_id)) {
+                    return;
+                }
+                KeyboardInputReadDialog diag;
+                if (diag.exec() != QDialog::Accepted) {
+                    return;
+                }
+                emit sgn_rebind_requested(action_id, diag.key_sequence());
+            });
 }
 
 void ShortcutsPanel::closeEvent(QCloseEvent* event)

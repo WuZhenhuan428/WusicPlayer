@@ -291,6 +291,11 @@ void PanelCoordinator::ensure_shortcuts_page()
         connect(shortcuts_panel_, &ShortcutsPanel::sgn_apply_config, this,
                 []() { ConfigManager::get_instance().save_all(); });
 
+        connect(shortcuts_panel_, &ShortcutsPanel::sgn_rebind_requested, this,
+                [this](ShortcutActionId action_id, const QKeySequence& ks) {
+                    shortcuts_controller_->set_shortcut(action_id, ks);
+                });
+
         settings_panel_->register_widget(shortcuts_panel_->get_list_item(), shortcuts_panel_);
     }
 }
