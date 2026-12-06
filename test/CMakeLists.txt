@@ -18,6 +18,9 @@ function(wusic_add_test target)
     add_test(NAME ${target} COMMAND ${target})
 endfunction()
 
+# ---- core ----
+wusic_add_test(test_command_sort core/command_sort.cpp)
+
 # ---- dsl ----
 wusic_add_test(test_dsl_lexer dsl/lexer.cpp)
 wusic_add_test(test_dsl_parser dsl/parser.cpp)
@@ -69,9 +72,18 @@ target_link_libraries(test_w_lyrics_model PRIVATE wusic_view wusic_service wusic
 target_link_libraries(test_hsv_to_rgb PRIVATE wusic_view wusic_service wusic_controller wusic_model)
 
 # ---- service ----
+wusic_add_test(test_shortcuts_view_model model/shortcuts_view_model.cpp)
+target_link_libraries(test_shortcuts_view_model PRIVATE wusic_model)
+
+wusic_add_test(test_binding_store service/binding_store.cpp)
+wusic_add_test(test_command_conflicts service/command_conflicts.cpp)
+wusic_add_test(test_command_service service/command_service.cpp)
 wusic_add_test(test_pending_tag_store service/pending_tag_store.cpp)
 wusic_add_test(test_display_text_service service/display_text_service.cpp)
 target_link_libraries(test_pending_tag_store PRIVATE wusic_service)
+target_link_libraries(test_binding_store PRIVATE wusic_service)
+target_link_libraries(test_command_conflicts PRIVATE wusic_service)
+target_link_libraries(test_command_service PRIVATE wusic_service wusic_model)
 # QSignalSpy 需要 Qt6::Test
 find_package(Qt6 REQUIRED COMPONENTS Test)
 target_link_libraries(test_display_text_service PRIVATE wusic_service wusic_view
