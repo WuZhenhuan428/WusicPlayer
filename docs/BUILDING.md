@@ -3,7 +3,7 @@
 ## 要求 (所有平台)
 
 - **Qt** ≥ 6.5
-- **CMake** ≥ 3.24 (使用了 C++23)
+- **CMake** ≥ 3.24 (使用了 C++26)
 - **Ninja** (推荐使用) 或 Make
 - **Git** (用于获取 submodule)
 - **pkg-config** (Linux / MSYS2 / Homebrew)
@@ -11,7 +11,7 @@
 ### 部署源代码 (git clone & git submodule)
 ```bash
 git clone --recurse-submodules https://github.com/your/wusicplayer.git
-# or if already cloned:
+# 如果已经克隆仓库, 则进行更新:
 git submodule update --init --recursive
 ```
 
@@ -39,7 +39,7 @@ winget install ShiningLight.OpenSSL
 
 ### 4. 编译
 ```powershell
-# From a Developer Command Prompt for VS or after running vcvars64.bat
+# 在注入 MSVC 编译器环境的终端中执行:
 $env:CMAKE_PREFIX_PATH = "C:/Qt/6.x.x/msvc2022_64"
 $env:FFMPEG_ROOT = "C:/ffmpeg"
 

@@ -152,11 +152,13 @@ void ShortcutsController::rebuild_view_model()
         item.enabled = binding.enabled;
         items.push_back(item);
 
-        entries.push_back({spec.id,
-                           spec.scope == wusic::commands::CommandScope::Application
-                               ? QStringLiteral("Application")
-                               : QStringLiteral("Component"),
-                           key, binding.enabled});
+        entries.push_back({
+            spec.id,
+            spec.scope == wusic::commands::CommandScope::Application ? QStringLiteral("Application")
+                                                                     : QStringLiteral("Component"),
+            key,
+            binding.enabled,
+        });
     }
 
     const QVector<wusic::commands::CommandConflict> conflicts =

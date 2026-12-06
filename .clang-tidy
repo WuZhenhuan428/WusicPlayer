@@ -90,6 +90,7 @@ Checks:
   - '-bugprone-branch-clone'                               # 打表时真的要合并吗...
   - '-misc-no-recursion'                                   # 大大方方用递归
   - '-bugprone-throwing-static-initialization'             # 这点内存都没有不如大大方方炸
+  - '-misc-multiple-inheritance'                           # 不反对功能单一的非纯虚函数
   
 
 # 把匹配的告警升级为错误 (通常只在 CI 打开, 本地保持为空以便开发):
