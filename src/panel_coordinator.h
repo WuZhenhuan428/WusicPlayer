@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/command/command_contributor.h"
+
 #include <QObject>
 #include <QPointer>
 
@@ -32,14 +34,20 @@ class LogSinkGui;
  * 依赖均为非拥有注入;面板对象为 QPointer 懒创建(可复用的 hide/show)。
  * AppController(组合根)只负责创建本对象并连接入口信号。
  */
-class PanelCoordinator : public QObject
+class PanelCoordinator : public QObject, public wusic::commands::ICommandContributor
 {
     Q_OBJECT
 public:
     PanelCoordinator(AppContext& ctx, QObject* parent = nullptr);
 
-    // 懒创建并返回快捷键控制器(供配置注册)
-    ShortcutsController* shortcuts_controller();
+    // 快捷键呈现层由组合根创建后注入(命令由各组件自行声明)
+    [[nodiscard]] ShortcutsController* shortcuts_controller() const;
+    void set_shortcuts_controller(ShortcutsController* controller);
+
+    // ---- ICommandContributor: 面板开关 ----
+    [[nodiscard]] QVector<wusic::commands::CommandSpec> command_specs() const override;
+    void bind_commands(wusic::commands::CommandRegistry& registry) override;
+    [[nodiscard]] QWidget* command_host() const override;
 
     // 设置/快捷键/搜索面板的 sub config 写入(应用退出时调用)
     void save_panel_configs();
@@ -55,10 +63,8 @@ public slots:
 
 private:
     void ensure_settings_panel();
-    void ensure_shortcuts_controller();
     void ensure_shortcuts_page();
     void ensure_display_page();
-    void register_default_shortcuts();
     void ensure_search_panel();
     void ensure_log_viewer();
 
@@ -79,5 +85,4 @@ private:
 
     QPointer<LogViewerDialog> log_viewer_;
     QPointer<EQWidget> eq_widget_;
-    bool has_shortcuts_registered_ = false;
 };

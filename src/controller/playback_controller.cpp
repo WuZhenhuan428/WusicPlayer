@@ -1,7 +1,11 @@
 #include "controller/playback_controller.h"
 
+#include "core/command/command_registry.h"
+#include "core/command/command_spec.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPointer>
 #include <numbers>
 
 PlaybackController::PlaybackController(Player* player, QObject* parent) :
@@ -309,4 +313,53 @@ int PlaybackController::last_position_ms() const
 bool PlaybackController::last_was_playing() const
 {
     return last_was_playing_;
+}
+
+void PlaybackController::toggle_play_pause()
+{
+    if (state() == PlayingState::Playing) {
+        pause();
+    } else {
+        play();
+    }
+}
+
+QVector<wusic::commands::CommandSpec> PlaybackController::command_specs() const
+{
+    using wusic::commands::CommandGroup;
+    using wusic::commands::CommandScope;
+
+    wusic::commands::CommandSpec play_pause;
+    play_pause.id           = QStringLiteral("playback.play_pause");
+    play_pause.display_name = tr("Play / Pause");
+    play_pause.group        = CommandGroup::Playback;
+    play_pause.order        = 10;
+    play_pause.default_key  = QKeySequence(Qt::Key_Space);
+    play_pause.scope        = CommandScope::Application;
+
+    wusic::commands::CommandSpec stop;
+    stop.id           = QStringLiteral("playback.stop");
+    stop.display_name = tr("Stop");
+    stop.group        = CommandGroup::Playback;
+    stop.order        = 20;
+    stop.default_key  = QKeySequence(Qt::Key_S);
+    stop.scope        = CommandScope::Application;
+
+    return {play_pause, stop};
+}
+
+void PlaybackController::bind_commands(wusic::commands::CommandRegistry& registry)
+{
+    const QPointer<PlaybackController> self(this);
+
+    registry.bind_handler(QStringLiteral("playback.play_pause"), [self]() {
+        if (self) {
+            self->toggle_play_pause();
+        }
+    });
+    registry.bind_handler(QStringLiteral("playback.stop"), [self]() {
+        if (self) {
+            self->stop();
+        }
+    });
 }

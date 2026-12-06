@@ -12,6 +12,11 @@ class PlaylistController;
 class InMemorySearchBackend;
 
 class PlaybackController;
+class ShortcutsController;
+namespace wusic::commands
+{
+class CommandService;
+}
 class MainWindow;
 class StatusBarController;
 class PanelCoordinator;
@@ -50,6 +55,7 @@ public:
     void raise_main_window();
 
 private:
+    void initialize_commands();
     void initialize_core_connections();
     void locate_current_track_in_view();
     void handle_set_sort_rule_requested();
@@ -73,6 +79,8 @@ private:
     std::unique_ptr<LibraryManager> library_manager_;
     std::unique_ptr<InMemorySearchBackend> search_backend_;
     std::unique_ptr<MainWindow> main_window_;
+    std::unique_ptr<wusic::commands::CommandService> command_service_;
+    std::unique_ptr<ShortcutsController> shortcuts_controller_;
     std::unique_ptr<StatusBarController> status_bar_controller_;
     std::unique_ptr<PluginController> plugin_controller_;
     std::unique_ptr<BuiltinThemePlugin> builtin_dark_plugin_; // 内建主题插件(替代内置固定主题)

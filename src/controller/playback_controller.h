@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/command/command_contributor.h"
 #include "core/config_manager/i_configurable.h"
 #include "core/player/player.h"
 #include "plugin/eq_types.h"
@@ -10,7 +11,9 @@
 #include <QVector>
 #include <memory>
 
-class PlaybackController : public QObject, public IConfigurable
+class PlaybackController : public QObject,
+                           public IConfigurable,
+                           public wusic::commands::ICommandContributor
 {
     Q_OBJECT
 public:
@@ -20,6 +23,7 @@ public:
     void pause();
     void stop();
     PlayingState state();
+    void toggle_play_pause();
     void set_position(qint64 pos_ms);
     qint64 position();
     void set_volume(int percent);
@@ -33,6 +37,14 @@ public:
     bool is_mute();
     void flip_mute();
     void read(const QString& filepath);
+
+    // ---- ICommandContributor ----
+    [[nodiscard]] QVector<wusic::commands::CommandSpec> command_specs() const override;
+    void bind_commands(wusic::commands::CommandRegistry& registry) override;
+    [[nodiscard]] QWidget* command_host() const override
+    {
+        return nullptr; // 播放命令是全局的
+    }
 
     // ---- 标签写回协调 ----
     /// 播放层当前是否持有该文件的句柄

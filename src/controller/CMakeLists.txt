@@ -26,6 +26,7 @@ target_link_libraries(wusic_controller
         Qt6::Core
         Qt6::Widgets
         wusic_model
+        wusic_service
         wusic_core
         wusic_headers
 )

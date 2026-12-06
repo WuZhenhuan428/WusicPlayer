@@ -10,7 +10,7 @@
 #include "core/config_manager/language_settings.h"
 #include "core/types.h"
 #include "model/library/library_manager.h"
-#include "model/shortcuts_view_model/shortcuts_types.hpp"
+#include "service/command/command_service.h"
 // #include "service/theme_service.h"
 #include "service/display_text_service.h"
 #include "view/dialogs/log_viewer_dialog.h"
@@ -33,15 +33,16 @@
 #include <QListWidgetItem>
 #include <QShortcut>
 
-PanelCoordinator::PanelCoordinator(AppContext& ctx, QObject* parent) : QObject(parent), ctx_(ctx)
+PanelCoordinator::PanelCoordinator(AppContext& ctx, QObject* parent) : QObject(parent), ctx_(ctx) {}
+
+ShortcutsController* PanelCoordinator::shortcuts_controller() const
 {
-    ensure_shortcuts_controller();
+    return shortcuts_controller_;
 }
 
-ShortcutsController* PanelCoordinator::shortcuts_controller()
+void PanelCoordinator::set_shortcuts_controller(ShortcutsController* controller)
 {
-    ensure_shortcuts_controller();
-    return shortcuts_controller_;
+    shortcuts_controller_ = controller;
 }
 
 void PanelCoordinator::save_panel_configs()
@@ -254,26 +255,16 @@ void PanelCoordinator::ensure_settings_panel()
     settings_panel_->installEventFilter(this);
 }
 
-void PanelCoordinator::ensure_shortcuts_controller()
-{
-    if (shortcuts_controller_) {
-        return;
-    }
-    shortcuts_controller_ = new ShortcutsController(this);
-    register_default_shortcuts();
-}
-
 void PanelCoordinator::ensure_shortcuts_page()
 {
-    ensure_shortcuts_controller();
-
-    if (!shortcuts_panel_) {
+    if (shortcuts_panel_ == nullptr && shortcuts_controller_ != nullptr) {
         shortcuts_panel_ = new ShortcutsPanel(&ConfigManager::get_instance(), settings_panel_);
         shortcuts_panel_->set_view_model(shortcuts_controller_->view_model());
 
+        // Default: 把草稿键位填成默认值(仅预览, 由 Apply 提交)
         connect(shortcuts_panel_, &ShortcutsPanel::sgn_default_config, this, [this]() {
             if (shortcuts_controller_) {
-                shortcuts_controller_->reset_all_to_default();
+                shortcuts_controller_->set_draft_defaults();
             }
         });
 
@@ -281,97 +272,68 @@ void PanelCoordinator::ensure_shortcuts_page()
             if (!shortcuts_controller_) {
                 return;
             }
-            QJsonObject sub_obj =
-                ConfigManager::read_sub_config(shortcuts_controller_->config_sub_key());
+            shortcuts_controller_->clear_draft();
+            auto* service = shortcuts_controller_->service();
             QJsonObject root;
-            root.insert(shortcuts_controller_->config_sub_key(), sub_obj);
-            shortcuts_controller_->load_from_json(root);
+            root.insert(service->config_sub_key(),
+                        ConfigManager::read_sub_config(service->config_sub_key()));
+            service->load_from_json(root);
         });
 
-        connect(shortcuts_panel_, &ShortcutsPanel::sgn_apply_config, this,
-                []() { ConfigManager::get_instance().save_all(); });
+        connect(shortcuts_panel_, &ShortcutsPanel::sgn_apply_config, this, [this]() {
+            if (shortcuts_controller_) {
+                shortcuts_controller_->apply_draft();
+            }
+            ConfigManager::get_instance().save_all();
+        });
 
         connect(shortcuts_panel_, &ShortcutsPanel::sgn_rebind_requested, this,
-                [this](ShortcutActionId action_id, const QKeySequence& ks) {
-                    shortcuts_controller_->set_shortcut(action_id, ks);
+                [this](const QString& id, const QKeySequence& ks) {
+                    shortcuts_controller_->set_draft_key(id, ks);
                 });
+
+        // 草稿状态 -> 面板按钮可用性
+        connect(shortcuts_controller_, &ShortcutsController::sgn_draft_changed, shortcuts_panel_,
+                &ShortcutsPanel::set_draft_state);
+        shortcuts_panel_->set_draft_state(shortcuts_controller_->has_draft(),
+                                          shortcuts_controller_->draft_has_conflicts());
 
         settings_panel_->register_widget(shortcuts_panel_->get_list_item(), shortcuts_panel_);
     }
 }
 
-void PanelCoordinator::register_default_shortcuts()
+QVector<wusic::commands::CommandSpec> PanelCoordinator::command_specs() const
 {
-    if (!shortcuts_controller_ || has_shortcuts_registered_) {
-        return;
-    }
-    auto& main_window  = this->ctx_.main_window;
-    auto& playlist_ctl = this->ctx_.playlist_controller;
-    auto& playback_ctl = this->ctx_.playback_controller;
+    wusic::commands::CommandSpec settings;
+    settings.id           = QStringLiteral("panel.open_settings");
+    settings.display_name = tr("Open settings");
+    settings.group        = wusic::commands::CommandGroup::Window;
+    settings.order        = 10;
+    settings.default_key  = QKeySequence(Qt::CTRL | Qt::Key_Comma);
+    settings.scope        = wusic::commands::CommandScope::Application;
 
-    shortcuts_controller_->set_scope_host(ShortcutScope::Application, main_window);
-    shortcuts_controller_->set_scope_host(ShortcutScope::MainWindow, main_window);
-    shortcuts_controller_->set_scope_host(ShortcutScope::DesktopLyrics, main_window);
+    wusic::commands::CommandSpec search;
+    search.id           = QStringLiteral("panel.open_search");
+    search.display_name = tr("Open Search Panel");
+    search.group        = wusic::commands::CommandGroup::Window;
+    search.order        = 20;
+    search.default_key  = QKeySequence(Qt::CTRL | Qt::Key_F);
+    search.scope        = wusic::commands::CommandScope::Application;
 
-    shortcuts_controller_->register_operation(
-        ShortcutActionId::SavePlaylist, tr("Save Playlist"), ShortcutScope::PlaylistView,
-        QKeySequence(Qt::CTRL | Qt::Key_S), [&playlist_ctl]() { playlist_ctl->save_playlist(); },
-        main_window, true);
+    return {settings, search};
+}
 
-    shortcuts_controller_->register_operation(
-        ShortcutActionId::OpenFile, tr("Open File"), ShortcutScope::PlaylistView,
-        QKeySequence(Qt::CTRL | Qt::Key_O), [&playlist_ctl]() { playlist_ctl->import_files(); },
-        main_window, true);
+void PanelCoordinator::bind_commands(wusic::commands::CommandRegistry& registry)
+{
+    registry.bind_handler(QStringLiteral("panel.open_settings"),
+                          [this]() { open_settings_panel(); });
+    registry.bind_handler(QStringLiteral("panel.open_search"), [this]() { open_search_panel(); });
+}
 
-    shortcuts_controller_->register_operation(
-        ShortcutActionId::OpenPlaylist, tr("Open playlist"), ShortcutScope::PlaylistView,
-        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O),
-        [playlist_ctl]() { playlist_ctl->load_playlist(); }, main_window, true);
-
-    shortcuts_controller_->register_operation(
-        ShortcutActionId::PlayPause, tr("Play / Pause"), ShortcutScope::Application,
-        QKeySequence(Qt::Key_Space),
-        [&playback_ctl]() {
-            if (playback_ctl->state() == PlayingState::Playing) {
-                playback_ctl->pause();
-            } else {
-                playback_ctl->play();
-            }
-        },
-        main_window, true);
-
-    shortcuts_controller_->register_operation(
-        ShortcutActionId::OpenSettings, tr("Open settings"), ShortcutScope::MainWindow,
-        QKeySequence(Qt::CTRL | Qt::Key_Comma), [this]() { open_settings_panel(); }, this, true);
-
-    shortcuts_controller_->register_operation(
-        ShortcutActionId::Stop, tr("Stop"), ShortcutScope::Application, QKeySequence(Qt::Key_S),
-        [&playback_ctl]() { playback_ctl->stop(); }, main_window, true);
-
-    shortcuts_controller_->register_operation(
-        ShortcutActionId::OpenSearch, tr("Open Search Panel"), ShortcutScope::MainWindow,
-        QKeySequence(Qt::CTRL | Qt::Key_F), [this]() { open_search_panel(); }, main_window, true);
-
-    shortcuts_controller_->register_operation(
-        ShortcutActionId::ShowHideDesktopLyrics, tr("Show / Hide Desktop Lyrics"),
-        ShortcutScope::Application, QKeySequence(Qt::CTRL | Qt::Key_L),
-        [&main_window]() {
-            auto* desktop_lyrics = main_window->desktop_lyrics_widget();
-            if (!desktop_lyrics) {
-                return;
-            }
-            if (desktop_lyrics->isVisible()) {
-                desktop_lyrics->hide();
-            } else {
-                if (desktop_lyrics->parentWidget() != nullptr) {
-                    desktop_lyrics->setParent(nullptr); // 独立窗口(Wayland 安全)
-                }
-                desktop_lyrics->show();
-            }
-        },
-        main_window, true);
-
-    has_shortcuts_registered_ = true;
+QWidget* PanelCoordinator::command_host() const
+{
+    // 面板本身是浮动窗口, 命令用主窗口作为宿主
+    return this->ctx_.main_window;
 }
 
 void PanelCoordinator::ensure_search_panel()

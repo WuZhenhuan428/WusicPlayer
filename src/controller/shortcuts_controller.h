@@ -1,64 +1,73 @@
 #pragma once
 
-#include "core/config_manager/i_configurable.h"
+#include "core/command/command_spec.h"
 #include "model/shortcuts_view_model/shortcuts_types.hpp"
 #include "model/shortcuts_view_model/shortcuts_view_model.hpp"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QShortcut>
-#include <QVector>
+#include <QString>
 #include <QWidget>
-#include <functional>
 
-class ShortcutsController : public QObject, public IConfigurable
+#include <memory>
+
+namespace wusic::commands
+{
+class CommandService;
+}
+
+/**
+ * @brief 快捷键的 Qt 呈现层。
+ *
+ * 命令表、键位与冲突都在 commands::CommandService; 本类只做两件事:
+ * 1. 按当前键位安装/更新 QShortcut(常驻对象, 改键只 setKey);
+ * 2. 把命令表 + 键位 + 冲突汇总成 ShortcutsViewModel 的快照。
+ *
+ * 命令由各组件通过 ICommandContributor 自行声明, 本类**不提供注册接口**。
+ */
+class ShortcutsController : public QObject
 {
     Q_OBJECT
 public:
-    using ShortcutHandler = std::function<void()>;
+    explicit ShortcutsController(wusic::commands::CommandService* service,
+                                 QObject* parent = nullptr);
+    ~ShortcutsController() override;
 
-    explicit ShortcutsController(QObject* parent = nullptr);
+    ShortcutsController(const ShortcutsController&)            = delete;
+    ShortcutsController& operator=(const ShortcutsController&) = delete;
+    ShortcutsController(ShortcutsController&&)                 = delete;
+    ShortcutsController& operator=(ShortcutsController&&)      = delete;
 
-    void register_action(const ShortcutDescriptor& desc, ShortcutHandler handler,
-                         QObject* parent = nullptr);
-    void register_operation(ShortcutActionId action_id, const QString& display_name,
-                            ShortcutScope scope, const QKeySequence& default_key,
-                            ShortcutHandler handler, QObject* owner = nullptr,
-                            bool editable = true);
-    void unregister_action(ShortcutActionId action_id);
-    bool set_shortcut(ShortcutActionId action_id, const QKeySequence& seq);
-    void enable_action(ShortcutActionId action_id, bool enabled);
-    void rebind(ShortcutActionId action_id);
-    void rebind_all();
-    void reset_all_to_default();
-    void set_scope_host(ShortcutScope scope, QWidget* host);
-    [[nodiscard]] QVector<ShortcutBinding> bindings() const;
-    void apply_bindings(const QVector<ShortcutBinding>& bindings);
+    /// 按服务里的当前键位重建全部 QShortcut 与模型快照(命令表变化后调用)
+    void reload();
+
+    // ---- 面板编辑(draft): 改动先进草稿, apply_draft() 才落到 CommandService ----
+    void set_draft_key(const QString& id, const QKeySequence& key);
+    /// 把全部命令的草稿键位恢复为默认值(仅预览, 仍需 apply_draft 提交)
+    void set_draft_defaults();
+    void clear_draft();
+    void apply_draft();
+    [[nodiscard]] bool has_draft() const;
+    [[nodiscard]] bool draft_has_conflicts() const;
 
     [[nodiscard]] ShortcutsViewModel* view_model() const;
-
-    void load_from_json(const QJsonObject& json) override;
-    QJsonObject save_to_json() override;
-    [[nodiscard]] QString config_sub_key() const override;
+    [[nodiscard]] wusic::commands::CommandService* service() const;
 
 signals:
-    void sgn_shortcut_updated(ShortcutActionId action_id, const QKeySequence& seq);
-
-private slots:
-    void on_binding_changed(ShortcutActionId action_id, const QKeySequence& new_key);
+    /// 草稿状态变化: pending = 有未提交改动, conflict = 草稿里存在键位冲突
+    void sgn_draft_changed(bool pending, bool conflict);
 
 private:
+    void install_shortcut(const QString& id);
     void rebuild_view_model();
-    QWidget* resolve_scope_host(ShortcutScope scope, QObject* owner) const;
+    [[nodiscard]] QKeySequence effective_key(const QString& id) const;
 
-    QHash<ShortcutActionId, ShortcutDescriptor> desc_map_;
-    QHash<ShortcutActionId, ShortcutHandler> handle_map_;
-    QHash<ShortcutActionId, ShortcutBinding> binding_map_;
-    QHash<ShortcutActionId, ShortcutBinding> pending_binding_map_;
-    QHash<ShortcutActionId, QPointer<QShortcut>> runtime_map_;
-    QHash<ShortcutActionId, QPointer<QObject>> owner_map_;
-    QHash<ShortcutScope, QPointer<QWidget>> scope_host_map_;
-
+    wusic::commands::CommandService* service_;
+    QHash<QString, QPointer<QShortcut>> runtime_map_;
+    QHash<QString, QKeySequence> draft_;
+    bool draft_conflict_            = false;
     ShortcutsViewModel* view_model_ = nullptr;
 };

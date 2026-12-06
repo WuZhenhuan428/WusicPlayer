@@ -7,6 +7,7 @@
 #include <QHeaderView>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSortFilterProxyModel>
 
 ShortcutsPanel::ShortcutsPanel(ConfigManager* cfg_mgr, QWidget* parent) :
     QWidget(parent), cfg_mgr_(cfg_mgr)
@@ -47,21 +48,27 @@ ShortcutsPanel::ShortcutsPanel(ConfigManager* cfg_mgr, QWidget* parent) :
     connect(btn_default_, &QPushButton::clicked, this, [this]() { emit sgn_default_config(); });
     connect(btn_restore_, &QPushButton::clicked, this, [this]() { emit sgn_restore_config(); });
 
+    proxy_model_ = new QSortFilterProxyModel(this);
+    proxy_model_->setFilterCaseSensitivity(Qt::CaseInsensitive);
+    proxy_model_->setFilterKeyColumn(-1); // 所有列参与匹配
+    table_view_shortcuts_->setModel(proxy_model_);
+    connect(le_search_, &QLineEdit::textChanged, proxy_model_,
+            &QSortFilterProxyModel::setFilterFixedString);
+
     connect(table_view_shortcuts_, &QTableView::doubleClicked, this,
             [this](const QModelIndex& idx) {
                 if (idx.column() != ShortcutsViewModel::Column::ColKeySequence) {
                     return;
                 }
-                ShortcutActionId action_id = ShortcutActionId::PlayPause;
-                if (!shortcut_action_id_from_string(
-                        idx.data(ShortcutsViewModel::RoleActionId).toString(), action_id)) {
+                const QString id = idx.data(ShortcutsViewModel::RoleCommandId).toString();
+                if (id.isEmpty()) {
                     return;
                 }
                 KeyboardInputReadDialog diag;
                 if (diag.exec() != QDialog::Accepted) {
                     return;
                 }
-                emit sgn_rebind_requested(action_id, diag.key_sequence());
+                emit sgn_rebind_requested(id, diag.key_sequence());
             });
 }
 
@@ -81,7 +88,16 @@ QListWidgetItem* ShortcutsPanel::get_list_item()
 
 void ShortcutsPanel::set_view_model(QAbstractTableModel* model)
 {
-    table_view_shortcuts_->setModel(model);
+    proxy_model_->setSourceModel(model);
+    table_view_shortcuts_->setModel(proxy_model_);
+    table_view_shortcuts_->resizeColumnsToContents();
+}
+
+void ShortcutsPanel::set_draft_state(bool pending, bool conflict)
+{
+    btn_apply_->setEnabled(pending && !conflict);
+    btn_apply_->setToolTip(conflict ? tr("Resolve key conflicts before applying")
+                                    : tr("Apply the pending key changes"));
 }
 
 void ShortcutsPanel::load_from_json(const QJsonObject& json)

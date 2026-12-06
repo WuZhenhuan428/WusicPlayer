@@ -1,11 +1,15 @@
 #include "controller/playlist_controller.h"
 
+#include "core/command/command_registry.h"
+#include "core/command/command_spec.h"
+
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPointer>
 #include <QStringList>
 
 #include "core/logger/logger_manager.h"
@@ -568,4 +572,57 @@ PlaylistId PlaylistController::last_playlist_id() const
 EntryId PlaylistController::last_track_id() const
 {
     return last_track_id_;
+}
+
+QVector<wusic::commands::CommandSpec> PlaylistController::command_specs() const
+{
+    using wusic::commands::CommandGroup;
+    using wusic::commands::CommandScope;
+
+    wusic::commands::CommandSpec save;
+    save.id           = QStringLiteral("playlist.save");
+    save.display_name = tr("Save Playlist");
+    save.group        = CommandGroup::Playlist;
+    save.order        = 10;
+    save.default_key  = QKeySequence(Qt::CTRL | Qt::Key_S);
+    save.scope        = CommandScope::Application;
+
+    wusic::commands::CommandSpec open_files;
+    open_files.id           = QStringLiteral("playlist.open_files");
+    open_files.display_name = tr("Open File");
+    open_files.group        = CommandGroup::Playlist;
+    open_files.order        = 20;
+    open_files.default_key  = QKeySequence(Qt::CTRL | Qt::Key_O);
+    open_files.scope        = CommandScope::Application;
+
+    wusic::commands::CommandSpec load;
+    load.id           = QStringLiteral("playlist.load");
+    load.display_name = tr("Open playlist");
+    load.group        = CommandGroup::Playlist;
+    load.order        = 30;
+    load.default_key  = QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O);
+    load.scope        = CommandScope::Application;
+
+    return {save, open_files, load};
+}
+
+void PlaylistController::bind_commands(wusic::commands::CommandRegistry& registry)
+{
+    const QPointer<PlaylistController> self(this);
+
+    registry.bind_handler(QStringLiteral("playlist.save"), [self]() {
+        if (self) {
+            self->save_playlist();
+        }
+    });
+    registry.bind_handler(QStringLiteral("playlist.open_files"), [self]() {
+        if (self) {
+            self->import_files();
+        }
+    });
+    registry.bind_handler(QStringLiteral("playlist.load"), [self]() {
+        if (self) {
+            self->load_playlist();
+        }
+    });
 }

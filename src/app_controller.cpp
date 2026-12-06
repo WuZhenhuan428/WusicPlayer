@@ -23,6 +23,7 @@
 #include "model/playlist/playlist_manager.h"
 #include "panel_coordinator.h"
 #include "plugin/i_eq_plugin.h"
+#include "service/command/command_service.h"
 #include "service/display_text_service.h"
 #include "service/library_interaction_service.h"
 #include "service/notification_service/notification_service.h"
@@ -185,6 +186,7 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
         library_manager_->start_scan();
     }
 
+    initialize_commands();
     initialize_config();
     playback_restore_service_->restore();
     initialize_core_connections();
@@ -442,6 +444,25 @@ void AppController::configure_desktop_lyrics_window_relation()
     }
 }
 
+void AppController::initialize_commands()
+{
+    command_service_      = std::make_unique<wusic::commands::CommandService>(this);
+    shortcuts_controller_ = std::make_unique<ShortcutsController>(command_service_.get(), this);
+    command_service_->set_default_host(main_window_.get());
+    panel_coordinator_->set_shortcuts_controller(shortcuts_controller_.get());
+
+    // 组件自注册: 每个组件只声明自己的命令, 组合根只负责把它们收集起来
+    QVector<wusic::commands::ICommandContributor*> contributors;
+    contributors << playback_controller_ << playlist_controller_.get() << main_window_.get()
+                 << panel_coordinator_.get();
+    for (wusic::commands::ICommandContributor* contributor : contributors) {
+        command_service_->add_contributor(*contributor);
+    }
+    command_service_->seal();
+    shortcuts_controller_->reload();
+    logger->debug("[COMMAND] {} commands registered", command_service_->specs().size());
+}
+
 void AppController::initialize_config()
 {
     ConfigManager& cm = ConfigManager::get_instance();
@@ -477,8 +498,8 @@ void AppController::initialize_config()
         cm.register_module(display_text_service_.get());
         logger->debug("[CONFIG] register display text service");
     }
-    if (panel_coordinator_->shortcuts_controller()) {
-        cm.register_module(panel_coordinator_->shortcuts_controller());
+    if (command_service_) {
+        cm.register_module(command_service_.get());
         logger->debug("[CONFIG] register shortcuts controller");
     }
     cm.load_all();

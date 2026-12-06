@@ -1,4 +1,5 @@
 #pragma once
+#include "core/command/command_contributor.h"
 #include "core/config_manager/i_configurable.h"
 #include "core/types.h"
 #include "model/playlist/playlist_manager.h"
@@ -9,7 +10,9 @@
 
 class QJsonObject;
 
-class PlaylistController : public QObject, public IConfigurable
+class PlaylistController : public QObject,
+                           public IConfigurable,
+                           public wusic::commands::ICommandContributor
 {
     Q_OBJECT
 public:
@@ -28,6 +31,15 @@ public:
     void remove_playlist(const PlaylistId& id = PlaylistId());
     void save_playlist(const PlaylistId& id = PlaylistId());
     void copy_playlist(const PlaylistId& id = PlaylistId());
+
+    // ---- ICommandContributor ----
+    [[nodiscard]] QVector<wusic::commands::CommandSpec> command_specs() const override;
+    void bind_commands(wusic::commands::CommandRegistry& registry) override;
+    [[nodiscard]] QWidget* command_host() const override
+    {
+        return nullptr; // 播放列表命令是全局的
+    }
+
     // 按给定顺序重排播放列表(拖动排序)
     void reorder_playlists(const QVector<PlaylistId>& ordered_ids);
     void remove_track(const EntryId& id);

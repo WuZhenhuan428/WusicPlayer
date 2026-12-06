@@ -1,198 +1,126 @@
 #include "controller/shortcuts_controller.h"
 
-#include <QApplication>
-#include <QJsonArray>
-#include <QJsonObject>
+#include "core/command/command_sort.h"
+#include "service/command/command_service.h"
 
-ShortcutsController::ShortcutsController(QObject* parent) :
-    QObject(parent), view_model_(new ShortcutsViewModel(this))
+ShortcutsController::ShortcutsController(wusic::commands::CommandService* service,
+                                         QObject* parent) :
+    QObject(parent), service_(service), view_model_(new ShortcutsViewModel(this))
 {
-    connect(view_model_, &ShortcutsViewModel::sgn_binding_changed, this,
-            &ShortcutsController::on_binding_changed);
+    // 键位变化(用户改键 / 配置加载 / 恢复默认)后统一重装与刷新
+    connect(service_, &wusic::commands::CommandService::sgn_binding_changed, this,
+            [this](const QString& id, const QKeySequence&) {
+                install_shortcut(id);
+                rebuild_view_model();
+            });
+    connect(service_, &wusic::commands::CommandService::sgn_bindings_reloaded, this,
+            &ShortcutsController::reload);
 }
 
-void ShortcutsController::register_action(const ShortcutDescriptor& desc, ShortcutHandler handler,
-                                          QObject* parent)
+ShortcutsController::~ShortcutsController() = default;
+
+void ShortcutsController::reload()
 {
-    desc_map_.insert(desc.action_id, desc);
-    handle_map_.insert(desc.action_id, std::move(handler));
-    owner_map_.insert(desc.action_id, parent);
-
-    if (!binding_map_.contains(desc.action_id)) {
-        ShortcutBinding binding;
-        binding.action_id   = desc.action_id;
-        binding.current_key = desc.default_key;
-        binding.enabled     = true;
-        binding_map_.insert(desc.action_id, binding);
+    const QVector<wusic::commands::CommandSpec> specs = service_->specs();
+    for (const wusic::commands::CommandSpec& spec : specs) {
+        install_shortcut(spec.id);
     }
-
-    if (pending_binding_map_.contains(desc.action_id)) {
-        const ShortcutBinding pending = pending_binding_map_.take(desc.action_id);
-        auto it                       = binding_map_.find(desc.action_id);
-        if (it != binding_map_.end()) {
-            it->current_key = pending.current_key;
-            it->enabled     = pending.enabled;
-        }
-    }
-
-    rebind(desc.action_id);
     rebuild_view_model();
 }
 
-void ShortcutsController::register_operation(ShortcutActionId action_id,
-                                             const QString& display_name, ShortcutScope scope,
-                                             const QKeySequence& default_key,
-                                             ShortcutHandler handler, QObject* owner, bool editable)
+void ShortcutsController::install_shortcut(const QString& id)
 {
-    ShortcutDescriptor desc;
-    desc.action_id    = action_id;
-    desc.display_name = display_name;
-    desc.scope        = scope;
-    desc.default_key  = default_key;
-    desc.editable     = editable;
-    register_action(desc, std::move(handler), owner);
-}
+    const wusic::commands::CommandSpec spec    = service_->spec(id);
+    const wusic::commands::CommandBinding bind = service_->binding(id);
 
-void ShortcutsController::unregister_action(ShortcutActionId action_id)
-{
-    if (runtime_map_.contains(action_id) && runtime_map_[action_id]) {
-        runtime_map_[action_id]->deleteLater();
-    }
-    runtime_map_.remove(action_id);
-    handle_map_.remove(action_id);
-    binding_map_.remove(action_id);
-    desc_map_.remove(action_id);
-    owner_map_.remove(action_id);
-    rebuild_view_model();
-}
-
-bool ShortcutsController::set_shortcut(ShortcutActionId action_id, const QKeySequence& seq)
-{
-    if (!desc_map_.contains(action_id)) {
-        ShortcutBinding pending =
-            pending_binding_map_.value(action_id, ShortcutBinding{action_id, QKeySequence(), true});
-        pending.current_key = seq;
-        pending_binding_map_.insert(action_id, pending);
-        return false;
-    }
-
-    auto binding_it = binding_map_.find(action_id);
-    if (binding_it == binding_map_.end()) {
-        ShortcutBinding binding;
-        binding.action_id   = action_id;
-        binding.current_key = seq;
-        binding.enabled     = true;
-        binding_map_.insert(action_id, binding);
-    } else {
-        binding_it->current_key = seq;
-    }
-
-    rebind(action_id);
-    rebuild_view_model();
-    emit sgn_shortcut_updated(action_id, seq);
-    return true;
-}
-
-void ShortcutsController::enable_action(ShortcutActionId action_id, bool enabled)
-{
-    if (!binding_map_.contains(action_id)) {
-        ShortcutBinding pending =
-            pending_binding_map_.value(action_id, ShortcutBinding{action_id, QKeySequence(), true});
-        pending.enabled = enabled;
-        pending_binding_map_.insert(action_id, pending);
-        return;
-    }
-
-    binding_map_[action_id].enabled = enabled;
-    rebind(action_id);
-    rebuild_view_model();
-}
-
-void ShortcutsController::rebind(ShortcutActionId action_id)
-{
-    if (!desc_map_.contains(action_id)) {
-        return;
-    }
-
-    QShortcut* shortcut = runtime_map_.value(action_id);
+    QShortcut* shortcut                        = runtime_map_.value(id);
     // 先禁用再改键: 同一键同时存在两个 QShortcut 会触发 ambiguous shortcut
     if (shortcut != nullptr) {
         shortcut->setEnabled(false);
     }
 
-    const ShortcutBinding binding = binding_map_.value(action_id);
-    const ShortcutDescriptor desc = desc_map_.value(action_id);
-    QWidget* host = (binding.enabled && !binding.current_key.isEmpty())
-                        ? resolve_scope_host(desc.scope, owner_map_.value(action_id))
-                        : nullptr;
+    // 全局命令挂在默认宿主(主窗口)上, 组件命令挂在组件自己身上
+    QWidget* host = service_->host(id);
+    if (host == nullptr && spec.scope == wusic::commands::CommandScope::Application) {
+        host = service_->default_host();
+    }
+    const bool installable = bind.enabled && !bind.key.isEmpty() && host != nullptr;
 
-    if (shortcut != nullptr && qobject_cast<QWidget*>(shortcut->parent()) != host) {
-        // 宿主变了(或不再需要安装) -> 丢弃旧对象, 下次按需重建
+    if (shortcut != nullptr && shortcut->parent() != host) {
         shortcut->deleteLater();
-        runtime_map_.remove(action_id);
+        runtime_map_.remove(id);
         shortcut = nullptr;
     }
-    if (host == nullptr) {
+    if (!installable) {
         return;
     }
 
     if (shortcut == nullptr) {
-        shortcut           = new QShortcut(host);
-        const auto handler = handle_map_.value(action_id);
-        connect(shortcut, &QShortcut::activated, this, [handler]() {
-            if (handler) {
-                handler();
-            }
-        });
-        runtime_map_.insert(action_id, shortcut);
+        shortcut = new QShortcut(host);
+        connect(shortcut, &QShortcut::activated, this, [this, id]() { service_->invoke(id); });
+        runtime_map_.insert(id, shortcut);
     }
-
-    shortcut->setKey(binding.current_key);
-    shortcut->setContext(desc.scope == ShortcutScope::Application ? Qt::ApplicationShortcut
-                                                                  : Qt::WidgetWithChildrenShortcut);
+    shortcut->setKey(bind.key);
+    shortcut->setContext(spec.scope == wusic::commands::CommandScope::Application
+                             ? Qt::ApplicationShortcut
+                             : Qt::WidgetWithChildrenShortcut);
     shortcut->setEnabled(true);
 }
 
-void ShortcutsController::rebind_all()
+QKeySequence ShortcutsController::effective_key(const QString& id) const
 {
-    const auto action_ids = desc_map_.keys();
-    for (ShortcutActionId action_id : action_ids) {
-        rebind(action_id);
+    const auto draft = draft_.constFind(id);
+    if (draft != draft_.constEnd()) {
+        return draft.value();
+    }
+    return service_->binding(id).key;
+}
+
+void ShortcutsController::set_draft_key(const QString& id, const QKeySequence& key)
+{
+    draft_.insert(id, key);
+    rebuild_view_model();
+}
+
+void ShortcutsController::set_draft_defaults()
+{
+    draft_.clear();
+    for (const wusic::commands::CommandSpec& spec : service_->specs()) {
+        if (spec.editable) {
+            draft_.insert(spec.id, spec.default_key);
+        }
     }
     rebuild_view_model();
 }
 
-void ShortcutsController::reset_all_to_default()
+void ShortcutsController::clear_draft()
 {
-    for (auto it = desc_map_.constBegin(); it != desc_map_.constEnd(); ++it) {
-        set_shortcut(it.key(), it.value().default_key);
-        enable_action(it.key(), true);
+    if (draft_.isEmpty()) {
+        return;
     }
+    draft_.clear();
     rebuild_view_model();
 }
 
-void ShortcutsController::set_scope_host(ShortcutScope scope, QWidget* host)
+void ShortcutsController::apply_draft()
 {
-    scope_host_map_.insert(scope, host);
-}
-
-QVector<ShortcutBinding> ShortcutsController::bindings() const
-{
-    QVector<ShortcutBinding> result;
-    result.reserve(binding_map_.size());
-    for (auto it = binding_map_.constBegin(); it != binding_map_.constEnd(); ++it) {
-        result.push_back(it.value());
+    if (draft_.isEmpty()) {
+        return;
     }
-    return result;
-}
-
-void ShortcutsController::apply_bindings(const QVector<ShortcutBinding>& bindings)
-{
-    for (const ShortcutBinding& binding : bindings) {
-        set_shortcut(binding.action_id, binding.current_key);
-        enable_action(binding.action_id, binding.enabled);
-    }
+    // 一次写入 + 一次 reload, 避免逐条改键触发 N 次模型刷新
+    service_->set_keys(draft_);
+    draft_.clear();
     rebuild_view_model();
+}
+
+bool ShortcutsController::has_draft() const
+{
+    return !draft_.isEmpty();
+}
+
+bool ShortcutsController::draft_has_conflicts() const
+{
+    return draft_conflict_;
 }
 
 ShortcutsViewModel* ShortcutsController::view_model() const
@@ -200,84 +128,50 @@ ShortcutsViewModel* ShortcutsController::view_model() const
     return view_model_;
 }
 
-void ShortcutsController::on_binding_changed(ShortcutActionId action_id,
-                                             const QKeySequence& new_key)
+wusic::commands::CommandService* ShortcutsController::service() const
 {
-    set_shortcut(action_id, new_key);
+    return service_;
 }
 
 void ShortcutsController::rebuild_view_model()
 {
-    QVector<ShortcutItem> items;
-    items.reserve(desc_map_.size());
-    for (auto it = desc_map_.constBegin(); it != desc_map_.constEnd(); ++it) {
-        ShortcutItem item;
-        item.desc = it.value();
-        item.binding =
-            binding_map_.value(it.key(), ShortcutBinding{it.key(), QKeySequence(), true});
+    const QVector<wusic::commands::CommandSpec> specs = service_->specs();
+
+    QVector<wusic::commands::KeyEntry> entries;
+    QVector<wusic::shortcuts::CommandItem> items;
+    entries.reserve(specs.size());
+    items.reserve(specs.size());
+
+    for (const wusic::commands::CommandSpec& spec : specs) {
+        const wusic::commands::CommandBinding binding = service_->binding(spec.id);
+        const QKeySequence key                        = effective_key(spec.id);
+
+        wusic::shortcuts::CommandItem item;
+        item.spec    = spec;
+        item.key     = key;
+        item.enabled = binding.enabled;
         items.push_back(item);
+
+        entries.push_back({spec.id,
+                           spec.scope == wusic::commands::CommandScope::Application
+                               ? QStringLiteral("Application")
+                               : QStringLiteral("Component"),
+                           key, binding.enabled});
     }
+
+    const QVector<wusic::commands::CommandConflict> conflicts =
+        wusic::commands::find_conflicts(entries);
+    draft_conflict_ = !conflicts.isEmpty();
+    for (const wusic::commands::CommandConflict& conflict : conflicts) {
+        for (wusic::shortcuts::CommandItem& item : items) {
+            if (item.spec.id != conflict.id) {
+                continue;
+            }
+            item.conflict      = true;
+            item.conflict_with = conflict.conflicts_with;
+        }
+    }
+
     view_model_->set_items(items);
-}
-
-QWidget* ShortcutsController::resolve_scope_host(ShortcutScope scope, QObject* owner) const
-{
-    if (scope_host_map_.contains(scope) && scope_host_map_.value(scope)) {
-        return scope_host_map_.value(scope);
-    }
-
-    if (auto* widget_owner = qobject_cast<QWidget*>(owner)) {
-        return widget_owner;
-    }
-
-    return QApplication::activeWindow();
-}
-
-void ShortcutsController::load_from_json(const QJsonObject& json)
-{
-    QJsonObject obj      = json.value(this->config_sub_key()).toObject();
-    const QJsonArray arr = obj.value("bindings").toArray();
-    QVector<ShortcutBinding> parsed;
-    parsed.reserve(arr.size());
-
-    for (const auto& value : arr) {
-        if (!value.isObject()) {
-            continue;
-        }
-        const QJsonObject item     = value.toObject();
-        ShortcutActionId action_id = ShortcutActionId::PlayPause;
-        if (!shortcut_action_id_from_string(item.value("action_id").toString(), action_id)) {
-            continue;
-        }
-
-        ShortcutBinding binding;
-        binding.action_id = action_id;
-        binding.current_key =
-            QKeySequence::fromString(item.value("key").toString(), QKeySequence::PortableText);
-        binding.enabled = item.value("enabled").toBool(true);
-        parsed.push_back(binding);
-    }
-
-    apply_bindings(parsed);
-}
-
-QJsonObject ShortcutsController::save_to_json()
-{
-    QJsonArray arr;
-    for (const ShortcutBinding& binding : bindings()) {
-        QJsonObject item;
-        item["action_id"] = shortcut_action_id_to_string(binding.action_id);
-        item["key"]       = binding.current_key.toString(QKeySequence::PortableText);
-        item["enabled"]   = binding.enabled;
-        arr.append(item);
-    }
-
-    QJsonObject obj;
-    obj["bindings"] = arr;
-    return obj;
-}
-
-QString ShortcutsController::config_sub_key() const
-{
-    return "shortcuts";
+    emit sgn_draft_changed(!draft_.isEmpty(), draft_conflict_);
 }

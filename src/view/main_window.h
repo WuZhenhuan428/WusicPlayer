@@ -2,6 +2,7 @@
 
 #include "controller/playback_controller.h"
 #include "controller/playlist_controller.h"
+#include "core/command/command_contributor.h"
 #include "core/config_manager/i_configurable.h"
 #include "view/control_bar/control_bar.h"
 #include "view/desktop_lyrics_widget/desktop_lyrics_widget.h"
@@ -36,7 +37,9 @@
 #include <QTreeWidgetItem>
 #include <QVBoxLayout>
 
-class MainWindow : public QMainWindow, public IConfigurable
+class MainWindow : public QMainWindow,
+                   public IConfigurable,
+                   public wusic::commands::ICommandContributor
 {
     Q_OBJECT
 
@@ -53,6 +56,18 @@ public:
     [[nodiscard]] ControlBar* control_bar_widget() const;
     [[nodiscard]] DesktopLyricsWidget* desktop_lyrics_widget() const;
     void play_track_in_ui(const QString& filepath);
+    /// 显示/隐藏桌面歌词(菜单、侧栏、快捷键共用同一实现)
+    void toggle_desktop_lyrics();
+    /// 锁定/解锁桌面歌词(锁定后整窗鼠标穿透)
+    void toggle_desktop_lyrics_lock();
+
+    // ---- ICommandContributor ----
+    [[nodiscard]] QVector<wusic::commands::CommandSpec> command_specs() const override;
+    void bind_commands(wusic::commands::CommandRegistry& registry) override;
+    [[nodiscard]] QWidget* command_host() const override
+    {
+        return const_cast<MainWindow*>(this);
+    }
 
     void load_from_json(const QJsonObject& json) override;
     QJsonObject save_to_json() override;

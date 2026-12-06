@@ -1,5 +1,8 @@
 #include "view/main_window.h"
 
+#include "core/command/command_registry.h"
+#include "core/command/command_spec.h"
+
 #include <QApplication>
 #include <QHeaderView>
 #include <QJsonObject>
@@ -105,16 +108,11 @@ void MainWindow::init_menu_connections()
     connect(act_search_panel_, &QAction::triggered, this,
             &MainWindow::sgn_oepn_search_panel_requested);
     connect(act_log_viewer_, &QAction::triggered, this, &MainWindow::sgn_open_log_viewer_requested);
-    connect(act_show_desktop_lyrics_, &QAction::toggled, this, [this](bool checked) {
-        if (desktop_lyrics_widget_) {
-            desktop_lyrics_widget_->setVisible(checked);
-        }
-    });
-    connect(act_lock_desktop_lyrics_, &QAction::triggered, this, [this]() {
-        if (desktop_lyrics_widget_) {
-            desktop_lyrics_widget_->set_locked(!desktop_lyrics_widget_->is_locked());
-        }
-    });
+    // 勾选态由 DesktopLyricsWidget 的可见性/锁定信号回写, 这里只触发动作
+    connect(act_show_desktop_lyrics_, &QAction::triggered, this,
+            &MainWindow::toggle_desktop_lyrics);
+    connect(act_lock_desktop_lyrics_, &QAction::triggered, this,
+            &MainWindow::toggle_desktop_lyrics_lock);
 }
 
 void MainWindow::init_ui()
@@ -218,16 +216,10 @@ void MainWindow::build_central_area()
     main_splitter_->setContentsMargins(0, 0, 0, 0);
 
     side_panel_ = new SidePanel(center_widget_);
-    connect(side_panel_, &SidePanel::sgn_toggle_desktop_lyrics, this, [this]() {
-        if (desktop_lyrics_widget_) {
-            desktop_lyrics_widget_->setVisible(!desktop_lyrics_widget_->isVisible());
-        }
-    });
-    connect(side_panel_, &SidePanel::sgn_toggle_desktop_lyrics_lock, this, [this]() {
-        if (desktop_lyrics_widget_) {
-            desktop_lyrics_widget_->set_locked(!desktop_lyrics_widget_->is_locked());
-        }
-    });
+    connect(side_panel_, &SidePanel::sgn_toggle_desktop_lyrics, this,
+            &MainWindow::toggle_desktop_lyrics);
+    connect(side_panel_, &SidePanel::sgn_toggle_desktop_lyrics_lock, this,
+            &MainWindow::toggle_desktop_lyrics_lock);
     hbl_centre_ = new QHBoxLayout(center_widget_);
     hbl_centre_->setContentsMargins(0, 0, 0, 0);
     hbl_centre_->setSpacing(0);
@@ -329,4 +321,56 @@ void MainWindow::quit_application()
     // 窗口可能已通过 closeEvent 的 hide 分支隐藏到托盘:此时 close() 不会触发
     // lastWindowClosed(), quitOnLastWindowClosed 不生效, 必须显式退出事件循环。
     QApplication::quit();
+}
+
+void MainWindow::toggle_desktop_lyrics()
+{
+    if (desktop_lyrics_widget_ == nullptr) {
+        return;
+    }
+    if (desktop_lyrics_widget_->isVisible()) {
+        desktop_lyrics_widget_->hide();
+        return;
+    }
+    if (desktop_lyrics_widget_->parentWidget() != nullptr) {
+        // Wayland 下必须是独立窗口; X11/Windows 同样按独立窗口处理以便置顶
+        desktop_lyrics_widget_->setParent(nullptr);
+    }
+    desktop_lyrics_widget_->show();
+}
+
+void MainWindow::toggle_desktop_lyrics_lock()
+{
+    if (desktop_lyrics_widget_ != nullptr) {
+        desktop_lyrics_widget_->set_locked(!desktop_lyrics_widget_->is_locked());
+    }
+}
+
+QVector<wusic::commands::CommandSpec> MainWindow::command_specs() const
+{
+    wusic::commands::CommandSpec toggle;
+    toggle.id           = QStringLiteral("lyrics.toggle_window");
+    toggle.display_name = tr("Show / Hide Desktop Lyrics");
+    toggle.group        = wusic::commands::CommandGroup::Lyrics;
+    toggle.order        = 10;
+    toggle.default_key  = QKeySequence(Qt::CTRL | Qt::Key_L);
+    toggle.scope        = wusic::commands::CommandScope::Application;
+
+    wusic::commands::CommandSpec lock;
+    lock.id           = QStringLiteral("lyrics.toggle_lock");
+    lock.display_name = tr("Lock Desktop Lyrics");
+    lock.group        = wusic::commands::CommandGroup::Lyrics;
+    lock.order        = 20;
+    lock.scope        = wusic::commands::CommandScope::Application;
+    lock.editable     = false; // 无默认键, 只从菜单/按钮触发
+
+    return {toggle, lock};
+}
+
+void MainWindow::bind_commands(wusic::commands::CommandRegistry& registry)
+{
+    registry.bind_handler(QStringLiteral("lyrics.toggle_window"),
+                          [this]() { toggle_desktop_lyrics(); });
+    registry.bind_handler(QStringLiteral("lyrics.toggle_lock"),
+                          [this]() { toggle_desktop_lyrics_lock(); });
 }

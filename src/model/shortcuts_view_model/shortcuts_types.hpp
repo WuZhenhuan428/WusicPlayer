@@ -1,74 +1,22 @@
 #pragma once
 
+#include "core/command/command_spec.h"
+
 #include <QKeySequence>
 #include <QString>
-#include <QVector>
-#include <magic_enum/magic_enum.hpp>
 
-enum class ShortcutScope
+namespace wusic::shortcuts
 {
-    Application, // global
-    MainWindow,
-    PlaylistView,
-    SearchPanel,
-    DesktopLyrics,
-};
 
-enum class ShortcutActionId
+/// 快捷键面板的一行: 命令声明 + 当前键位 + 冲突结果。
+/// 由 ShortcutsController 汇总后交给 ShortcutsViewModel, 模型本身不做计算。
+struct CommandItem
 {
-    PlayPause,
-    Stop,
-    OpenSearch,
-    ShowHideDesktopLyrics,
-    SavePlaylist,
-    OpenFile,
-    OpenPlaylist,
-    OpenSettings,
-    // ...
-};
-
-inline QString shortcut_action_id_to_string(ShortcutActionId action_id)
-{
-    return QString::fromStdString(std::string(magic_enum::enum_name(action_id)));
-}
-
-inline bool shortcut_action_id_from_string(const QString& value, ShortcutActionId& out)
-{
-    const auto parsed = magic_enum::enum_cast<ShortcutActionId>(value.toStdString());
-    if (!parsed.has_value()) {
-        return false;
-    }
-    out = parsed.value();
-    return true;
-}
-
-// NOLINTNEXTLINE(readability-identifier-naming)
-inline size_t qHash(ShortcutActionId key, size_t seed = 0)
-{
-    return qHash(static_cast<int>(key), seed);
-}
-
-struct ShortcutDescriptor
-{
-    ShortcutActionId action_id;
-    QString display_name;
-    // QString category;
-    ShortcutScope scope;
-    QKeySequence default_key;
-    bool editable = true;
-};
-
-struct ShortcutBinding
-{
-    ShortcutActionId action_id;
-    QKeySequence current_key;
-    bool enabled = true;
-};
-
-struct ShortcutItem
-{
-    ShortcutDescriptor desc;
-    ShortcutBinding binding;
+    commands::CommandSpec spec;
+    QKeySequence key;
+    bool enabled  = true;
     bool conflict = false;
-    QString conflict_with_action_id;
+    QString conflict_with; // 与哪个命令 id 冲突
 };
+
+} // namespace wusic::shortcuts
