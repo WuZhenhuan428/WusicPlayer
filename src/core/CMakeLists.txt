@@ -34,6 +34,12 @@ add_library(wusic_core STATIC
     utils/string.hpp
     utils/sysinfo.hpp
 
+    command/command_contributor.h
+    command/command_registry.h
+    command/command_spec.h
+    command/command_sort.cpp
+    command/command_sort.h
+
     dsl/dsl_token.h
     dsl/ast.h
     dsl/lexer.h
