@@ -1,4 +1,11 @@
 add_library(wusic_service STATIC
+    command/binding_store.cpp
+    command/binding_store.h
+    command/command_conflicts.cpp
+    command/command_conflicts.h
+    command/command_service.cpp
+    command/command_service.h
+
     playback_service.cpp
     playback_service.h
 
