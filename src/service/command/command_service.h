@@ -9,6 +9,7 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QKeySequence>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -43,7 +44,7 @@ public:
     // ---- CommandRegistry ----
     void bind_handler(const QString& id, Handler handler) override;
 
-    /// 校验并固定命令表: 重复 id / 未绑定处理器 / 可编辑却无默认键
+    /// 校验并固定命令表: 重复 id / 未绑定处理器 / 可编辑却无默认键 / 组件命令缺宿主
     void seal();
     [[nodiscard]] bool sealed() const
     {
@@ -54,20 +55,19 @@ public:
     /// 已按展示顺序排序
     [[nodiscard]] QVector<CommandSpec> specs() const;
     [[nodiscard]] CommandSpec spec(const QString& id) const;
-    [[nodiscard]] CommandBinding binding(const QString& id) const;
+    /// 当前键位; 空键表示没有快捷键
+    [[nodiscard]] QKeySequence binding(const QString& id) const;
     /// 命令的宿主控件(Component 作用域); nullptr 表示已声明但未提供
     [[nodiscard]] QWidget* host(const QString& id) const;
     /// 全局命令的落点(通常为主窗口), 由组合根注入
     void set_default_host(QWidget* host);
     [[nodiscard]] QWidget* default_host() const;
 
-    bool set_key(const QString& id, const QKeySequence& key);
-    /// 批量改键(面板 Apply): 全部写入后只发一次 sgn_bindings_reloaded
+    /// 批量改键(面板 Apply): 忽略不可编辑/未声明的 id, 全部写入后只发一次 sgn_bindings_reloaded
     void set_keys(const QHash<QString, QKeySequence>& keys);
-    void set_enabled(const QString& id, bool enabled);
-    void reset_to_defaults();
 
-    [[nodiscard]] QVector<CommandConflict> conflicts() const;
+    /// 触发命令。**不**检查键位是否为空: 键位只决定"怎么触发", 不决定"能不能触发"
+    /// (菜单项、按钮也走这里), 这与"禁用一个快捷键 ≠ 禁用该功能"一致。
     void invoke(const QString& id);
 
     [[nodiscard]] BindingStore& bindings()
@@ -81,8 +81,7 @@ public:
     [[nodiscard]] QString config_sub_key() const override;
 
 signals:
-    void sgn_binding_changed(const QString& id, const QKeySequence& key);
-    /// 批量变更(配置加载 / 恢复默认)之后发出
+    /// 键位整体变化(配置加载 / 面板 Apply)之后发出, 呈现面据此全量重装
     void sgn_bindings_reloaded();
 
 private:

@@ -12,20 +12,12 @@
 namespace wusic::commands
 {
 
-/// 一条命令的当前键位
-struct CommandBinding
-{
-    QKeySequence key;
-    bool enabled = true;
-};
-
 /**
- * @brief 用户键位存储: 默认值来自 CommandSpec, 覆盖值来自配置文件。
+ * @brief 键位存储: 默认值来自 CommandSpec, 覆盖值来自配置文件。
  *
- * 只做数据与持久化, 不关心呈现面。键位冲突判定见 command_conflicts.h (纯函数)。
- * 配置格式:
- *   "shortcuts": { "bindings": [ { "action_id": ..., "key": ..., "enabled": ... } ] }
- * 与迁移前的 ShortcutsController 一致, 因此旧配置可直接读取。
+ * 空键即"没有快捷键"(用户清空即解绑), 因此不单独维护 enabled 标志。
+ * 覆盖值等于默认值时不写覆盖, 配置里只留真正的自定义项。
+ * 配置格式: "shortcuts": { "bindings": [ { "action_id": ..., "key": ... } ] }
  */
 class BindingStore : public IConfigurable
 {
@@ -34,12 +26,11 @@ public:
     void set_defaults(const QVector<CommandSpec>& specs);
 
     [[nodiscard]] bool contains(const QString& id) const;
-    /// 缺省返回空键/启用; 已声明但无覆盖时返回默认值
-    [[nodiscard]] CommandBinding binding(const QString& id) const;
+    /// 缺省(或用户清空)返回空键
+    [[nodiscard]] QKeySequence binding(const QString& id) const;
 
-    bool set_key(const QString& id, const QKeySequence& key);
-    bool set_enabled(const QString& id, bool enabled);
-    void reset_to_defaults();
+    /// 批量写入; 未声明的 id 被忽略。返回是否发生了实际变化
+    bool set_keys(const QHash<QString, QKeySequence>& keys);
 
     // ---- IConfigurable ----
     void load_from_json(const QJsonObject& json) override;
@@ -47,8 +38,8 @@ public:
     [[nodiscard]] QString config_sub_key() const override;
 
 private:
-    QHash<QString, CommandBinding> defaults_;
-    QHash<QString, CommandBinding> overrides_;
+    QHash<QString, QKeySequence> defaults_;
+    QHash<QString, QKeySequence> overrides_;
 };
 
 } // namespace wusic::commands

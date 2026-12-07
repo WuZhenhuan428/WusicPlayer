@@ -31,7 +31,6 @@ public:
         RoleCommandId = Qt::UserRole + 1,
         RoleConflict,
         RoleConflictWith,
-        RoleEnabled,
     };
 
     explicit ShortcutsViewModel(QObject* parent = nullptr);

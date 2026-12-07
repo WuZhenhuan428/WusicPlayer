@@ -18,10 +18,21 @@ QString group_key_of(const KeyEntry& entry)
 
 bool participates(const KeyEntry& entry)
 {
-    return entry.enabled && !entry.key.isEmpty();
+    return !entry.domain.isEmpty() && !entry.key.isEmpty();
 }
 
 } // namespace
+
+QString conflict_domain(CommandScope scope, const QWidget* host)
+{
+    if (scope == CommandScope::Application) {
+        return QStringLiteral("app");
+    }
+    if (host == nullptr) {
+        return {};
+    }
+    return QStringLiteral("widget:") + QString::number(reinterpret_cast<quintptr>(host), 16);
+}
 
 QVector<CommandConflict> find_conflicts(const QVector<KeyEntry>& entries)
 {

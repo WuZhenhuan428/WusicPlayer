@@ -31,17 +31,14 @@ struct CommandSpec
 {
     /// 稳定标识, 形如 "<域>.<动作>" (如 "library.refresh")。写进配置文件, 不要随意改名。
     QString id;
-    /// 设置面板/菜单显示文本(注册时已翻译)
+    /// 设置面板显示文本(注册时已翻译)
     QString display_name;
     CommandGroup group = CommandGroup::Playback;
     /// 组内顺序; 建议用 10/20/30 留出空隙, 避免插入时要重排
     int order          = 0;
     QKeySequence default_key;
     CommandScope scope = CommandScope::Application;
-    bool editable      = true;  // 是否允许用户改键
-    bool checkable     = false; // 菜单/托盘需要勾选态
-    bool in_menu       = false; // 是否需要由注册表托管 QAction
-    QString icon;               // 可选: 菜单/托盘图标资源路径
+    bool editable      = true; // 是否允许用户改键
 };
 
 } // namespace wusic::commands

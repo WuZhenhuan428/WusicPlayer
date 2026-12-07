@@ -6,6 +6,7 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QKeySequence>
 #include <QObject>
 #include <QPointer>
 #include <QShortcut>
@@ -45,6 +46,7 @@ public:
     void reload();
 
     // ---- 面板编辑(draft): 改动先进草稿, apply_draft() 才落到 CommandService ----
+    /// 记录一条草稿; 不可编辑的命令被忽略, 与当前键相同的改动直接撤销(不算 pending)
     void set_draft_key(const QString& id, const QKeySequence& key);
     /// 把全部命令的草稿键位恢复为默认值(仅预览, 仍需 apply_draft 提交)
     void set_draft_defaults();

@@ -31,8 +31,8 @@ namespace
 bool same_row(const wusic::shortcuts::CommandItem& lhs, const wusic::shortcuts::CommandItem& rhs)
 {
     return lhs.spec.id == rhs.spec.id && lhs.spec.display_name == rhs.spec.display_name &&
-           lhs.spec.group == rhs.spec.group && lhs.key == rhs.key && lhs.enabled == rhs.enabled &&
-           lhs.conflict == rhs.conflict && lhs.conflict_with == rhs.conflict_with;
+           lhs.spec.group == rhs.spec.group && lhs.key == rhs.key && lhs.conflict == rhs.conflict &&
+           lhs.conflict_with == rhs.conflict_with;
 }
 
 } // namespace
@@ -57,8 +57,7 @@ void ShortcutsViewModel::set_items(const QVector<wusic::shortcuts::CommandItem>&
         }
         items_[row] = items.at(row);
         emit dataChanged(index(row, 0), index(row, ColCount - 1),
-                         {Qt::DisplayRole, Qt::EditRole, RoleCommandId, RoleConflict,
-                          RoleConflictWith, RoleEnabled});
+                         {Qt::DisplayRole, RoleCommandId, RoleConflict, RoleConflictWith});
     }
 }
 
@@ -128,9 +127,6 @@ QVariant ShortcutsViewModel::data(const QModelIndex& index, int role) const
     }
     if (role == RoleConflictWith) {
         return item.conflict_with;
-    }
-    if (role == RoleEnabled) {
-        return item.enabled;
     }
     return {};
 }

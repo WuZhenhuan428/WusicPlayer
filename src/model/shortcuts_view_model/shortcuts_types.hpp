@@ -14,7 +14,6 @@ struct CommandItem
 {
     commands::CommandSpec spec;
     QKeySequence key;
-    bool enabled  = true;
     bool conflict = false;
     QString conflict_with; // 与哪个命令 id 冲突
 };

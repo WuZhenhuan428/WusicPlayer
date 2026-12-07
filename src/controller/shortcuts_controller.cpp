@@ -30,10 +30,10 @@ void ShortcutsController::reload()
 
 void ShortcutsController::install_shortcut(const QString& id)
 {
-    const wusic::commands::CommandSpec spec    = service_->spec(id);
-    const wusic::commands::CommandBinding bind = service_->binding(id);
+    const wusic::commands::CommandSpec spec = service_->spec(id);
+    const QKeySequence key                  = service_->binding(id);
 
-    QShortcut* shortcut                        = runtime_map_.value(id);
+    QShortcut* shortcut                     = runtime_map_.value(id);
     // 先禁用再改键: 同一键同时存在两个 QShortcut 会触发 ambiguous shortcut
     if (shortcut != nullptr) {
         shortcut->setEnabled(false);
@@ -44,23 +44,26 @@ void ShortcutsController::install_shortcut(const QString& id)
     if (host == nullptr && spec.scope == wusic::commands::CommandScope::Application) {
         host = service_->default_host();
     }
-    const bool installable = bind.enabled && !bind.key.isEmpty() && host != nullptr;
+    if (key.isEmpty()) {
+        return; // 用户清空了键位 = 没有快捷键(不是错误)
+    }
+    if (host == nullptr) {
+        // 面板会显示这条命令"有键", 但实际装不上; seal() 已对 Component 情况告警, 这里补上运行期
+        log()->warn("[COMMAND] no host for shortcut, skipped: {}", id.toStdString());
+        return;
+    }
 
     if (shortcut != nullptr && shortcut->parent() != host) {
         shortcut->deleteLater();
         runtime_map_.remove(id);
         shortcut = nullptr;
     }
-    if (!installable) {
-        return;
-    }
-
     if (shortcut == nullptr) {
         shortcut = new QShortcut(host);
         connect(shortcut, &QShortcut::activated, this, [this, id]() { service_->invoke(id); });
         runtime_map_.insert(id, shortcut);
     }
-    shortcut->setKey(bind.key);
+    shortcut->setKey(key);
     shortcut->setContext(spec.scope == wusic::commands::CommandScope::Application
                              ? Qt::ApplicationShortcut
                              : Qt::WidgetWithChildrenShortcut);
@@ -78,7 +81,18 @@ QKeySequence ShortcutsController::effective_key(const QString& id) const
 
 void ShortcutsController::set_draft_key(const QString& id, const QKeySequence& key)
 {
-    draft_.insert(id, key);
+    if (!service_->contains(id)) {
+        return;
+    }
+    if (!service_->spec(id).editable) {
+        log()->warn("[COMMAND] reject rebind for non-editable command: {}", id.toStdString());
+        return;
+    }
+    if (service_->binding(id) == key) {
+        draft_.remove(id); // 改回原值: 视为没有改动
+    } else {
+        draft_.insert(id, key);
+    }
     rebuild_view_model();
 }
 
@@ -143,27 +157,24 @@ void ShortcutsController::rebuild_view_model()
     items.reserve(specs.size());
 
     for (const wusic::commands::CommandSpec& spec : specs) {
-        const wusic::commands::CommandBinding binding = service_->binding(spec.id);
-        const QKeySequence key                        = effective_key(spec.id);
+        const QKeySequence key = effective_key(spec.id);
 
         wusic::shortcuts::CommandItem item;
-        item.spec    = spec;
-        item.key     = key;
-        item.enabled = binding.enabled;
+        item.spec = spec;
+        item.key  = key;
         items.push_back(item);
 
-        entries.push_back({
-            spec.id,
-            spec.scope == wusic::commands::CommandScope::Application ? QStringLiteral("Application")
-                                                                     : QStringLiteral("Component"),
-            key,
-            binding.enabled,
-        });
+        const QString domain =
+            wusic::commands::conflict_domain(spec.scope, service_->host(spec.id));
+        entries.push_back({spec.id, domain, key});
     }
 
     const QVector<wusic::commands::CommandConflict> conflicts =
         wusic::commands::find_conflicts(entries);
-    draft_conflict_ = !conflicts.isEmpty();
+    // 只有"草稿改动涉及的"冲突才阻止提交: 已提交状态里的历史冲突(手改配置造成)
+    // 必须允许用户改一处再 Apply, 否则 Apply 会被永久置灰、无从修复
+    draft_conflict_ = std::ranges::any_of(
+        conflicts, [this](const auto& conflict) { return draft_.contains(conflict.id); });
     for (const wusic::commands::CommandConflict& conflict : conflicts) {
         for (wusic::shortcuts::CommandItem& item : items) {
             if (item.spec.id != conflict.id) {

@@ -106,7 +106,7 @@ CommandSpec CommandService::spec(const QString& id) const
     return specs_.value(id, CommandSpec{});
 }
 
-CommandBinding CommandService::binding(const QString& id) const
+QKeySequence CommandService::binding(const QString& id) const
 {
     return bindings_.binding(id);
 }
@@ -126,54 +126,23 @@ QWidget* CommandService::default_host() const
     return default_host_.data();
 }
 
-bool CommandService::set_key(const QString& id, const QKeySequence& key)
-{
-    if (!bindings_.set_key(id, key)) {
-        return false;
-    }
-    emit sgn_binding_changed(id, key);
-    return true;
-}
-
 void CommandService::set_keys(const QHash<QString, QKeySequence>& keys)
 {
-    bool changed = false;
+    QHash<QString, QKeySequence> accepted;
+    accepted.reserve(keys.size());
     for (auto it = keys.constBegin(); it != keys.constEnd(); ++it) {
-        if (bindings_.set_key(it.key(), it.value())) {
-            changed = true;
+        const auto spec = specs_.constFind(it.key());
+        if (spec == specs_.constEnd() || !spec->editable) {
+            // 不可编辑的命令(如"锁定桌面歌词")只能由菜单/按钮触发, 不接受用户改键
+            log()->warn("[COMMAND] key ignored for non-editable/unknown id: {}",
+                        it.key().toStdString());
+            continue;
         }
+        accepted.insert(it.key(), it.value());
     }
-    if (changed) {
+    if (bindings_.set_keys(accepted)) {
         emit sgn_bindings_reloaded();
     }
-}
-
-void CommandService::set_enabled(const QString& id, bool enabled)
-{
-    if (bindings_.set_enabled(id, enabled)) {
-        emit sgn_binding_changed(id, bindings_.binding(id).key);
-    }
-}
-
-void CommandService::reset_to_defaults()
-{
-    bindings_.reset_to_defaults();
-    emit sgn_bindings_reloaded();
-}
-
-QVector<CommandConflict> CommandService::conflicts() const
-{
-    // 冲突域按作用域区分: 全局命令与组件命令不会"同时可触发", 互不判重
-    QVector<KeyEntry> entries;
-    entries.reserve(specs_.size());
-    for (const CommandSpec& spec : specs()) {
-        const CommandBinding current = bindings_.binding(spec.id);
-        entries.push_back({spec.id,
-                           spec.scope == CommandScope::Application ? QStringLiteral("Application")
-                                                                   : QStringLiteral("Component"),
-                           current.key, current.enabled});
-    }
-    return find_conflicts(entries);
 }
 
 void CommandService::invoke(const QString& id)
