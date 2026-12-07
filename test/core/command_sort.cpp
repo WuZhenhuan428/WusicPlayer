@@ -74,23 +74,3 @@ TEST_CASE("不同分组的同名 order 不互相干扰", "[command]")
     CHECK(sorted.at(0).group == CommandGroup::Playback);
     CHECK(sorted.at(1).group == CommandGroup::Window);
 }
-
-TEST_CASE("重复 id 检测", "[command]")
-{
-    const QVector<CommandSpec> specs = {
-        make_spec(QStringLiteral("a.one"), CommandGroup::Playback, 10),
-        make_spec(QStringLiteral("a.two"), CommandGroup::Playback, 20),
-        make_spec(QStringLiteral("a.one"), CommandGroup::Playback, 30),
-        make_spec(QStringLiteral("a.one"), CommandGroup::Playback, 40),
-        make_spec(QStringLiteral("a.two"), CommandGroup::Playback, 50),
-    };
-    // 每个重复 id 只报一次, 按首次出现顺序
-    const QVector<QString> duplicates = duplicate_ids(specs);
-    REQUIRE(duplicates.size() == 2);
-    CHECK(duplicates.at(0) == QStringLiteral("a.one"));
-    CHECK(duplicates.at(1) == QStringLiteral("a.two"));
-
-    CHECK(duplicate_ids({}).isEmpty());
-    CHECK(
-        duplicate_ids({make_spec(QStringLiteral("a.one"), CommandGroup::Playback, 10)}).isEmpty());
-}

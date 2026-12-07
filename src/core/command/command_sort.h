@@ -15,7 +15,4 @@ namespace wusic::commands
 /// 返回按展示顺序排好的副本(不改入参)。与注册顺序、容器迭代序无关。
 [[nodiscard]] QVector<CommandSpec> sorted_for_display(QVector<CommandSpec> specs);
 
-/// 重复的 id(按首次出现顺序, 不含重复项)。空表示无重复。
-[[nodiscard]] QVector<QString> duplicate_ids(const QVector<CommandSpec>& specs);
-
 } // namespace wusic::commands

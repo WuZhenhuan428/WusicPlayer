@@ -24,12 +24,15 @@ CommandService::CommandService(QObject* parent) : QObject(parent) {}
 void CommandService::add_contributor(ICommandContributor& contributor)
 {
     const QVector<CommandSpec> specs = contributor.command_specs();
-    add_specs(specs);
+    // 先登记宿主再入表: 重复 id 会被 add_specs 丢弃, 不能让后来的组件劫持先声明者的宿主
     if (QWidget* host = contributor.command_host()) {
         for (const CommandSpec& spec : specs) {
-            hosts_.insert(spec.id, host);
+            if (!specs_.contains(spec.id)) {
+                hosts_.insert(spec.id, host);
+            }
         }
     }
+    add_specs(specs);
     contributor.bind_commands(*this);
 }
 
@@ -39,10 +42,19 @@ void CommandService::add_specs(const QVector<CommandSpec>& specs)
         log()->warn("[COMMAND] add_specs after seal ignored ({} specs)", specs.size());
         return;
     }
+
+    // 分散注册的核心风险就是"撞 id": 早发现早报错, 不允许后者静默覆盖前者
+    QVector<CommandSpec> accepted;
+    accepted.reserve(specs.size());
     for (const CommandSpec& spec : specs) {
+        if (specs_.contains(spec.id)) {
+            log()->error("[COMMAND] duplicate id ignored: {}", spec.id.toStdString());
+            continue;
+        }
         specs_.insert(spec.id, spec);
+        accepted.push_back(spec);
     }
-    bindings_.set_defaults(specs);
+    bindings_.set_defaults(accepted);
 }
 
 void CommandService::bind_handler(const QString& id, Handler handler)
@@ -63,7 +75,6 @@ void CommandService::seal()
 
     const QVector<CommandSpec> sorted = sorted_for_display(specs_.values());
 
-    // 重复 id 在 QHash 阶段已被合并, 这里用原始列表无法发现; 改为校验处理器与默认键
     for (const CommandSpec& spec : sorted) {
         if (!handlers_.contains(spec.id)) {
             log()->warn("[COMMAND] no handler bound: {}", spec.id.toStdString());
@@ -71,6 +82,10 @@ void CommandService::seal()
         if (spec.editable && spec.default_key.isEmpty()) {
             log()->warn("[COMMAND] editable command without default key: {}",
                         spec.id.toStdString());
+        }
+        if (spec.scope == CommandScope::Component && host(spec.id) == nullptr) {
+            // 没有宿主就装不了 QShortcut; 面板却会显示"已绑定", 必须让人能看见
+            log()->warn("[COMMAND] component command without host: {}", spec.id.toStdString());
         }
     }
     log()->info("[COMMAND] sealed with {} commands", sorted.size());

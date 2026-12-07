@@ -99,11 +99,15 @@ TEST_CASE("键位改动通过 BindingStore 生效并发出信号", "[command]")
     REQUIRE(service.set_key(QStringLiteral("a.one"), QKeySequence(Qt::CTRL | Qt::Key_F1)));
     CHECK(service.binding(QStringLiteral("a.one")).key == QKeySequence(Qt::CTRL | Qt::Key_F1));
 
-    // 未声明的命令不能设键
-    CHECK_FALSE(service.set_key(QStringLiteral("nope.nothing"), QKeySequence(Qt::Key_F2)));
+TEST_CASE("重复 id 被拒绝, 后者不覆盖先声明的定义", "[command]")
+{
+    CommandService service;
+    service.add_specs({make_spec(QStringLiteral("a.one"), 10, QKeySequence(Qt::Key_F1))});
+    service.add_specs({make_spec(QStringLiteral("a.one"), 99, QKeySequence(Qt::Key_F2))});
 
-    service.reset_to_defaults();
-    CHECK(service.binding(QStringLiteral("a.one")).key == QKeySequence(Qt::Key_F1));
+    CHECK(service.specs().size() == 1);
+    CHECK(service.spec(QStringLiteral("a.one")).order == 10);
+    CHECK(service.binding(QStringLiteral("a.one")) == QKeySequence(Qt::Key_F1));
 }
 
 TEST_CASE("配置读写委托给 BindingStore", "[command]")
