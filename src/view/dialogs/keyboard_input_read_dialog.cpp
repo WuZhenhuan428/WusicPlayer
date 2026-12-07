@@ -9,7 +9,7 @@
 #include <QString>
 #include <QVBoxLayout>
 
-KeyboardInputReadDialog::KeyboardInputReadDialog()
+KeyboardInputReadDialog::KeyboardInputReadDialog(QWidget* parent) : QDialog(parent)
 {
     le_display_ = new QLineEdit(this);
     le_display_->setReadOnly(true);

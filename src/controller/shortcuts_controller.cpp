@@ -1,18 +1,28 @@
 #include "controller/shortcuts_controller.h"
 
 #include "core/command/command_sort.h"
+#include "core/logger/logger_manager.h"
+#include "service/command/command_conflicts.h"
 #include "service/command/command_service.h"
+
+#include <algorithm>
+
+namespace
+{
+
+Logger* log()
+{
+    static Logger* instance = LoggerManager::file_logger("command", {"console", "gui"});
+    return instance;
+}
+
+} // namespace
 
 ShortcutsController::ShortcutsController(wusic::commands::CommandService* service,
                                          QObject* parent) :
     QObject(parent), service_(service), view_model_(new ShortcutsViewModel(this))
 {
-    // 键位变化(用户改键 / 配置加载 / 恢复默认)后统一重装与刷新
-    connect(service_, &wusic::commands::CommandService::sgn_binding_changed, this,
-            [this](const QString& id, const QKeySequence&) {
-                install_shortcut(id);
-                rebuild_view_model();
-            });
+    // 键位变化(用户 Apply / 配置加载)后统一重装与刷新
     connect(service_, &wusic::commands::CommandService::sgn_bindings_reloaded, this,
             &ShortcutsController::reload);
 }
@@ -76,7 +86,7 @@ QKeySequence ShortcutsController::effective_key(const QString& id) const
     if (draft != draft_.constEnd()) {
         return draft.value();
     }
-    return service_->binding(id).key;
+    return service_->binding(id);
 }
 
 void ShortcutsController::set_draft_key(const QString& id, const QKeySequence& key)
@@ -104,6 +114,7 @@ void ShortcutsController::set_draft_defaults()
             draft_.insert(spec.id, spec.default_key);
         }
     }
+    drop_noop_drafts();
     rebuild_view_model();
 }
 
@@ -116,15 +127,22 @@ void ShortcutsController::clear_draft()
     rebuild_view_model();
 }
 
-void ShortcutsController::apply_draft()
+bool ShortcutsController::apply_draft()
 {
     if (draft_.isEmpty()) {
-        return;
+        return false;
     }
-    // 一次写入 + 一次 reload, 避免逐条改键触发 N 次模型刷新
-    service_->set_keys(draft_);
+    if (draft_conflict_) {
+        // UI 已禁用 Apply; 这里再挡一次, 避免将来别的入口把冲突键写进去
+        log()->warn("[COMMAND] apply rejected: draft has key conflicts");
+        return false;
+    }
+    // 先清草稿: set_keys 会同步发 sgn_bindings_reloaded -> reload() 重建模型,
+    // 此时渲染的就是提交后的状态, 不需要再自己刷一遍
+    const QHash<QString, QKeySequence> pending = draft_;
     draft_.clear();
-    rebuild_view_model();
+    service_->set_keys(pending);
+    return true;
 }
 
 bool ShortcutsController::has_draft() const
@@ -145,6 +163,17 @@ ShortcutsViewModel* ShortcutsController::view_model() const
 wusic::commands::CommandService* ShortcutsController::service() const
 {
     return service_;
+}
+
+void ShortcutsController::drop_noop_drafts()
+{
+    for (auto it = draft_.begin(); it != draft_.end();) {
+        if (service_->binding(it.key()) == it.value()) {
+            it = draft_.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void ShortcutsController::rebuild_view_model()

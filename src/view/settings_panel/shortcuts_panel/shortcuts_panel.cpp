@@ -9,6 +9,51 @@
 #include <QJsonObject>
 #include <QSortFilterProxyModel>
 
+namespace
+{
+
+/// 只在 动作名/键位/分组 三列里匹配; "状态"列(Conflict)是计算结果, 不该被搜索命中
+class ShortcutsFilterProxy : public QSortFilterProxyModel
+{
+public:
+    using QSortFilterProxyModel::QSortFilterProxyModel;
+
+    void set_needle(const QString& needle)
+    {
+        if (needle_ == needle) {
+            return;
+        }
+        beginFilterChange();
+        needle_ = needle;
+        endFilterChange();
+    }
+
+protected:
+    [[nodiscard]] bool filterAcceptsRow(int row, const QModelIndex& parent) const override
+    {
+        if (needle_.isEmpty()) {
+            return true;
+        }
+        const QAbstractItemModel* source = sourceModel();
+        if (source == nullptr) {
+            return true;
+        }
+        for (int column = 0; column < ShortcutsViewModel::ColConflict; ++column) {
+            const QString text =
+                source->index(row, column, parent).data(Qt::DisplayRole).toString();
+            if (text.contains(needle_, Qt::CaseInsensitive)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    QString needle_;
+};
+
+} // namespace
+
 ShortcutsPanel::ShortcutsPanel(ConfigManager* cfg_mgr, QWidget* parent) :
     QWidget(parent), cfg_mgr_(cfg_mgr)
 {
@@ -20,9 +65,8 @@ ShortcutsPanel::ShortcutsPanel(ConfigManager* cfg_mgr, QWidget* parent) :
     hbl_search_line_->addWidget(le_search_);
 
     table_view_shortcuts_ = new QTableView(this);
-    table_view_shortcuts_->setEditTriggers(QAbstractItemView::DoubleClicked |
-                                           QAbstractItemView::SelectedClicked |
-                                           QAbstractItemView::EditKeyPressed);
+    // 模型是只读快照: 改键只能走双击 -> 按键捕获对话框
+    table_view_shortcuts_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table_view_shortcuts_->verticalHeader()->setVisible(false);
     table_view_shortcuts_->horizontalHeader()->setStretchLastSection(true);
 
@@ -48,12 +92,10 @@ ShortcutsPanel::ShortcutsPanel(ConfigManager* cfg_mgr, QWidget* parent) :
     connect(btn_default_, &QPushButton::clicked, this, [this]() { emit sgn_default_config(); });
     connect(btn_restore_, &QPushButton::clicked, this, [this]() { emit sgn_restore_config(); });
 
-    proxy_model_ = new QSortFilterProxyModel(this);
-    proxy_model_->setFilterCaseSensitivity(Qt::CaseInsensitive);
-    proxy_model_->setFilterKeyColumn(-1); // 所有列参与匹配
+    auto* proxy  = new ShortcutsFilterProxy(this);
+    proxy_model_ = proxy;
     table_view_shortcuts_->setModel(proxy_model_);
-    connect(le_search_, &QLineEdit::textChanged, proxy_model_,
-            &QSortFilterProxyModel::setFilterFixedString);
+    connect(le_search_, &QLineEdit::textChanged, proxy, &ShortcutsFilterProxy::set_needle);
 
     connect(table_view_shortcuts_, &QTableView::doubleClicked, this,
             [this](const QModelIndex& idx) {
@@ -64,7 +106,7 @@ ShortcutsPanel::ShortcutsPanel(ConfigManager* cfg_mgr, QWidget* parent) :
                 if (id.isEmpty()) {
                     return;
                 }
-                KeyboardInputReadDialog diag;
+                KeyboardInputReadDialog diag(this);
                 if (diag.exec() != QDialog::Accepted) {
                     return;
                 }
@@ -90,6 +132,11 @@ void ShortcutsPanel::set_view_model(QAbstractTableModel* model)
 {
     proxy_model_->setSourceModel(model);
     table_view_shortcuts_->setModel(proxy_model_);
+    // 键位文本会随改键变长("S" -> "Ctrl+Shift+Alt+F12"), 内容变化后重算列宽
+    connect(model, &QAbstractItemModel::dataChanged, table_view_shortcuts_,
+            &QTableView::resizeColumnsToContents);
+    connect(model, &QAbstractItemModel::modelReset, table_view_shortcuts_,
+            &QTableView::resizeColumnsToContents);
     table_view_shortcuts_->resizeColumnsToContents();
 }
 

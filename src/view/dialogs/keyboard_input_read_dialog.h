@@ -1,6 +1,7 @@
 #pragma once
 
 class QPushButton;
+class QWidget;
 class QLineEdit;
 class QLabel;
 class QVBoxLayout;
@@ -16,7 +17,7 @@ class KeyboardInputReadDialog : public QDialog
 {
     Q_OBJECT
 public:
-    KeyboardInputReadDialog();
+    explicit KeyboardInputReadDialog(QWidget* parent = nullptr);
 
     [[nodiscard]] QKeySequence key_sequence() const;
 
