@@ -94,9 +94,6 @@ private:
     void init_connection();
     void init_menu_connections();
 
-    // UI Action
-    void on_open_file();
-
     // UI Widgets declaraion
     /// Menu widgets
     QMenuBar* menubar_main_                     = nullptr;
@@ -143,7 +140,6 @@ private:
     DesktopLyricsWidget* desktop_lyrics_widget_ = nullptr;
 
 signals:
-    void sgn_load_playlist();
     void sgn_current_playlist_changed(PlaylistId pid);
     void sgn_about_to_close();
     void sgn_oepn_search_panel_requested();

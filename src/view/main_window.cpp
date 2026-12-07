@@ -89,10 +89,13 @@ void MainWindow::init_connection()
 
 void MainWindow::init_menu_connections()
 {
-    connect(act_open_file_, &QAction::triggered, this, &MainWindow::on_open_file);
+    // 菜单项直接调用既有实现, 与快捷键落在同一个方法上(命令只是"可配键的触发器")
+    connect(act_open_file_, &QAction::triggered, this,
+            [this]() { playlist_controller_->import_files(); });
     connect(act_new_playlist_, &QAction::triggered, this,
             &MainWindow::sgn_create_playlist_requested);
-    connect(act_load_playlist_, &QAction::triggered, this, &MainWindow::sgn_load_playlist);
+    connect(act_load_playlist_, &QAction::triggered, this,
+            [this]() { playlist_controller_->load_playlist(); });
 
     connect(act_exit_, &QAction::triggered, this, &MainWindow::quit_application);
     connect(act_about_, &QAction::triggered, this,
@@ -279,18 +282,6 @@ QJsonObject MainWindow::save_to_json()
 QString MainWindow::config_sub_key() const
 {
     return "window";
-}
-
-void MainWindow::on_open_file()
-{
-    QString filepath = QFileDialog::getOpenFileName(this, tr("Open Audio File"), QString(),
-                                                    tr("*.mp3 *.wav *.flac"));
-
-    if (!filepath.isEmpty()) {
-        emit sgn_play_track_requested(filepath);
-    } else {
-        logger->info("filepath is empty!");
-    }
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event)

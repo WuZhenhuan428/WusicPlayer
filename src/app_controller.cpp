@@ -362,8 +362,6 @@ void AppController::initialize_core_connections()
 
     connect(main_window_.get(), &MainWindow::sgn_create_playlist_requested, playlist_controller,
             &PlaylistController::create_new_playlist);
-    connect(main_window_.get(), &MainWindow::sgn_load_playlist, playlist_controller,
-            &PlaylistController::load_playlist);
     connect(main_window_.get(), &MainWindow::sgn_set_sort_rule_requested, this,
             &AppController::handle_set_sort_rule_requested);
     connect(main_window_.get(), &MainWindow::sgn_show_about_messagebox_requested, this,
@@ -635,17 +633,23 @@ void AppController::initialize_sys_tray()
     sys_tray_->show();
     sys_tray_->setContextMenu(menu);
 
-    auto func_play_pause = [this, play_pause, is_dark_mode]() {
-        if (this->playback_service_->is_playing()) {
-            this->playback_controller_->pause();
-            play_pause->setIcon(QIcon(utils::icon::colored_icon_path("play", is_dark_mode)));
-        } else {
-            this->playback_controller_->play();
-            play_pause->setIcon(QIcon(utils::icon::colored_icon_path("pause", is_dark_mode)));
+    // 图标跟随播放状态, 而不是在触发时手工翻转(状态才是事实源)
+    const QPointer<QAction> play_pause_action = play_pause;
+    const auto sync_play_pause                = [this, play_pause_action, is_dark_mode]() {
+        if (play_pause_action.isNull()) {
+            return;
         }
+        const bool playing = this->playback_controller_->state() == PlayingState::Playing;
+        play_pause_action->setIcon(
+            QIcon(utils::icon::colored_icon_path(playing ? "pause" : "play", is_dark_mode)));
     };
+    sync_play_pause();
+    connect(playback_controller_, &PlaybackController::sgn_playback_state_changed, this,
+            [sync_play_pause](PlayingState) { sync_play_pause(); });
 
-    auto func_show_hide = [this, show_hide, is_dark_mode]() {
+    auto func_play_pause = [this]() { this->playback_controller_->toggle_play_pause(); };
+
+    auto func_show_hide  = [this, show_hide, is_dark_mode]() {
         if (this->main_window_->isVisible()) {
             this->main_window_->hide();
             show_hide->setIcon(QIcon(utils::icon::colored_icon_path("maximum", is_dark_mode)));
