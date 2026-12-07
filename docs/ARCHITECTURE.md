@@ -1,7 +1,7 @@
 # WusicPlayer 架构设计
 
-> 面向新读者与维护者的架构说明. 历史设计决策与演进记录见 [`docs/history/`](history/). 
-> 正在进行/待实现的模块级设计见 [`docs/design/`](design/).
+> 面向新读者与维护者的架构说明; 所有内容描述**当前**实现。
+> 模块级设计 (实施中或已落地) 见 [`docs/design/`](design/).
 
 ## 1. 总览
 
@@ -80,7 +80,7 @@ thirdparty/
 - `search_backend/` - 搜索后端抽象 (`ISearchBackend`) 与实现 (`InMemorySearchBackend` 播放列表内, `LibrarySearchBackend` 库)
 
 ### view (`src/view/`)
-- `main_window.*` - 主窗口外壳与菜单栏
+- `main_window.*` - 主窗口外壳, 菜单栏与系统托盘
 - `playlist_tree/` - 播放列表树 (单击选中 / 双击切换 / 慢单击内联重命名 / 右键 / 拖动排序 / 接收拖入)
 - `song_table/` - 当前列表歌曲表 (单选/多选右键 / 组节点箭头 / 接收拖入 / 拖拽源)
 - `library_browser/` - 媒体库浏览 (右键 / 表头列编辑 / 拖拽源 / 双击播放; 组标题跨列显示)
@@ -142,22 +142,20 @@ thirdparty/
 - 快照携带 `missing` 标记: 文件恢复后即使大小/mtime 未变也会重新上报并清除缺失标记 (否则重命名往返后条目会永久标灰)
 - **根目录缺失独立标注**: 根目录不存在, 或本次扫不到音频而库内仍有该根下曲目 (典型: 外置盘未挂载、挂载点目录仍在但为空) → 该根标记为缺失 (`watched_folders.missing`, 内存侧 `LibraryManager::missing_roots()`), 其曲目既不做缺失标记也不删除, 等根恢复后再对账
 
-## 4. 命名约定
+### 3.7 快捷键 (命令) 系统
+- 行为以**命令**声明: 组件实现 `ICommandContributor` (`command_specs` + `bind_commands`, `core/command`), 组合根一次性收集后 `seal()`, 之后命令表固定
+- `CommandService` (`service/command`) 持有命令表与键位存储 (`BindingStore`), 负责冲突判定与分发; 快捷键由 `ShortcutsController` 以常驻 `QShortcut` 安装
+- 字符串 id (`<域>.<动作>`) 写入配置, 面板行序由 (分组, 组内序号, id) 决定, 与注册顺序无关
+- 菜单/托盘/按钮**不**复用命令的 `QAction`, 各自就地构造并直接调用实现方法 (详见设计文档中的取舍)
+- 详见 [`design/shortcut_architecture.md`](design/shortcut_architecture.md)
 
-| 类别                          | 约定                     | 示例                                      |
-| ----------------------------- | ------------------------ | ----------------------------------------- |
-| 类 / 结构体 / 枚举            | PascalCase               | `PlaybackController`, `TrackMetaData`     |
-| 命名空间 / 函数 / 方法 / 变量 | snake_case               | `add_library_tracks`, `m_lib`             |
-| 信号                          | `sgn_` 前缀 + snake_case | `sgn_playlist_changed`                    |
-| 常量                          | `k` + PascalCase         | `kLeafBase`                               |
-| 枚举值                        | PascalCase               | `SearchQueryMode::Prefix`                 |
-| Qt 虚函数覆写                 | 保留原名                 | `data()`, `paintEvent()`                  |
-| 文件 / 路径                   | snake_case               | `playlist_manager.cpp`, `settings_panel/` |
+## 4. 命名约定
+- 代码内命名规则详见 [docs/CONDING_STYLE.md](./CODE_STYLE.md)
+- 文件 / 路径 —— snake_case（`playlist_manager.cpp`、`settings_panel/`）
 
 ## 5. 构建与测试
 
-- 依赖与平台构建: 见 [`BUILDING.md`](BUILDING.md)
-- 测试: `cmake --preset debug && cd build/debug && ctest`
+- 依赖 / 平台构建 / 测试: 见 [`BUILDING.md`](BUILDING.md)
 - 测试框架: Catch2 v3 (git submodule `thirdparty/Catch2`); `test/` 下目录与文件名镜像所测源文件
   (如 `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`), 每个文件一个可执行文件 + 一个 ctest 用例;
   入口 `test/support/main.cpp` 负责构造 `QCoreApplication` 后进入 Catch2 会话

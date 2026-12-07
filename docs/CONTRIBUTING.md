@@ -25,13 +25,11 @@ clang-tidy-22 -p build/debug <改动文件>    # 静态检查
 view -> controller -> service -> model -> core
 ```
 
-| 层            | 允许依赖                 | 禁止                                  |
-| ------------- | ------------------------ | ------------------------------------- |
-| `core/`       | 无业务依赖               | 依赖上层任何模块                      |
-| `model/`      | `core`                   | 依赖 UI (QtWidgets)                   |
-| `service/`    | `core` `model`           | 直接操作控件                          |
-| `controller/` | `core` `model` `service` | 直接读写 SQL/文件系统以外的持久化细节 |
-| `view/`       | 全部                     | 直接访问 SQL / 文件系统               |
+- `core/` —— 无业务依赖; 不得依赖任何上层模块。
+- `model/` —— 只依赖 `core`; 不得依赖 UI (QtWidgets)。
+- `service/` —— 依赖 `core` / `model`; 不直接操作控件。
+- `controller/` —— 依赖 `core` / `model` / `service`; 不直接碰 SQL 与文件系统。
+- `view/` —— 可依赖全部; 但**不得**直接访问 SQL / 文件系统。
 
 - 跨模块业务放 `service/`；组合根是 `src/app_controller.cpp`，UI 面板编排是 `src/panel_coordinator.cpp`。
 - 新增源文件要同步 `src/<layer>/CMakeLists.txt`；新增测试要同步 `test/CMakeLists.txt`。
@@ -57,8 +55,11 @@ view -> controller -> service -> model -> core
 
 ## 5. 文档
 
-- 设计与架构类文档放 `docs/`（进行中的设计放 `docs/design/`），历史方案放 `docs/history/`。
-- 设计文档结构：背景 → 现状（带证据） → 方案 → 待办（checkbox） → 验证方式 → 风险与未验证项。
+- 文档分两类：给使用者的说明 (`docs/*.md`) 与模块级设计 (`docs/design/*.md`)。
+- 设计文档只写 **what 与 why**：背景与目标 → 概念与边界 → 结构/流程 → 决策与理由 →
+  改动时必须满足的约束 → 已知限制。**不写**逐步骤的实施记录、大段代码与"改造方向"清单 ——
+  这些属于提交历史与代码本身。
+- 流程用简图表达（注册/加载/触发/失败恢复），其余用列表；避免大表格（列宽难维护、format 后 diff 噪声大）。
 - **已验证与推测必须分开写**；未实机验证的显式标注。
 - 不贴大段日志或代码，用 `文件:符号` 作锚点。
 

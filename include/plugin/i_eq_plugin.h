@@ -7,10 +7,10 @@
 
 class QWidget;
 
-/// EQ 插件接口。
-/// 插件提供自己的 UI(create_eq_widget), 并通过 eq_config() 输出任意 band 的
+/// @brief EQ 插件接口。
+/// @note 插件提供自己的 UI(create_eq_widget), 并通过 eq_config() 输出任意 band 的
 /// 频率/Q/增益配置(无上下限, 由 FFmpeg 后端自身限制)。
-/// 固定窗口负责"应用/取消/即时"编排; 插件只维护自己的编辑态与已应用快照。
+/// @note 固定窗口负责"应用/取消/即时"编排; 插件只维护自己的编辑态与已应用快照。
 class IEqPlugin : public IBasicPlugin
 {
     Q_OBJECT

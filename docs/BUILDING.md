@@ -25,7 +25,7 @@ git submodule update --init --recursive
 
 ### 1. 安装 Qt 6.5+
 从 [Qt 官网](https://www.qt.io/download) 安装 MSVC 64-bit 版本.
-使用了以下 Qt 组件: `Core`, `Widgets`, `Multimedia`, `Network`, `Svg`, `Sql`
+使用了以下 Qt 组件: `Core`, `Widgets`, `Network`, `Svg`, `Sql`(另需 `LinguistTools` 以生成翻译)
 
 ### 2. 安装 FFmpeg (预编译库)
 从[github](https://github.com/BtbN/FFmpeg-Builds/releases)下载 "full build shared" 版本.
@@ -144,3 +144,11 @@ cmake --build --preset debug
 | `CMAKE_PREFIX_PATH`  | —     | Qt 安装路径                            |
 | `FFMPEG_ROOT`        | —     | FFmpeg 安装路径 (主要用于 Windows)     |
 | `CMAKE_BUILD_TYPE`   | —     | `Debug` / `Release` / `RelWithDebInfo` |
+
+构建与自检:
+
+```bash
+cmake --preset debug        # 首次配置
+cmake --build --preset debug
+ctest --preset debug        # 需要 WUSIC_BUILD_TESTS=ON
+```

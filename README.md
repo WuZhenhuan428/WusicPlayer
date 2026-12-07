@@ -1,16 +1,9 @@
 # WusicPlayer
 
 <p align="center">
-  <a href="README.md">English</a> | <a href="README_zh.md">中文</a>
-</p>
-
-<p align="center">
-  A modern local music player for Linux desktop.
-</p>
-
-<p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Linux-2ea44f">
-  <img alt="Language" src="https://img.shields.io/badge/language-C%2B%2B23-00599C">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows-2ea44f">
+  <img alt="Language" src="https://img.shields.io/badge/language-C%2B%2B26-00599C">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-6.5+-41CD52">
   <img alt="Build" src="https://img.shields.io/badge/build-CMake-064F8C">
   <img alt="License" src="https://img.shields.io/badge/license-GPLv3-blue">
@@ -20,148 +13,151 @@
 ---
 
 > [!WARNING]
-> WusicPlayer is under active development. Stability and compatibility are not guaranteed.
+> WusicPlayer 当前仍处于开发阶段，稳定性和兼容性不作保证。
 
 ---
 
-## About
+## 简介
 
-WusicPlayer is a personal Qt project with two goals:
+WusicPlayer 是一个个人 Qt 项目，有两个目标：
 
-1. A practical, modern local music player for the Linux desktop workflow.
-2. A Linux-side experience inspired by **Foobar2000 + foobox (v6) themes** (without heavy pro-audio features).
+1. 构建一个适用于 Linux 桌面工作流的实用、现代本地音乐播放器。
+2. 在 Linux 端提供受 **Foobar2000 + foobox (v6) 主题** 启发的交互体验（不追求重量级的专业音频功能）。
 
-It uses a modular `view / controller / service / model / core` layered architecture, with an FFmpeg + miniaudio playback backend, TagLib tag read/write, and SQLite FTS5 library search.
+项目采用模块化的分层架构，使用 FFmpeg 解码 + miniaudio 播放后端、TagLib 标签读写、SQLite FTS5 音乐库搜索。
 
-## Features
+## 功能特性
 
-### Playback
-- Local audio playback (FFmpeg decode + miniaudio output)
-- Play / Pause / Stop / Previous / Next / Seek / Volume / Mute
-- Play modes: in-order, shuffle, loop-one, loop-list
-- Output device switching
-- 10-band equalizer (custom presets)
+### 播放
+- 本地音频播放（FFmpeg 解码 + miniaudio 输出）
+- 播放 / 暂停 / 停止 / 上一首 / 下一首 / 进度跳转 / 音量 / 静音
+- 播放模式：顺序、随机、单曲循环、列表循环
+- 音频输出设备切换
+- 十段均衡器（自定义预设）
 
-### Playlists
-- Create, rename (inline), copy, delete, save
-- Import files / folders (configurable add-file policy)
-- Multi-column table view with sorting and custom columns
-- Flexible sort expressions (e.g. `%artist% %album% | %track_number%`)
-- Drag-to-reorder within the list
+### 播放列表
+- 创建、重命名（内联编辑）、复制、删除、保存
+- 导入文件 / 文件夹（可配置"未入库文件"的添加策略）
+- 多列表格视图，支持列排序、自定义列
+- 灵活的排序表达式（如 `%artist% %album% | %track_number%`）
+- 列表内拖动排序
 
-### Music Library
-- Directory-based library scan with incremental updates (file watcher + periodic reconcile)
-- Library browser grouped by artist / album / genre / folder / year
-- Metadata display and editing (written back to files)
-- Cover art
+### 音乐库
+- 基于目录的音乐库扫描与增量更新（文件监控 + 定时 reconcile）
+- 媒体库浏览：按艺术家 / 专辑 / 流派 / 文件夹 / 年份分组
+- 元数据展示与编辑（写入文件）
+- 封面显示
 
-### Search
-- **Library search**: SQLite FTS5 with prefix and substring matching (CJK-friendly)
-- **In-playlist search**: in-memory index, real-time filtering
-- Search results play directly and sync to the main view
+### 搜索
+- **媒体库搜索**：SQLite FTS5，支持前缀匹配与子串匹配（CJK 友好）
+- **播放列表内搜索**：内存索引，实时过滤
+- 搜索结果直接播放，并同步定位到主界面
 
-### Lyrics
-- Synced lyrics (embedded / external LRC)
-- Desktop lyrics floating window
-- Online lyrics search (Netease Cloud Music source)
-- Built-in lyrics / tag editor
+### 歌词
+- 同步歌词（内嵌 / 外部 LRC）
+- 桌面歌词悬浮窗
+- 网络歌词搜索（网易云音乐源）
+- 内置歌词 / 标签编辑器
 
-### UI & Customization
-- Theme system: system theme, built-in themes (dark/light), external plugin themes
-- Custom QStyle-based rendering (no QSS)
-- Configurable shortcuts
-- Custom icons
+### 界面与自定义
+- 主题系统：系统主题、内置主题（深 / 浅）、外部插件主题
+- 基于 QStyle 的自定义渲染（不使用 QSS）
+- 可配置快捷键
+- 自定义图标
 
-### Data
-- `WusicPlayer.json` config persistence
-- Tag metadata written back to audio files
-- Playback state restored on startup
+### 数据
+- `WusicPlayer.json` 配置持久化
+- 标签元数据写回音频文件
+- 启动时恢复播放状态
 
-## Screenshots
+## 截图
 
-| Main window                                      | Equalizer                      |
+| 主窗口                                           | 均衡器                         |
 | ------------------------------------------------ | ------------------------------ |
 | ![Main Window](docs/screenshots/main_window.png) | ![EQ](docs/screenshots/eq.png) |
 
-More screenshots in [`docs/screenshots/`](docs/screenshots/).
+更多截图见 [`docs/screenshots/`](docs/screenshots/)。
 
-## Quick Start (Linux)
+## 快速开始（Linux）
 
 ```bash
-# 1. Install dependencies
+# 1. 安装依赖
 sudo apt install qt6-base-dev qt6-multimedia-dev qt6-svg-dev qt6-sql-dev \
     libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev \
     libtag1-dev libssl-dev zlib1g-dev ninja-build pkgconf git
 
-# 2. Clone (with submodules)
+# 2. 克隆仓库（含子模块）
 git clone --recurse-submodules <repository-url>
 cd WusicPlayer
 
-# 3. Configure & build
+# 3. 配置并构建
 cmake --preset debug
 cmake --build --preset debug
 
-# 4. Run
+# 4. 运行
 ./build/debug/src/WusicPlayer
 ```
 
-Detailed build instructions (incl. Windows / macOS) in [`docs/BUILDING.md`](docs/BUILDING.md).
+更详细的构建说明（含 Windows / macOS）见 [`docs/BUILDING.md`](docs/BUILDING.md)。
 
-## Tests
+## 测试
 
 ```bash
-cmake --preset debug          # first run also builds the Catch2 submodule
+cmake --preset debug          # 首次会同时构建 Catch2 submodule
 cd build/debug && ctest
 ```
 
-Unit tests use [Catch2 v3](https://github.com/catchorg/Catch2) (git submodule under `thirdparty/Catch2`).
-Test directories/files mirror the source files they cover (e.g. `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`).
-Each test file is built as its own executable, registered with CTest:
+单元测试使用 [Catch2 v3](https://github.com/catchorg/Catch2)（git submodule，位于 `thirdparty/Catch2`）。
+测试目录/文件名与所测源文件一一对应（例如 `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`），
+每个测试文件编译为独立可执行文件并注册到 CTest：
 
-| Module         | Executables                                                                                                      |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| dsl            | `test_dsl_lexer`, `test_dsl_parser`, `test_dsl_registry`, `test_dsl_evaluator`, `test_dsl_integration`           |
-| library        | `test_library`, `test_library_repo`, `test_library_scanner`, `test_library_manager`, `test_library_browse_model` |
-| playlist       | `test_playlist`, `test_playlist_repo`, `test_playlist_manager`, `test_playlist_view_model`                       |
-| playback queue | `test_playback_queue_service`                                                                                    |
-| search         | `test_library_search_backend`                                                                                    |
-| utils          | `test_utils_path`, `test_utils_audio`                                                                            |
+| 模块     | 可执行文件                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| dsl      | `test_dsl_lexer`、`test_dsl_parser`、`test_dsl_registry`、`test_dsl_evaluator`、`test_dsl_integration`           |
+| library  | `test_library`、`test_library_repo`、`test_library_scanner`、`test_library_manager`、`test_library_browse_model` |
+| playlist | `test_playlist`、`test_playlist_repo`、`test_playlist_manager`、`test_playlist_view_model`                       |
+| 播放队列 | `test_playback_queue_service`                                                                                    |
+| 搜索     | `test_library_search_backend`                                                                                    |
+| 工具     | `test_utils_path`、`test_utils_audio`                                                                            |
 
-Run a subset directly with Catch2 filters:
+单独运行某个模块 / 用例（Catch2 过滤器）：
 
 ```bash
-./build/debug/test/test_library_manager                 # whole module
-./build/debug/test/test_library_manager "[library]"     # by tag
-./build/debug/test/test_library_manager --list-tests    # list cases
+./build/debug/test/test_library_manager                 # 整个模块
+./build/debug/test/test_library_manager "[library]"     # 按 tag
+./build/debug/test/test_library_manager --list-tests    # 列出用例
 ```
 
-## Documentation
+## 文档
 
-| Doc                                            | Description                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------------ |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture: layers, modules, key mechanisms, naming              |
-| [`docs/USAGE.md`](docs/USAGE.md)               | Usage guide: layout, context menus, drag & drop, search, shortcuts |
-| [`docs/BUILDING.md`](docs/BUILDING.md)         | Platform build instructions                                        |
-| [`docs/THEME_SYSTEM.md`](docs/THEME_SYSTEM.md) | Theme system (incl. writing plugins)                               |
-| [`docs/history/`](docs/history/)               | Historical refactor design & decision records                      |
+| 文档                                             | 说明                                             |
+| ------------------------------------------------ | ------------------------------------------------ |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | 架构设计：分层、模块、关键机制、命名约定         |
+| [`docs/USAGE.md`](docs/USAGE.md)                 | 使用指南：界面布局、右键菜单、拖拽、搜索、快捷键 |
+| [`docs/BUILDING.md`](docs/BUILDING.md)           | 各平台构建说明                                   |
+| [`docs/THEME_SYSTEM.md`](docs/THEME_SYSTEM.md)   | 主题系统（含外部插件编写）                       |
+| [`docs/AUDIO_BACKEND.md`](docs/AUDIO_BACKEND.md) | 音频后端：播放链路、EQ 与插件化                  |
+| [`docs/DSL.md`](docs/DSL.md)                     | 排序/分组 DSL 参考：语法、属性、原语             |
+| [`docs/i18n.md`](docs/i18n.md)                   | 翻译流程说明                                     |
+| [`docs/design/`](docs/design/)                   | 模块级设计文档                                   |
 
-## Roadmap
+## 待办事项
 
-- [ ] Audio spectrum visualization
-- [ ] Smart playlists (saved queries)
-- [ ] Broader unit test coverage
-- [ ] Packaging (AppImage / Flatpak / .deb)
+- [ ] 音频频谱可视化
+- [ ] 智能播放列表（保存的查询）
+- [ ] 扩展单元测试覆盖率
+- [ ] 分发打包（AppImage / Flatpak / .deb）
 
-## License
+## 许可证
 
-GPLv3. See [LICENSE](LICENSE).
+本项目使用 **GPLv3** 许可证。详见 [LICENSE](LICENSE)。
 
-## Credits
+## 致谢
 
-- [Foobar2000](https://www.foobar2000.org/) / [foobox](https://github.com/dream7180/foobox-en) - UI inspiration
-- [FFmpeg](https://ffmpeg.org/) - audio decoding
-- [miniaudio](https://miniaud.io/) - audio output
-- [TagLib](https://taglib.org/) - audio metadata read and edit
-- [magic_enum](https://github.com/Neargye/magic_enum) - enum reflection
-- [Qt](https://www.qt.io/) - application framework
-- [qt-solutions](https://github.com/qtproject/qt-solutions/) - Qt extension function collection
+- [Foobar2000](https://www.foobar2000.org/) / [foobox](https://github.com/dream7180/foobox-en) - UI 灵感
+- [FFmpeg](https://ffmpeg.org/) - 音频解码
+- [miniaudio](https://miniaud.io/) - 音频输出
+- [TagLib](https://taglib.org/) - 元数据处理
+- [magic_enum](https://github.com/Neargye/magic_enum) - C++ 枚举反射
+- [Qt](https://www.qt.io/) - 应用框架
+- [qt-solutions](https://github.com/qtproject/qt-solutions/) - Qt 拓展功能合集

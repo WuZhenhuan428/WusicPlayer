@@ -2,12 +2,13 @@
 
 #include <QVector>
 
-/// EQ 滤波器类型 → FFmpeg 滤镜映射:
-///   Parametric / Peak  → equalizer
-///   LowShelf           → bass
-///   HighShelf          → treble
-///   LowPass            → lowpass
-///   HighPass           → highpass
+/// @brief EQ 滤波器类型 → FFmpeg 滤镜映射:
+///
+/// - Parametric / Peak  → equalizer
+/// - LowShelf           → bass
+/// - HighShelf          → treble
+/// - LowPass            → lowpass
+/// - HighPass           → highpass
 enum class EqFilterType : int
 {
     Parametric,
@@ -18,8 +19,8 @@ enum class EqFilterType : int
     HighPass,
 };
 
-/// 单个 EQ band。
-/// 频率/Q/增益均不设上下限——由 FFmpeg 后端自身能力决定,
+/// @brief 单个 EQ band。
+/// @note 频率/Q/增益均不设上下限——由 FFmpeg 后端自身能力决定,
 /// 允许远超传统十段 ±12dB 的高级用法。
 /// q 统一为 Q factor(equalizer/bass/treble/lowpass/highpass 均按 width_type=q)。
 struct EqBand

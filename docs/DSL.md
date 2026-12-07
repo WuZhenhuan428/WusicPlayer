@@ -1,23 +1,25 @@
 # WusicPlayer 排序/分类 DSL 设计
 
-> 状态: 设计稿 v1
-> 范围: 媒体库自定义分类 + 歌单列表排序规则
-> 关联: 替换现有 `PlaylistViewModel::set_sort_expression()` 的 `%key%` 表达式;
->       统一 `LibraryBrowseModel` 的预设分组与 `SortType`。
+> **状态**: 已实现 · 本文是语言参考(语法/属性/原语/语义), 实现细节以 `src/core/dsl/` 为准
+>
+> **相关文档**: [架构设计](ARCHITECTURE.md) · [使用说明](USAGE.md)
+>
+> **适用范围**: 歌单排序 (`PlaylistViewModel::set_sort_expression`) 与
+> 媒体库自定义分类 (`LibraryBrowseModel::set_dsl_grouping`); 两者共用同一个引擎与属性注册表。
 
-## 1. 设计目标与已确认决策
+## 1. 设计目标与决策
 
-| #   | 决策                     | 说明                                                   |
-| --- | ------------------------ | ------------------------------------------------------ |
-| 1   | 不做旧格式兼容           | 目前无用户, 引擎全新, 保持架构干净                     |
-| 2   | 属性直接引用             | 不需要 `%` 包裹; 属性/关键字大小写无关                 |
-| 3   | 显式小节关键字           | `sort:` / `group:` / `bucket:` 用块形式 `sort { ... }` |
-| 4   | 结构化而非语义化         | 显式定界符、无隐式规则、无歧义                         |
-| 5   | `if / elif / else` 块    | `bucket` 的标准结构                                    |
-| 6   | `group` 与 `bucket` 互斥 | 同一 DSL 二选一, 语义清晰                              |
-| 7   | 字符串排序用 QCollator   | 语言感知、忽略大小写; 不做自研排序                     |
-| 8   | 花括号块定界             | 语法树结构与代码行/缩进完全无关                        |
-| 9   | 原语模型                 | AST = 原语树; 块式语法是原语的表面拼写, 可扩展         |
+目标: 用一份**可读、可存、可校验**的文本规则描述"怎么排、怎么分组", 取代散落在代码里的
+`SortType` 枚举与 `%key%` 表达式。
+
+- **不做旧格式兼容** —— 当时没有用户, 引擎全新, 保持干净。
+- **属性直接引用** —— 不写 `%` 包裹; 属性与关键字大小写无关。
+- **显式小节关键字** —— `sort { ... }` / `group { ... }` / `bucket { ... }`。
+- **结构化而非语义化** —— 显式定界符、无隐式规则、无歧义。
+- **`group` 与 `bucket` 互斥** —— 同一份规则里二选一, 语义清晰: 一个按属性值聚合, 一个按表达式键聚合。
+- **字符串排序用 `QCollator`** —— 语言感知、忽略大小写; 不自研排序。
+- **花括号定界** —— 语法结构与代码行/缩进无关, 存进 JSON 也不会被格式化破坏。
+- **原语模型** —— AST 是原语树; 块式语法只是原语的表面拼写(见 §6), 因此换一种表面语法不需要改引擎。
 
 ## 2. 语言总览
 
@@ -90,36 +92,30 @@ args      := expr ("," expr)*
 
 ## 4. 属性注册表
 
-覆盖 `TrackMetaData` 全部字段 + 派生/上下文属性。类型三类: `string` / `int` / `bool`。
+注册表 = 引擎唯一的数据源: 新增属性只需登记"标识符 + 类型 + 取值函数", 排序/分组/分类自动获得能力。
+类型只有 `string` / `int` / `bool` 三种。
 
-| DSL 标识符     | 类型   | 来源                             | 别名                  |
-| -------------- | ------ | -------------------------------- | --------------------- |
-| `title`        | string | meta.title                       |                       |
-| `artist`       | string | meta.artist                      |                       |
-| `album`        | string | meta.album                       |                       |
-| `album_artist` | string | meta.album_artist                |                       |
-| `genre`        | string | meta.genre                       |                       |
-| `composer`     | string | meta.composer                    |                       |
-| `comment`      | string | meta.comment                     |                       |
-| `lyrics`       | string | meta.lyrics                      |                       |
-| `encoder`      | string | meta.encoder                     |                       |
-| `date`         | string | meta.date(原始串)                |                       |
-| `filename`     | string | meta.filename                    |                       |
-| `filepath`     | string | meta.filepath(完整路径)          |                       |
-| `directory`    | string | filepath 的目录部分              | 别名 `folder`, `path` |
-| `extension`    | string | 派生(扩展名, 无点)               |                       |
-| `year`         | int    | meta.year                        |                       |
-| `track`        | int    | meta.track_number                | 别名 `track_number`   |
-| `disc`         | int    | meta.disc_number                 | 别名 `disc_number`    |
-| `disc_total`   | int    | meta.disc_total                  |                       |
-| `duration`     | int    | meta.duration_s(秒)              | 别名 `length`         |
-| `bitrate`      | int    | meta.bitrate                     |                       |
-| `start_at`     | int    | meta.start_at                    |                       |
-| `index`        | int    | 上下文(在当前列表中的序号, 0 起) |                       |
-| `missing`      | bool   | 派生(文件是否存在)               |                       |
+**元数据(直接来自 `TrackMetaData`)**
 
-> 注册表 = 引擎唯一数据源。新增属性只需在注册表中登记 `{ 标识符, 类型, 取值函数 }`,
-> 排序/分组/分类自动获得能力。
+- `title` / `artist` / `album` / `album_artist` / `genre` / `composer` / `comment` / `lyrics` /
+  `encoder` / `date`(原始串) —— string
+- `year` / `bitrate` / `start_at` —— int
+- `track`(别名 `track_number`) / `disc`(别名 `disc_number`) / `disc_total` —— int
+- `duration`(别名 `length`, 单位秒) —— int
+
+**文件与路径**
+
+- `filename` —— 文件名 (string)
+- `filepath` —— 完整路径 (string)
+- `directory` —— 所在目录, 别名 `folder` / `path` (string)
+- `extension` —— 扩展名, 不含点 (string, 派生)
+
+**派生与上下文**
+
+- `index` —— 在当前列表中的序号, 从 0 起 (int, 上下文)
+- `missing` —— 文件当前是否存在 (bool, 派生)
+
+属性名不得与保留字冲突(注册表构建时检查); 引用未知属性是解析期错误, 见 §8。
 
 ## 5. 类型系统与运算
 
@@ -129,7 +125,7 @@ args      := expr ("," expr)*
   - 算术 `+ - * / %`: 仅 `int`。
   - 比较 `== != < <= > >=`: 同类型; `int` 可与数字字面量比较。
   - 逻辑 `and or not`: 仅 `bool`。
-  - 字符串函数: 见第 6 节原语表。
+  - 字符串函数: 见 §6。
 - **两套字符串序**(职责分离, 关键):
   - **排序器**(`sort`/`group` 的键序): 统一 `QCollator`, 语言感知、忽略大小写。
   - **比较运算符**(表达式内 `< > <= >=`): 码点序 `QString::compare(..., CaseSensitive)`, 确定性、无歧义。
@@ -137,39 +133,44 @@ args      := expr ("," expr)*
 
 ## 6. 原语模型与表面语法
 
-引擎核心是**原语树**(AST)。原语注册表把"语言能力"声明为可配置项:
+引擎核心是**原语树**(AST): 每个"语言能力"在注册表里声明为
+`{ 名称(大小写无关), 形式(结构块/修饰/中缀/前缀), 参数签名, 求值函数 }`。
+块式语法只是原语的表面拼写 —— `sort { artist asc }` 解析后就是 `(sort (asc artist))`。
 
-```
-原语 := { 名称(大小写无关), 形式(中缀/前缀), 参数签名, 求值函数 }
-```
+**结构块与修饰**
 
-| 原语                                        | 形式   | 签名 → 返回             |
-| ------------------------------------------- | ------ | ----------------------- |
-| `sort` / `group` / `bucket`                 | 结构块 | 小节                    |
-| `asc` / `desc`                              | 修饰   | 方向                    |
-| `nulls first` / `nulls last`                | 修饰   | 空值策略                |
-| `if` / `elif` / `else` / `then`             | 分支   | 分类键                  |
-| `and` / `or` / `not`                        | 中缀   | (bool, bool…) → bool    |
-| `== != < <= > >=`                           | 中缀   | (T, T) → bool           |
-| `+ - * / %`                                 | 中缀   | (int, int) → int        |
-| `contains(s, sub)`                          | 前缀   | (string, string) → bool |
-| `starts_with(s, pre)` / `ends_with(s, suf)` | 前缀   | (string, string) → bool |
-| `matches(s, regex)`                         | 前缀   | (string, string) → bool |
-| `in(v, item…)`                              | 前缀   | (T, T…) → bool          |
-| `len(s)`                                    | 前缀   | (string) → int          |
-| `upper(s)` / `lower(s)`                     | 前缀   | (string) → string       |
-| `cond ? a : b`                              | 三元   | (bool, T, T) → T        |
+- `sort` / `group` / `bucket` —— 小节
+- `asc` / `desc` —— 方向
+- `nulls first` / `nulls last` —— 空值策略
+- `if` / `elif` / `else` / `then` —— 分支
 
-**扩展性**: 块式语法只是原语的表面拼写; `sort { artist asc }` 解析后即原语树
-`(sort (asc artist))`。未来若需要 S 表达式表面语法, 只需新增一个 reader 把
-`( … )` 映射到同一棵原语树, 引擎零改动(见 §9)。
+**逻辑与比较(中缀, 返回 bool)**
+
+- `and` / `or` —— (bool, bool…) → bool
+- `not` —— 前缀
+- `==` `!=` `<` `<=` `>` `>=` —— (T, T) → bool, 要求同类型
+
+**算术(中缀, 仅 int)**
+
+- `+` `-` `*` `/` `%` —— (int, int) → int
+
+**字符串与其他(前缀)**
+
+- `contains(s, sub)` / `starts_with(s, pre)` / `ends_with(s, suf)` / `matches(s, regex)` —— 返回 bool
+- `in(v, item…)` —— 值是否属于集合, 返回 bool
+- `len(s)` → int
+- `upper(s)` / `lower(s)` → string
+- 三元 `cond ? a : b` —— (bool, T, T) → T
+
+**扩展性**: 若将来需要另一种表面语法(如 S 表达式), 只需新增一个 reader 把新写法映射到同一棵原语树,
+求值层零改动。
 
 ## 7. 空值与边界语义
 
 - **排序**: 空值默认 `nulls last`, 可由 `nulls first` 覆盖。
 - **表达式**: 任何二元运算遇 `null` → `null`; `bool` 上下文 `null` = `false`;
   仅 `x == null` / `x != null` 用于判空。
-- **分组**: `group` 的键为空/缺失 → `"unknown"`(保持现有行为)。
+- **分组**: `group` 的键为空/缺失 → `"unknown"`。
 - **分类**: `bucket` 分支按书写顺序求值, 第一个命中者胜出;
   `else` 缺省时未命中 → 固定键 `"未分类"`。
 
@@ -180,24 +181,20 @@ args      := expr ("," expr)*
 - **运行错误**(极少): 正则编译失败(`matches`)等, 归为规则级错误。
 - **失败策略**: 规则整体无效 → 回退"无规则"(保持原顺序), 不崩溃、不静默错排。
 
-## 9. 实现架构
+## 9. 实现
 
 ```
-src/core/dsl/
-    lexer.h/cpp        # token 化(标识符/数字/字符串/注释/定界符)
-    ast.h              # 原语树节点(原语名 + 参数列表)
-    parser.h/cpp       # 递归下降 → AST; 含静态类型/名称检查
-    registry.h         # 属性注册表 + 原语注册表
-    evaluator.h/cpp    # AST → 闭包(排序比较器 / 分组键函数 / 分类键函数)
+src/core/dsl/   lexer → ast → parser → registry → evaluator
 ```
 
-- **数据流**: `表达式字符串 → lexer → parser(→ AST) → registry 校验 → evaluator 编译 → 比较器/键函数`。
-- 解析一次、编译一次, 之后对每条记录 O(1) 求值, 不重复解析。
+- **数据流**: 表达式字符串 → 词法 → 语法(构建原语树) → 注册表校验(名称/类型) → 编译成求值闭包。
+  解析与校验各一次, 之后对每条记录 O(1) 求值, 不会重复解析。
+- **错误可见**: 解析/校验失败时保留原状态, 错误文本(含 `行:列`)通过 `dsl_error()` 暴露给界面。
 - **集成**:
-  - `PlaylistViewModel::set_sort_expression()` → 改为接收 DSL 字符串, 交给引擎。
-  - `LibraryBrowseModel` 预设分组(artist/album/genre/folder/year)→ 映射为 DSL 的 `group { ... }`, 与自定义统一。
-  - `SortType` 枚举保留为"快速预设/列头点击排序"入口, 与 DSL 共享属性注册表; 自定义规则以 DSL 字符串持久化(JSON)。
-- **持久化**: 保存 DSL 源字符串(可读、可迁移), 加载时解析 + 缓存; 解析失败回退并提示。
+  - 歌单: `PlaylistViewModel::set_sort_expression()` 接收 DSL, `dsl_source()` 返回当前规则源串。
+  - 媒体库: `LibraryBrowseModel::set_dsl_grouping()` 与预设分组互斥, 设置成功后优先。
+  - 列头快速排序仍走 `SortType` 枚举, 与 DSL 共享属性注册表。
+- **持久化**: 保存 DSL 源字符串(可读、可迁移), 加载时解析并缓存; 失败则回退到"无规则"并提示。
 
 ## 10. 示例
 
