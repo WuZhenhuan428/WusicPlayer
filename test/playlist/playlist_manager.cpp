@@ -3,6 +3,7 @@
 #include "model/library/library_track.h"
 #include "support/library_helpers.hpp"
 #include <QEventLoop>
+#include <QFile>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <catch2/catch_test_macros.hpp>
@@ -340,4 +341,22 @@ TEST_CASE("PlaylistManager: 移除最后一个列表", "[playlist]")
     CHECK(pm.get_playlist_by_id(pid).isEmpty());     // 不存在的列表
     CHECK(pm.get_current_track().isEmpty());
     CHECK(!pm.get_current_metadata().is_valid); // 空元数据
+}
+
+TEST_CASE("PlaylistManager: 保存不存在的列表不崩溃", "[playlist]")
+{
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("save_missing")));
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    REQUIRE(playlists.size() == 1);
+    const PlaylistId pid = playlists.last()->id();
+    playlists.last()->add_track(QStringLiteral("/music/keep.mp3"));
+
+    pm.remove_playlist(pid);
+    REQUIRE(pm.get_playlists().isEmpty());
+
+    const QString out_dir  = temp_path(QStringLiteral("save_missing_out"));
+    const QString out_path = out_dir + QStringLiteral("/saved.wcpl");
+    pm.save_playlist(pid, out_path); // 列表已删除: 不得崩溃, 也不产生文件
+    CHECK(!QFile::exists(out_path));
 }

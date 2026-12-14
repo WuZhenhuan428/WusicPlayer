@@ -257,6 +257,11 @@ void PlaylistController::save_playlist(const PlaylistId& id)
     if (target_id.is_null()) {
         return;
     }
+    if (!find_playlist_by_id(target_id)) {
+        QMessageBox::warning(dialog_parent_, tr("Save Playlist"),
+                             tr("The playlist no longer exists."));
+        return;
+    }
 
     QFileDialog dialog(dialog_parent_);
     dialog.setWindowTitle(tr("Save playlist file"));

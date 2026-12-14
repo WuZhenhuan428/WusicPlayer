@@ -95,6 +95,10 @@ void PlaylistManager::rename_playlist(const PlaylistId& src_pid, const QString& 
 void PlaylistManager::save_playlist(const PlaylistId& pid, const QString& save_path) const
 {
     auto pl = repo_->find_playlist_by_id(pid);
+    if (!pl) {
+        logger->warn("Playlist {} does not exist, save failed.", pid.to_string());
+        return;
+    }
     if (!pl->empty()) {
         repo_->save_list(pid, save_path);
         logger->info("save playlist {} at {}", pid.to_string(), save_path);
