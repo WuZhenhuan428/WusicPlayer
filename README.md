@@ -84,7 +84,7 @@ WusicPlayer 是一个个人 Qt 项目，有两个目标：
 # 1. 安装依赖
 sudo apt install qt6-base-dev qt6-multimedia-dev qt6-svg-dev qt6-sql-dev \
     libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev \
-    libtag1-dev libssl-dev zlib1g-dev ninja-build pkgconf git
+    libtag1-dev libssl-dev zlib1g-dev libuchardet-dev ninja-build pkgconf git
 
 # 2. 克隆仓库（含子模块）
 git clone --recurse-submodules <repository-url>
@@ -118,6 +118,7 @@ cd build/debug && ctest
 | playlist | `test_playlist`、`test_playlist_repo`、`test_playlist_manager`、`test_playlist_view_model`                       |
 | 播放队列 | `test_playback_queue_service`                                                                                    |
 | 搜索     | `test_library_search_backend`                                                                                    |
+| 歌词     | `test_lrc_parser`                                                                                                |
 | 工具     | `test_utils_path`、`test_utils_audio`                                                                            |
 
 单独运行某个模块 / 用例（Catch2 过滤器）：

@@ -1,7 +1,7 @@
 #pragma once
 
+#include "core/lyrics/lrc_parser.h"
 #include "core/types.h"
-#include "lrc_parser.h"
 
 #include <QAbstractListModel>
 #include <QPainter>

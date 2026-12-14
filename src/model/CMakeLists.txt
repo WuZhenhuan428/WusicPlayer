@@ -50,6 +50,5 @@ target_link_libraries(wusic_model
         Qt6::Sql
         wusic_core
         wusic_headers
-        lrc_parser
         Taglib::Taglib
 )

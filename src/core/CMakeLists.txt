@@ -71,6 +71,9 @@ add_library(wusic_core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../../include/plugin/i_theme_plugin.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../../include/plugin/eq_types.h
 
+    lyrics/lrc_parser.cpp
+    lyrics/lrc_parser.h
+
     lyrics_fetcher/lyrics_manager.h
     lyrics_fetcher/lyrics_manager.cpp
 
@@ -117,4 +120,7 @@ target_link_libraries(wusic_core
         Threads::Threads
         $<$<CXX_COMPILER_ID:GNU>:atomic>
         stdc++exp
+    PRIVATE
+        Iconv::Iconv
+        PkgConfig::UCHARDET
 )

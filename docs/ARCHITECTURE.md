@@ -33,7 +33,6 @@ include/
 └── plugin/                 # 外部插件接口(仅对外暴露的头文件)
 thirdparty/
 ├── headeronly/             # 手动管理的 header-only 库(如 miniaudio.h)
-├── lrc-parser/             # LRC 解析(子模块)
 └── magic_enum/             # 枚举反射(子模块)
 ```
 
@@ -47,6 +46,7 @@ thirdparty/
 - `player/` - 播放引擎 (FFmpeg 解码 + miniaudio 输出) : `player` / `player_engine` / `decoder` / `device`
 - `config_manager/` - JSON 配置持久化 (`IConfigurable` 接口 + `ConfigManager` 单例)
 - `theme/` - 主题引擎 (QStyle 渲染 + 插件) : `ThemeManager`, `WusicProxyStyle`, 内置主题
+- `lyrics/` - 本地 LRC 歌词解析: `LrcParser` (时间轴/元数据/词同步, 自动检测并转换为 UTF-8)
 - `lyrics_fetcher/` - 网络歌词获取 (网易云)
 - `utils/` - `audio.hpp` (TagLib 标签/封面解析) , `path.hpp` (路径规范化) , `meta.hpp` (`SortType` → 元数据字段值) ,
   `media_file.hpp` (staging 命名 / 预检 / 原子提交 / 容器探测 / 残留清扫) ,
@@ -167,7 +167,7 @@ thirdparty/
   (如 `test/dsl/parser.cpp` ↔ `src/core/dsl/parser.h`), 每个文件一个可执行文件 + 一个 ctest 用例;
   入口 `test/support/main.cpp` 负责构造 `QCoreApplication` 后进入 Catch2 会话
 - CMake 组织: 根 `CMakeLists.txt` 只做全局配置与编排, 其余拆分到 `cmake/`:
-  - `dependencies/<lib>.cmake` — 每个第三方依赖一个脚本 (`qt6`/`ffmpeg`/`taglib`/`openssl`/`zlib`/`threads`/`magic_enum`/`lrc_parser`/`qtsingleapplication`)
+  - `dependencies/<lib>.cmake` — 每个第三方依赖一个脚本 (`qt6`/`ffmpeg`/`taglib`/`openssl`/`zlib`/`threads`/`magic_enum`/`uchardet`/`qtsingleapplication`)
   - `qt_i18n.cmake` — lupdate/lrelease 与 `.qm` 部署
   - `test.cmake` — Catch2 引入与 CTest 注册 (`WUSIC_BUILD_TESTS=OFF` 时跳过)
   - `sanitize.cmake` / `gprof.cmake` — 可选的插桩开关

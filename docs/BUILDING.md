@@ -15,7 +15,9 @@ git clone --recurse-submodules https://github.com/your/wusicplayer.git
 git submodule update --init --recursive
 ```
 
-第三方子模块位于 `thirdparty/`: `lrc-parser`、`magic_enum`、`Catch2`(测试)、`qt-solutions`.
+第三方子模块位于 `thirdparty/`: `magic_enum`、`Catch2`(测试)、`qt-solutions`.
+
+LRC 编码检测需要系统提供 `uchardet` (pkg-config 包名 `uchardet`); 字符集转换使用 `iconv`.
 其中`qt-solution`取其`qtsingleapplication`, 用于单实例运行; 上游只有 qmake 工程, 由 `cmake/dependencies/qtsingleapplication.cmake`
 手工编译为静态库。
 
@@ -106,7 +108,7 @@ cmake --build --preset debug
 sudo apt install qt6-base-dev qt6-multimedia-dev qt6-svg-dev \
     qttools6-dev qttools6-dev-tools \
     libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev \
-    libtag1-dev libssl-dev zlib1g-dev \
+    libtag1-dev libssl-dev zlib1g-dev libuchardet-dev \
     ninja-build pkgconf git
 ```
 
@@ -122,7 +124,7 @@ cmake --build --preset debug
 
 ### 1. 安装依赖
 ```bash
-brew install qt@6 ffmpeg taglib openssl zlib ninja pkgconf
+brew install qt@6 ffmpeg taglib openssl zlib uchardet ninja pkgconf
 ```
 
 ### 2. 编译
