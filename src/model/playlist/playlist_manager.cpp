@@ -25,8 +25,10 @@ PlaylistManager::PlaylistManager(QObject* parent, const QString& playlist_cache_
     connect(context_, &PlaylistContext::sgn_current_track_changed, view_,
             &PlaylistViewModel::set_active_track);
 
-    connect(repo_, &PlaylistRepo::sgn_playlist_changed, this,
-            &PlaylistManager::retransmission_playlist_changed);
+    connect(repo_, &PlaylistRepo::sgn_playlist_set_changed, this,
+            &PlaylistManager::sgn_playlist_set_changed);
+    connect(repo_, &PlaylistRepo::sgn_playlist_content_changed, this,
+            &PlaylistManager::sgn_playlist_content_changed);
     connect(repo_, &PlaylistRepo::sgn_cache_load_started, this,
             &PlaylistManager::sgn_cache_load_started);
     connect(repo_, &PlaylistRepo::sgn_playlist_load_started, this,
@@ -235,7 +237,7 @@ int PlaylistManager::remove_tracks(const PlaylistId& pid, const QVector<EntryId>
         }
     }
 
-    emit sgn_playlist_changed();
+    emit sgn_playlist_content_changed(pid);
     return removed;
 }
 
@@ -249,7 +251,8 @@ void PlaylistManager::remove_track(const EntryId& tid)
 
 void PlaylistManager::remove_missing_tracks()
 {
-    auto playlist = repo_->find_playlist_by_id(context_->get_playlist_id());
+    const PlaylistId pid = context_ ? context_->get_playlist_id() : PlaylistId();
+    auto playlist        = repo_->find_playlist_by_id(pid);
     if (!playlist) {
         return;
     }
@@ -269,7 +272,7 @@ void PlaylistManager::remove_missing_tracks()
         context_->set_play_track(EntryId());
     }
 
-    emit sgn_playlist_changed();
+    emit sgn_playlist_content_changed(pid);
 }
 
 void PlaylistManager::set_library_manager(LibraryManager* lib)
@@ -319,6 +322,7 @@ void PlaylistManager::on_library_changed()
     bool changed             = false;
     bool need_full_rebuild   = false; // 当前列表: 元数据/来源变化 → 结构可能变, 需重建
     QVector<EntryId> missing_changed_for_current;
+    QVector<PlaylistId> content_changed_playlists;
 
     for (const auto& pl : repo_->get_lists()) {
         QVector<EntryId> meta_changed;
@@ -341,7 +345,8 @@ void PlaylistManager::on_library_changed()
 
         if (refreshed > 0 || upgraded > 0) {
             changed = true;
-            // 库侧变化(含路径迁移): 重启后条目仍指向库中的最新路径
+            content_changed_playlists.append(pl->id());
+            // 库侧变化(含路径迁移): 写入新的缓存文件, 重启后条目仍指向库中的最新路径
             repo_->save_list_to_cache(pl);
         }
     }
@@ -356,7 +361,9 @@ void PlaylistManager::on_library_changed()
             view_->apply_missing_changes(missing_changed_for_current);
         }
     }
-    emit sgn_playlist_changed();
+    for (const PlaylistId& pid : content_changed_playlists) {
+        emit sgn_playlist_content_changed(pid);
+    }
 }
 
 void PlaylistManager::on_track_merged(const TrackId& from, const TrackId& to)
@@ -365,10 +372,12 @@ void PlaylistManager::on_track_merged(const TrackId& from, const TrackId& to)
         return;
     }
     bool changed = false;
+    QVector<PlaylistId> content_changed_playlists;
     for (const auto& pl : repo_->get_lists()) {
         if (pl->merge_library_track(from, to)) {
             changed = true;
-            repo_->save_list_to_cache(pl); // 身份变化立即保存
+            content_changed_playlists.append(pl->id());
+            repo_->save_list_to_cache(pl); // 身份变化后立即更新缓存文件
         }
     }
     if (!changed) {
@@ -378,7 +387,9 @@ void PlaylistManager::on_track_merged(const TrackId& from, const TrackId& to)
     if (view_) {
         view_->rebuild_async();
     }
-    emit sgn_playlist_changed();
+    for (const PlaylistId& pid : content_changed_playlists) {
+        emit sgn_playlist_content_changed(pid);
+    }
 }
 
 // a wrap of this->add_track
@@ -541,11 +552,6 @@ QVector<PlaylistInfo> PlaylistManager::get_all_playlists() const
         infos.append({pl->id(), pl->name()});
     }
     return infos;
-}
-
-void PlaylistManager::retransmission_playlist_changed()
-{
-    emit sgn_playlist_changed();
 }
 
 void PlaylistManager::switch_to_playlist(const PlaylistId& pid) const

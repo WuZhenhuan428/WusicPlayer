@@ -18,7 +18,7 @@ public:
     void bind();
 
 private:
-    void refresh_playlist_view();
+    void sync_playlist_tree();
 
 private:
     AppContext& ctx_;

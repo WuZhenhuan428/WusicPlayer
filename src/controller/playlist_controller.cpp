@@ -68,8 +68,10 @@ PlaylistController::PlaylistController(PlaylistManager* manager, QWidget* dialog
         return;
     }
 
-    connect(manager_, &PlaylistManager::sgn_playlist_changed, this,
-            &PlaylistController::sgn_playlist_changed);
+    connect(manager_, &PlaylistManager::sgn_playlist_set_changed, this,
+            &PlaylistController::sgn_playlist_set_changed);
+    connect(manager_, &PlaylistManager::sgn_playlist_content_changed, this,
+            &PlaylistController::sgn_playlist_content_changed);
     connect(manager_, &PlaylistManager::sgn_request_play, this,
             &PlaylistController::sgn_request_play);
     connect(manager_, &PlaylistManager::sgn_cache_load_finished, this,

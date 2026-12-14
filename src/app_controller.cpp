@@ -565,10 +565,16 @@ void AppController::setup_status_bar_connections()
                        : tr("0 track");
                 status_bar_controller_->register_item("playlist_track_num", tracks);
             }
-            // 双击列表项目时触发 &PlaylistTreeWidget::sgn_switch_playlist
-            // CRUD 时触发 `&PlaylistController::sgn_playlist_changed`
-            connect(playlist_controller_.get(), &PlaylistController::sgn_playlist_changed, this,
+            // 列表集合变化或当前列表内容变化时刷新状态栏的曲目数
+            connect(playlist_controller_.get(), &PlaylistController::sgn_playlist_set_changed, this,
                     show_track_count);
+            connect(playlist_controller_.get(), &PlaylistController::sgn_playlist_content_changed,
+                    this, [this, show_track_count](const PlaylistId& pid) {
+                        if (playlist_controller_ &&
+                            pid == playlist_controller_->current_playlist_id()) {
+                            show_track_count();
+                        }
+                    });
             connect(main_window_->playlist_tree_widget(), &PlaylistTreeWidget::sgn_switch_playlist,
                     this, show_track_count);
         },

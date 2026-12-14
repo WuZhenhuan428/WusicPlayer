@@ -107,13 +107,13 @@ void LibraryInteractionService::bind()
                     playlist_ctl_->play(queue_index);
                 }
             });
-    connect(playlist_ctl_, &PlaylistController::sgn_playlist_changed, this,
-            &LibraryInteractionService::refresh_playlist_view);
+    connect(playlist_ctl_, &PlaylistController::sgn_playlist_set_changed, this,
+            &LibraryInteractionService::sync_playlist_tree);
 
     bound_ = true;
 }
 
-void LibraryInteractionService::refresh_playlist_view()
+void LibraryInteractionService::sync_playlist_tree()
 {
     QVector<QPair<PlaylistId, QString>> items;
     const auto& lists = playlist_ctl_->playlists();

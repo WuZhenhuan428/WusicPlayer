@@ -79,7 +79,6 @@ public slots:
     [[nodiscard]] EntryId next_track(PlayMode mode) const;
     [[nodiscard]] EntryId prev_track(PlayMode mode) const;
 
-    void retransmission_playlist_changed();
     void switch_to_playlist(const PlaylistId& pid) const;
 
     void play(int index);
@@ -91,7 +90,10 @@ public slots:
 
 signals:
     void sgn_request_play(const QString& filepath);
-    void sgn_playlist_changed();
+    // 列表集合变化: 新建 / 导入 / 复制 / 删除 / 改名 / 重排
+    void sgn_playlist_set_changed();
+    // 指定列表的条目集合发生变化: 添加 / 移除 / 合并条目
+    void sgn_playlist_content_changed(const PlaylistId& pid);
     void sgn_cache_load_started();
     void sgn_cache_load_finished(int playlist_count);
     void sgn_playlist_load_started(const PlaylistId& pid, int total_count);

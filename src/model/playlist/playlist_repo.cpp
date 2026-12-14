@@ -218,7 +218,7 @@ void PlaylistRepo::load_cache_async()
                     return;
                 }
                 self->list_ += lists;
-                emit self->sgn_playlist_changed();
+                emit self->sgn_playlist_set_changed();
                 emit self->sgn_cache_load_finished(static_cast<int>(self->list_.size()));
             },
             Qt::QueuedConnection);
@@ -346,7 +346,7 @@ void PlaylistRepo::load_cache_from_disk()
     }
     if (!lists.isEmpty()) {
         list_ += lists;
-        emit sgn_playlist_changed();
+        emit sgn_playlist_set_changed();
     }
 }
 
@@ -412,7 +412,7 @@ PlaylistId PlaylistRepo::create_list()
 
     save_list_to_cache(new_playlist);
 
-    emit sgn_playlist_changed();
+    emit sgn_playlist_set_changed();
     return new_id;
 }
 
@@ -446,7 +446,7 @@ PlaylistId PlaylistRepo::load_list(const QString& filepath)
     }
 
     list_.push_back(new_playlist);
-    emit sgn_playlist_changed();
+    emit sgn_playlist_set_changed();
     logger->info("Loading playlist from: {}", filepath);
     return new_playlist->id();
 }
@@ -554,7 +554,7 @@ PlaylistId PlaylistRepo::load_list_batched(const QString& filepath, int batch_si
     }
 
     list_.push_back(new_playlist);
-    emit sgn_playlist_changed();
+    emit sgn_playlist_set_changed();
 
     const PlaylistId pid  = new_playlist->id();
     const int total_count = static_cast<int>(entries.size());
@@ -645,7 +645,7 @@ void PlaylistRepo::rename_list(const PlaylistId& pid, const QString& name)
     }
     src->set_playlist_name(name);
     save_list_to_cache(src);
-    emit sgn_playlist_changed();
+    emit sgn_playlist_set_changed();
 }
 
 void PlaylistRepo::remove_list(const PlaylistId& pid)
@@ -659,7 +659,7 @@ void PlaylistRepo::remove_list(const PlaylistId& pid)
     if (!cache_dir_.isEmpty()) {
         QFile::remove(cache_file_path(pid));
     }
-    emit sgn_playlist_changed();
+    emit sgn_playlist_set_changed();
 }
 
 void PlaylistRepo::reorder_lists(const QVector<PlaylistId>& ordered_ids)
@@ -683,7 +683,7 @@ void PlaylistRepo::reorder_lists(const QVector<PlaylistId>& ordered_ids)
         return;
     }
     list_ = std::move(new_order);
-    emit sgn_playlist_changed();
+    emit sgn_playlist_set_changed();
 }
 
 /**
@@ -705,13 +705,9 @@ void PlaylistRepo::copy_list(const PlaylistId& src_uuid)
 
     save_list_to_cache(new_playlist);
 
-    emit sgn_playlist_changed();
+    emit sgn_playlist_set_changed();
 }
 
-/**
- * @note: 如果emit过多，可以考虑将add_one_track包装为两个函数，分别在两个函数的末尾进行emit
- * sgn_playlist_changed();
- */
 void PlaylistRepo::add_track_to_playlist(const PlaylistId& pid, const QString& filepath)
 {
     std::shared_ptr<Playlist> src = find_playlist_by_id(pid);
@@ -723,7 +719,7 @@ void PlaylistRepo::add_track_to_playlist(const PlaylistId& pid, const QString& f
 
     Track new_track = src->add_track(filepath);
     save_list_to_cache(src);
-    emit sgn_playlist_changed();
+    emit sgn_playlist_content_changed(pid);
 }
 
 void PlaylistRepo::add_tracks_to_playlist(const PlaylistId& pid, const QStringList& filepaths)
@@ -739,7 +735,7 @@ void PlaylistRepo::add_tracks_to_playlist(const PlaylistId& pid, const QStringLi
         src->add_track(filepath);
     }
     save_list_to_cache(src);
-    emit sgn_playlist_changed();
+    emit sgn_playlist_content_changed(pid);
 }
 
 void PlaylistRepo::add_track_object(const PlaylistId& pid, const Track& track)
@@ -751,7 +747,7 @@ void PlaylistRepo::add_track_object(const PlaylistId& pid, const Track& track)
     }
     src->add_track_object(track);
     save_list_to_cache(src);
-    emit sgn_playlist_changed();
+    emit sgn_playlist_content_changed(pid);
 }
 
 void PlaylistRepo::add_track_objects(const PlaylistId& pid, const QVector<Track>& tracks)
@@ -765,7 +761,7 @@ void PlaylistRepo::add_track_objects(const PlaylistId& pid, const QVector<Track>
         src->add_track_object(track);
     }
     save_list_to_cache(src);
-    emit sgn_playlist_changed();
+    emit sgn_playlist_content_changed(pid);
 }
 
 bool PlaylistRepo::empty()

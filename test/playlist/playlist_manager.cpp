@@ -374,13 +374,21 @@ TEST_CASE("PlaylistManager: 批量删除 1000 条只删除/通知一次且行级
     REQUIRE(wait_until([&] { return vm->rowCount(QModelIndex()) == k_total; }));
     QCoreApplication::processEvents();
 
-    int changed = 0;
-    int resets  = 0;
-    QObject::connect(&pm, &PlaylistManager::sgn_playlist_changed, &pm, [&] { ++changed; });
+    int content_changed = 0;
+    int set_changed     = 0;
+    int resets          = 0;
+    QObject::connect(&pm, &PlaylistManager::sgn_playlist_content_changed, &pm,
+                     [&](const PlaylistId& changed_pid) {
+                         if (changed_pid == pid) {
+                             ++content_changed;
+                         }
+                     });
+    QObject::connect(&pm, &PlaylistManager::sgn_playlist_set_changed, &pm, [&] { ++set_changed; });
     QObject::connect(vm, &QAbstractItemModel::modelReset, vm, [&] { ++resets; });
 
     CHECK(pm.remove_tracks(pid, ids.mid(0, k_remove)) == k_remove);
-    CHECK(changed == 1);
+    CHECK(content_changed == 1);
+    CHECK(set_changed == 0);
     CHECK(resets == 0);
     CHECK(pl->track_count() == static_cast<size_t>(k_total - k_remove));
     CHECK(vm->rowCount(QModelIndex()) == k_total - k_remove);
@@ -393,6 +401,61 @@ TEST_CASE("PlaylistManager: 批量删除 1000 条只删除/通知一次且行级
     auto reloaded = reloaded_repo.find_playlist_by_id(pid);
     REQUIRE(reloaded != nullptr);
     CHECK(reloaded->track_count() == static_cast<size_t>(k_total - k_remove));
+}
+
+TEST_CASE("PlaylistManager: 列表改名与非当前列表内容变化不重建当前歌曲表", "[playlist]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("signal_split_view"));
+    PlaylistManager pm(nullptr, cache_dir);
+    pm.create_playlist();
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    REQUIRE(playlists.size() == 2);
+    const PlaylistId pid_a = playlists.at(0)->id();
+    const PlaylistId pid_b = playlists.at(1)->id();
+
+    auto make_track        = [](int i) {
+        Track t         = Track::from_filepath(QStringLiteral("/music/signal/%1.mp3").arg(i));
+        t.meta.title    = QStringLiteral("Track %1").arg(i);
+        t.meta.album    = QStringLiteral("Album");
+        t.meta.is_valid = true;
+        return t;
+    };
+    playlists.at(0)->add_track_object(make_track(0));
+    playlists.at(0)->add_track_object(make_track(1));
+    playlists.at(1)->add_track_object(make_track(2));
+
+    auto* vm = pm.get_view_model();
+    REQUIRE(vm != nullptr);
+    pm.switch_to_playlist(pid_a);
+    REQUIRE(wait_until([&] { return vm->rowCount(QModelIndex()) == 2; }));
+    QCoreApplication::processEvents();
+
+    int set_changed     = 0;
+    int content_changed = 0;
+    int resets          = 0;
+    QObject::connect(&pm, &PlaylistManager::sgn_playlist_set_changed, &pm, [&] { ++set_changed; });
+    QObject::connect(&pm, &PlaylistManager::sgn_playlist_content_changed, &pm,
+                     [&](const PlaylistId&) { ++content_changed; });
+    QObject::connect(vm, &QAbstractItemModel::modelReset, vm, [&] { ++resets; });
+
+    // 列表集合变化(改名 B)只通知集合变化, 不重建当前列表 A 的视图
+    pm.rename_playlist(pid_b, QStringLiteral("B renamed"));
+    CHECK(set_changed == 1);
+    CHECK(content_changed == 0);
+    CHECK(resets == 0);
+
+    // 非当前列表 B 的内容变化只通知 B, A 的视图保持不重建
+    pm.repo_->add_track_object(pid_b, make_track(3));
+    CHECK(set_changed == 1);
+    CHECK(content_changed == 1);
+    CHECK(resets == 0);
+
+    // 当前列表 A 的内容变化 → 重建 A 的视图
+    pm.repo_->add_track_object(pid_a, make_track(4));
+    CHECK(content_changed == 2);
+    REQUIRE(wait_until([&] { return resets > 0; }));
+    CHECK(wait_until([&] { return vm->rowCount(QModelIndex()) == 3; }));
 }
 
 TEST_CASE("PlaylistManager: 保存不存在的列表不崩溃", "[playlist]")

@@ -136,6 +136,8 @@ private:
     QPersistentModelIndex active_track_index_;
 
     void schedule_batch_rebuild();
+    // 仅当内容变化属于当前显示的列表时才重建模型
+    void on_playlist_content_changed(const PlaylistId& pid);
 
 signals:
     void playback_queue_changed();

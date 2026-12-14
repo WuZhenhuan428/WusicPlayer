@@ -234,6 +234,53 @@ TEST_CASE("PlaylistRepo: 清理缺失曲目并应用", "[playlist][repo]")
     }
 }
 
+TEST_CASE("PlaylistRepo: 列表集合变化与列表内容变化使用不同信号", "[playlist][repo]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_signal_split"));
+    PlaylistRepo repo(nullptr, cache_dir);
+
+    int set_changed     = 0;
+    int content_changed = 0;
+    PlaylistId content_pid;
+    QObject::connect(&repo, &PlaylistRepo::sgn_playlist_set_changed, &repo, [&] { ++set_changed; });
+    QObject::connect(&repo, &PlaylistRepo::sgn_playlist_content_changed, &repo,
+                     [&](const PlaylistId& pid) {
+                         ++content_changed;
+                         content_pid = pid;
+                     });
+
+    const PlaylistId pid = repo.create_list();
+    REQUIRE(!pid.is_null());
+    CHECK(set_changed == 1);
+    CHECK(content_changed == 0);
+
+    repo.rename_list(pid, QStringLiteral("renamed"));
+    CHECK(set_changed == 2);
+    CHECK(content_changed == 0);
+
+    repo.add_track_to_playlist(pid, QStringLiteral("/music/split/a.mp3"));
+    CHECK(set_changed == 2);
+    CHECK(content_changed == 1);
+    CHECK(content_pid == pid);
+
+    repo.add_track_object(pid, Track::from_filepath(QStringLiteral("/music/split/b.mp3")));
+    CHECK(set_changed == 2);
+    CHECK(content_changed == 2);
+    CHECK(content_pid == pid);
+
+    repo.reorder_lists({pid});
+    CHECK(set_changed == 3);
+    CHECK(content_changed == 2);
+
+    repo.copy_list(pid);
+    CHECK(set_changed == 4);
+    CHECK(content_changed == 2);
+
+    repo.remove_list(pid);
+    CHECK(set_changed == 5);
+    CHECK(content_changed == 2);
+}
+
 TEST_CASE("PlaylistRepo: 缓存原子写入, 残留临时文件不影响加载", "[playlist][repo]")
 {
     const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_atomic"));

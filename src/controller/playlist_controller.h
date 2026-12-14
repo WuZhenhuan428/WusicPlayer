@@ -93,7 +93,10 @@ public:
     [[nodiscard]] EntryId last_track_id() const;
 
 signals:
-    void sgn_playlist_changed();
+    // 列表集合变化: 新建 / 导入 / 复制 / 删除 / 改名 / 重排
+    void sgn_playlist_set_changed();
+    // 指定列表的条目集合发生变化: 添加 / 移除 / 合并条目
+    void sgn_playlist_content_changed(const PlaylistId& pid);
     void sgn_request_play(const QString& path);
     void sgn_cache_load_finished(int code);
     void sgn_play_mode_changed(PlayMode mode);

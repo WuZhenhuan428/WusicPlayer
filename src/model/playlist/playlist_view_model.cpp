@@ -37,8 +37,8 @@ PlaylistViewModel::PlaylistViewModel(PlaylistRepo* repo, QObject* parent) :
     batch_rebuild_timer_->setInterval(60);
     connect(batch_rebuild_timer_, &QTimer::timeout, this, &PlaylistViewModel::rebuild_async);
     if (repo_) {
-        connect(repo_, &PlaylistRepo::sgn_playlist_changed, this,
-                &PlaylistViewModel::rebuild_async);
+        connect(repo_, &PlaylistRepo::sgn_playlist_content_changed, this,
+                &PlaylistViewModel::on_playlist_content_changed);
         connect(repo_, &PlaylistRepo::playlist_batch_loaded, this,
                 [this](const PlaylistId& playlist_id, int, int) {
                     if (playlist_id == pid_) {
@@ -70,6 +70,13 @@ void PlaylistViewModel::schedule_batch_rebuild()
     }
     if (!batch_rebuild_timer_->isActive()) {
         batch_rebuild_timer_->start();
+    }
+}
+
+void PlaylistViewModel::on_playlist_content_changed(const PlaylistId& pid)
+{
+    if (pid == pid_) {
+        rebuild_async();
     }
 }
 

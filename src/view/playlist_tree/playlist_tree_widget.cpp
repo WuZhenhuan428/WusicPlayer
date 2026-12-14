@@ -4,11 +4,14 @@
 
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMenu>
 #include <QMimeData>
+#include <QSet>
+#include <QSignalBlocker>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -164,12 +167,62 @@ void PlaylistTreeWidget::init_connections()
 
 void PlaylistTreeWidget::set_playlists(const QVector<QPair<PlaylistId, QString>>& playlists)
 {
-    playlist_tree_->blockSignals(true);
-    playlist_tree_->clear();
-    for (const auto& list : playlists) {
-        new WPlayListWidgetItem(playlist_tree_, list.second, list.first);
+    // 就地同步: 复用未变化的 WPlayListWidgetItem, 只处理新增/删除/改名/顺序变化
+    const QSignalBlocker blocker(playlist_tree_);
+
+    PlaylistId selected_pid;
+    if (auto* selected = dynamic_cast<WPlayListWidgetItem*>(playlist_tree_->currentItem())) {
+        selected_pid = selected->id();
     }
-    playlist_tree_->blockSignals(false);
+
+    QHash<PlaylistId, QTreeWidgetItem*> items_by_id;
+    for (int i = 0; i < playlist_tree_->topLevelItemCount(); ++i) {
+        auto* item = dynamic_cast<WPlayListWidgetItem*>(playlist_tree_->topLevelItem(i));
+        if (item) {
+            items_by_id.insert(item->id(), item);
+        }
+    }
+
+    QSet<PlaylistId> wanted;
+    wanted.reserve(playlists.size());
+    for (const auto& list : playlists) {
+        const PlaylistId& pid = list.first;
+        const QString& name   = list.second;
+        wanted.insert(pid);
+
+        QTreeWidgetItem* item = items_by_id.value(pid, nullptr);
+        if (!item) {
+            item = new WPlayListWidgetItem(playlist_tree_, name, pid);
+            items_by_id.insert(pid, item);
+        } else if (item->text(0) != name) {
+            item->setText(0, name);
+        }
+    }
+
+    for (int i = playlist_tree_->topLevelItemCount() - 1; i >= 0; --i) {
+        auto* item = dynamic_cast<WPlayListWidgetItem*>(playlist_tree_->topLevelItem(i));
+        if (!item || !wanted.contains(item->id())) {
+            delete playlist_tree_->takeTopLevelItem(i);
+        }
+    }
+
+    for (int target_index = 0; target_index < playlists.size(); ++target_index) {
+        QTreeWidgetItem* item = items_by_id.value(playlists.at(target_index).first, nullptr);
+        if (!item) {
+            continue;
+        }
+        const int current_index = playlist_tree_->indexOfTopLevelItem(item);
+        if (current_index != target_index) {
+            playlist_tree_->insertTopLevelItem(target_index,
+                                               playlist_tree_->takeTopLevelItem(current_index));
+        }
+    }
+
+    if (!selected_pid.is_null() && wanted.contains(selected_pid)) {
+        if (QTreeWidgetItem* selected = items_by_id.value(selected_pid, nullptr)) {
+            playlist_tree_->setCurrentItem(selected);
+        }
+    }
 }
 
 void PlaylistTreeWidget::on_item_double_clicked(QTreeWidgetItem* item)
