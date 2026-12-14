@@ -63,6 +63,8 @@ public slots:
     [[nodiscard]] int copy_tracks_to_playlist(const PlaylistId& src_pid,
                                               const QVector<EntryId>& entry_ids,
                                               const PlaylistId& dst_pid) const;
+    // 批量从指定列表移除条目: 一次重建索引/落盘/通知; 返回实际移除数
+    int remove_tracks(const PlaylistId& pid, const QVector<EntryId>& tids);
     void remove_track(const EntryId& tid);
     void remove_missing_tracks();
 

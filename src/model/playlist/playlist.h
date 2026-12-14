@@ -49,6 +49,8 @@ public:
     // 库条目身份合并: 失效条目(全量对账删除的历史重复) → 存活条目;
     // 重映射引用并去掉同一列表内指向同一库曲目的重复条目;返回是否有变化
     bool merge_library_track(const TrackId& from, const TrackId& to);
+    // 批量移除条目: 一次遍历/一次重建索引;可选输出实际被删条目的 EntryId 明细
+    int remove_tracks(const QVector<EntryId>& eids, QVector<EntryId>* removed_out = nullptr);
     // 删除缺失条目(显式 missing 或文件不存在);可选输出被删条目的 EntryId 明细
     int remove_missing_tracks(QVector<EntryId>* removed_out = nullptr);
     void remove_track(const EntryId& eid);

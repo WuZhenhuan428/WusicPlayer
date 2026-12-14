@@ -1,6 +1,9 @@
 #include "model/playlist/playlist.h"
 
 #include <QFileInfo>
+#include <QSet>
+
+#include <utility>
 
 #include "core/logger/logger_manager.h"
 namespace
@@ -192,6 +195,49 @@ bool Playlist::merge_library_track(const TrackId& from, const TrackId& to)
     }
     this->rebuild_index();
     return true;
+}
+
+int Playlist::remove_tracks(const QVector<EntryId>& eids, QVector<EntryId>* removed_out)
+{
+    if (eids.isEmpty() || tracks_.isEmpty()) {
+        return 0;
+    }
+
+    QSet<EntryId> targets;
+    targets.reserve(eids.size());
+    for (const EntryId& eid : eids) {
+        if (!eid.is_null()) {
+            targets.insert(eid);
+        }
+    }
+    if (targets.isEmpty()) {
+        return 0;
+    }
+
+    // 单次压缩删除, 避免逐条 erase 后再 O(n) 修正下标 (批量删除 O(n²) 写放大)
+    qsizetype write = 0;
+    int removed     = 0;
+    for (qsizetype read = 0; read < tracks_.size(); ++read) {
+        if (targets.contains(tracks_[read].entry_id)) {
+            if (removed_out) {
+                removed_out->append(tracks_[read].entry_id);
+            }
+            ++removed;
+            continue;
+        }
+        if (write != read) {
+            tracks_[write] = std::move(tracks_[read]);
+        }
+        ++write;
+    }
+    if (removed == 0) {
+        return 0;
+    }
+
+    tracks_.resize(write);
+    rebuild_index();
+    logger->info("Remove {} tracks from playlist '{}'", removed, name_);
+    return removed;
 }
 
 int Playlist::remove_missing_tracks(QVector<EntryId>* removed_out)

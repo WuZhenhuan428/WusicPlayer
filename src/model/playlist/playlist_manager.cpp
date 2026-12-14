@@ -207,35 +207,44 @@ int PlaylistManager::copy_tracks_to_playlist(const PlaylistId& src_pid,
     return static_cast<int>(tracks.size());
 }
 
-void PlaylistManager::remove_track(const EntryId& tid)
+int PlaylistManager::remove_tracks(const PlaylistId& pid, const QVector<EntryId>& tids)
 {
-    if (tid.is_null() || !repo_ || !context_) {
-        return;
+    if (pid.is_null() || tids.isEmpty() || !repo_) {
+        return 0;
     }
-
-    auto playlist = repo_->find_playlist_by_id(context_->get_playlist_id());
+    auto playlist = repo_->find_playlist_by_id(pid);
     if (!playlist) {
-        return;
+        return 0;
     }
 
-    const Track* track = playlist->find_track_by_id(tid);
-    if (!track) {
-        return;
+    QVector<EntryId> removed_ids;
+    const int removed = playlist->remove_tracks(tids, &removed_ids);
+    if (removed == 0) {
+        return 0;
     }
-
-    playlist->remove_track(tid);
     repo_->save_list_to_cache(playlist);
 
-    if (context_->get_play_track_id() == tid) {
-        context_->set_play_track(EntryId());
-    }
-
-    // 行级移除: 不重建视图 → 滚动位置与展开状态保持
-    if (view_) {
-        view_->remove_tracks_by_ids({tid});
+    // 仅当前列表需要同步上下文与视图; 其他列表的内容变化不触碰当前视图
+    if (context_ && context_->get_playlist_id() == pid) {
+        if (removed_ids.contains(context_->get_play_track_id())) {
+            context_->set_play_track(EntryId());
+        }
+        // 行级移除: 不重建视图 → 滚动位置与展开状态保持
+        if (view_) {
+            view_->remove_tracks_by_ids(removed_ids);
+        }
     }
 
     emit sgn_playlist_changed();
+    return removed;
+}
+
+void PlaylistManager::remove_track(const EntryId& tid)
+{
+    if (tid.is_null() || !context_) {
+        return;
+    }
+    remove_tracks(context_->get_playlist_id(), {tid});
 }
 
 void PlaylistManager::remove_missing_tracks()

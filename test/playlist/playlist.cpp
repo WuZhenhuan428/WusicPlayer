@@ -58,6 +58,36 @@ TEST_CASE("Playlist: 查找与删除条目", "[playlist]")
     CHECK(pl.empty());
 }
 
+TEST_CASE("Playlist: 批量删除条目保留顺序并重建索引", "[playlist]")
+{
+    Playlist pl("batch");
+    QVector<EntryId> ids;
+    for (int i = 0; i < 5; ++i) {
+        Track t = pl.add_track(QStringLiteral("/abs/path/%1.mp3").arg(i));
+        ids.append(t.entry_id);
+    }
+
+    const EntryId unknown = EntryId::create_uuid();
+    QVector<EntryId> removed;
+    const int count = pl.remove_tracks({ids[1], ids[3], ids[3], EntryId(), unknown}, &removed);
+    CHECK(count == 2);
+    CHECK(removed.size() == 2);
+    CHECK(removed.contains(ids[1]));
+    CHECK(removed.contains(ids[3]));
+    CHECK(pl.track_count() == 3u);
+
+    const auto& tracks = pl.get_tracks();
+    REQUIRE(tracks.size() == 3);
+    CHECK(tracks[0].entry_id == ids[0]);
+    CHECK(tracks[1].entry_id == ids[2]);
+    CHECK(tracks[2].entry_id == ids[4]);
+
+    CHECK(pl.find_track_by_id(ids[2]) != nullptr);
+    CHECK(pl.find_track_by_id(ids[1]) == nullptr);
+    CHECK(pl.remove_tracks({ids[1]}) == 0); // 已删除条目: 无操作
+    CHECK(pl.remove_tracks({}) == 0);
+}
+
 TEST_CASE("Playlist: 更新元数据", "[playlist]")
 {
     Playlist pl("meta");

@@ -334,14 +334,14 @@ bool PlaylistController::locate_filepath(const QString& filepath)
 void PlaylistController::remove_tracks(const QVector<EntryId>& ids)
 {
     // 批量移除:不逐个弹窗确认(单选仍走带确认的 remove_track)
-    if (!manager_) {
+    if (!manager_ || ids.isEmpty()) {
         return;
     }
-    for (const EntryId& id : ids) {
-        if (!id.is_null()) {
-            manager_->remove_track(id);
-        }
+    const PlaylistId pid = manager_->get_current_playlist_id();
+    if (pid.is_null()) {
+        return;
     }
+    manager_->remove_tracks(pid, ids);
 }
 
 int PlaylistController::copy_tracks_to_playlist(const PlaylistId& src_pid,
