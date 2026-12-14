@@ -1,0 +1,3 @@
+[[rules]]
+compile_commands = ["./build/debug"]
+# ^ 配合 CMakePresets 规定的路径使用

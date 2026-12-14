@@ -451,8 +451,11 @@ void AppController::initialize_commands()
 
     // 组件自注册: 每个组件只声明自己的命令, 组合根只负责把它们收集起来
     QVector<wusic::commands::ICommandContributor*> contributors;
-    contributors << playback_controller_ << playlist_controller_.get() << main_window_.get()
-                 << panel_coordinator_.get();
+    contributors.push_back(playback_controller_);
+    contributors.push_back(playlist_controller_.get());
+    contributors.push_back(main_window_.get());
+    contributors.push_back(panel_coordinator_.get());
+    contributors.push_back(playback_service_.get());
     for (wusic::commands::ICommandContributor* contributor : contributors) {
         command_service_->add_contributor(*contributor);
     }

@@ -138,64 +138,64 @@
         <translation>分组规则错误</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="537"/>
+        <location filename="../src/app_controller.cpp" line="540"/>
         <source>PAUSE</source>
         <translation>暂停播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="540"/>
+        <location filename="../src/app_controller.cpp" line="543"/>
         <source>PLAYING</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="543"/>
+        <location filename="../src/app_controller.cpp" line="546"/>
         <source>STOP</source>
         <translation>停止播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="557"/>
-        <location filename="../src/app_controller.cpp" line="564"/>
+        <location filename="../src/app_controller.cpp" line="560"/>
+        <location filename="../src/app_controller.cpp" line="567"/>
         <source>track(s)</source>
         <translation>音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="558"/>
-        <location filename="../src/app_controller.cpp" line="565"/>
+        <location filename="../src/app_controller.cpp" line="561"/>
+        <location filename="../src/app_controller.cpp" line="568"/>
         <source>0 track</source>
         <translation>0 音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="608"/>
+        <location filename="../src/app_controller.cpp" line="617"/>
         <source>Play/Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="610"/>
+        <location filename="../src/app_controller.cpp" line="619"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="612"/>
+        <location filename="../src/app_controller.cpp" line="621"/>
         <source>Mute</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="614"/>
+        <location filename="../src/app_controller.cpp" line="623"/>
         <source>Next</source>
         <translation>下一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="616"/>
+        <location filename="../src/app_controller.cpp" line="625"/>
         <source>Previous</source>
         <translation>上一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="618"/>
+        <location filename="../src/app_controller.cpp" line="627"/>
         <source>Show/Hide</source>
         <translation>显示/隐藏</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="620"/>
+        <location filename="../src/app_controller.cpp" line="629"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
@@ -900,82 +900,101 @@ rules of create new tag</source>
     </message>
 </context>
 <context>
+    <name>PlaybackService</name>
+    <message>
+        <location filename="../src/service/playback_service.cpp" line="190"/>
+        <source>Play Next Track</source>
+        <translation>播放下一首</translation>
+    </message>
+    <message>
+        <location filename="../src/service/playback_service.cpp" line="199"/>
+        <source>Play Previous Track</source>
+        <translation>播放上一首</translation>
+    </message>
+</context>
+<context>
     <name>PlaylistController</name>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="106"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="108"/>
         <source>Open Audio Files</source>
         <translation>打开音频文件</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="107"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="109"/>
         <source>Audio Files (*.mp3 *.wav *.flac *.ogg *.m4a);;All Files (*)</source>
         <translation>音频文件 (*.mp3 *.wav *.flac *.ogg *.m4a);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="124"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="126"/>
         <source>Open Directory</source>
         <translation>打开目录</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="156"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="158"/>
         <source>Add to Library</source>
         <translation>添加到媒体库</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="157"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="159"/>
         <source>File is not in the music library.
 Add to library (library reference), or keep as external file?</source>
         <translation>文件不在媒体库中。\n添加至媒体库， 或保持外部引用？</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="187"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="189"/>
         <source>Open Playlist File</source>
         <translation>打开播放列表文件</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="188"/>
-        <location filename="../src/controller/playlist_controller.cpp" line="264"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="190"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="271"/>
         <source>WusicPlayer playlist (*.wcpl)</source>
         <translation>WusicPlayer 播放列表 (*.wcpl)</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="211"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="213"/>
         <source>Rename Playlist</source>
         <translation>重命名播放列表</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="211"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="213"/>
         <source>New name:</source>
         <translation>新名称：</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="241"/>
-        <location filename="../src/controller/playlist_controller.cpp" line="297"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="243"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="304"/>
         <source>Confirm Remove</source>
         <translation>确认删除</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="242"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="244"/>
         <source>Do you really want to remove this playlist?</source>
         <translation>确定要删除此播放列表吗？</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="262"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="264"/>
+        <source>The playlist no longer exists.</source>
+        <translation>播放列表不存在。</translation>
+    </message>
+    <message>
+        <location filename="../src/controller/playlist_controller.cpp" line="269"/>
         <source>Save playlist file</source>
         <translation>保存播放列表文件</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="298"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="305"/>
         <source>Do you really want to remove this track?</source>
         <translation>确定要删除此曲目吗？</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="584"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="263"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="591"/>
         <source>Save Playlist</source>
         <translation>保存播放列表</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="592"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="599"/>
         <source>Open File</source>
         <translation>打开文件</translation>
     </message>
@@ -984,7 +1003,7 @@ Add to library (library reference), or keep as external file?</source>
         <translation type="vanished">打开 (&amp;O)</translation>
     </message>
     <message>
-        <location filename="../src/controller/playlist_controller.cpp" line="600"/>
+        <location filename="../src/controller/playlist_controller.cpp" line="607"/>
         <source>Open playlist</source>
         <translation>打开播放列表</translation>
     </message>
@@ -996,42 +1015,42 @@ Add to library (library reference), or keep as external file?</source>
 <context>
     <name>PlaylistTreeWidget</name>
     <message>
-        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="130"/>
+        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="133"/>
         <source>Playlist</source>
         <translation>播放列表</translation>
     </message>
     <message>
-        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="222"/>
+        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="275"/>
         <source>New Playlist</source>
         <translation>新建播放列表</translation>
     </message>
     <message>
-        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="236"/>
+        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="289"/>
         <source>Add track</source>
         <translation>添加音轨</translation>
     </message>
     <message>
-        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="237"/>
+        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="290"/>
         <source>Add folder</source>
         <translation>添加文件夹</translation>
     </message>
     <message>
-        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="238"/>
+        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="291"/>
         <source>Save as</source>
         <translation>另存为</translation>
     </message>
     <message>
-        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="239"/>
+        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="292"/>
         <source>Rename</source>
         <translation>重命名</translation>
     </message>
     <message>
-        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="240"/>
+        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="293"/>
         <source>Copy &amp; Paste</source>
         <translation>复制&amp;粘贴</translation>
     </message>
     <message>
-        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="241"/>
+        <location filename="../src/view/playlist_tree/playlist_tree_widget.cpp" line="294"/>
         <source>Remove</source>
         <translation>移除</translation>
     </message>
@@ -1183,37 +1202,37 @@ Add to library (library reference), or keep as external file?</source>
 <context>
     <name>ShortcutsPanel</name>
     <message>
-        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="15"/>
+        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="60"/>
         <source>Search functions:</source>
         <translation>搜索功能：</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="29"/>
+        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="73"/>
         <source>Apply</source>
         <translation>应用</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="30"/>
+        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="74"/>
         <source>Restore</source>
         <translation>还原</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="31"/>
+        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="75"/>
         <source>Default</source>
         <translation>默认</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="84"/>
+        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="126"/>
         <source>Shortctus</source>
         <translation>快捷键</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="99"/>
+        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="146"/>
         <source>Resolve key conflicts before applying</source>
         <translation>在应用前处理按键冲突</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="100"/>
+        <location filename="../src/view/settings_panel/shortcuts_panel/shortcuts_panel.cpp" line="147"/>
         <source>Apply the pending key changes</source>
         <translation>应用按键变化</translation>
     </message>
@@ -1251,22 +1270,22 @@ Add to library (library reference), or keep as external file?</source>
         <translation>帮助</translation>
     </message>
     <message>
-        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="117"/>
+        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="116"/>
         <source>Conflict</source>
         <translation>冲突</translation>
     </message>
     <message>
-        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="145"/>
+        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="141"/>
         <source>Action</source>
         <translation>操作</translation>
     </message>
     <message>
-        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="147"/>
+        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="143"/>
         <source>Shortcuts</source>
         <translation>快捷键</translation>
     </message>
     <message>
-        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="149"/>
+        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="145"/>
         <source>Group</source>
         <translation>分组</translation>
     </message>
@@ -1275,7 +1294,7 @@ Add to library (library reference), or keep as external file?</source>
         <translation type="vanished">应用范围</translation>
     </message>
     <message>
-        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="151"/>
+        <location filename="../src/model/shortcuts_view_model/shortcuts_view_model.cpp" line="147"/>
         <source>Status</source>
         <translation>状态</translation>
     </message>

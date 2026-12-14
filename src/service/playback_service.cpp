@@ -5,8 +5,12 @@
 #include "app_context.h"
 #include "controller/playback_controller.h"
 #include "controller/playlist_controller.h"
+#include "core/command/command_registry.h"
+#include "core/command/command_spec.h"
 #include "view/control_bar/control_bar.h"
 #include "view/main_window.h"
+
+#include <QPointer>
 
 PlaybackService::PlaybackService(AppContext& ctx, QObject* parent) : QObject(parent), ctx_(ctx)
 {
@@ -173,4 +177,52 @@ void PlaybackService::play_prev_request()
 bool PlaybackService::is_playing()
 {
     return (this->playback_ctl_->state() == PlayingState::Playing);
+}
+
+QVector<wusic::commands::CommandSpec> PlaybackService::command_specs() const
+{
+    using wusic::commands::CommandGroup;
+    using wusic::commands::CommandScope;
+    using wusic::commands::CommandSpec;
+
+    CommandSpec next = {
+        .id           = QStringLiteral("playback.next"),
+        .display_name = tr("Play Next Track"),
+        .group        = CommandGroup::Playback,
+        .order        = 10,
+        .default_key  = QKeySequence(Qt::CTRL | Qt::Key_N),
+        .scope        = CommandScope::Application,
+        .editable     = true,
+    };
+    CommandSpec prev = {
+        .id           = QStringLiteral("playback.prev"),
+        .display_name = tr("Play Previous Track"),
+        .group        = CommandGroup::Playback,
+        .order        = 10,
+        .default_key  = QKeySequence(Qt::CTRL | Qt::Key_P),
+        .scope        = CommandScope::Application,
+        .editable     = true,
+    };
+    return {next, prev};
+}
+
+void PlaybackService::bind_commands(wusic::commands::CommandRegistry& registry)
+{
+    const QPointer<PlaybackService> self(this);
+    registry.bind_handler(QStringLiteral("playback.next"), [self]() {
+        if (self) {
+            self->play_next_request();
+        }
+    });
+
+    registry.bind_handler(QStringLiteral("playback.prev"), [self]() {
+        if (self) {
+            self->play_prev_request();
+        }
+    });
+}
+
+QWidget* PlaybackService::command_host() const
+{
+    return nullptr;
 }

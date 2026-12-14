@@ -7,6 +7,10 @@
 #   - 入口 main 由 support/main.cpp 提供(QCoreApplication + Catch2 Session)
 # ============================================================================
 
+# test_library_search_backend 与 test_command_service:
+# 也不知道为什么在 PlaybackService 中添加快捷键绑定后要链接 wusic_view 才能过编译
+# 先凑合用吧(^ ^;)
+
 add_library(wusic_test_main STATIC support/main.cpp)
 target_link_libraries(wusic_test_main PUBLIC Catch2::Catch2 Qt6::Core)
 target_include_directories(wusic_test_main PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -65,8 +69,7 @@ target_link_libraries(test_playback_queue_service PRIVATE wusic_model)
 
 # ---- search_backend ----
 wusic_add_test(test_library_search_backend search_backend/library_search_backend.cpp)
-target_link_libraries(test_library_search_backend PRIVATE wusic_model wusic_controller)
-
+target_link_libraries(test_library_search_backend PRIVATE wusic_model wusic_controller wusic_service wusic_view)
 # ---- view ----
 wusic_add_test(test_w_lyrics_model view/w_lyrics_model.cpp)
 wusic_add_test(test_hsv_to_rgb view/hsv_to_rgb.cpp)
@@ -85,7 +88,7 @@ wusic_add_test(test_display_text_service service/display_text_service.cpp)
 target_link_libraries(test_pending_tag_store PRIVATE wusic_service)
 target_link_libraries(test_binding_store PRIVATE wusic_service)
 target_link_libraries(test_command_conflicts PRIVATE wusic_service)
-target_link_libraries(test_command_service PRIVATE wusic_service wusic_model)
+target_link_libraries(test_command_service PRIVATE wusic_service wusic_model wusic_view)
 # QSignalSpy 需要 Qt6::Test
 find_package(Qt6 REQUIRED COMPONENTS Test)
 target_link_libraries(test_display_text_service PRIVATE wusic_service wusic_view

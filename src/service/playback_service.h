@@ -2,6 +2,7 @@
 
 #include "core/types.h"
 
+#include "core/command/command_contributor.h"
 #include <QObject>
 #include <QWidget>
 
@@ -11,7 +12,7 @@ class ControlBar;
 class PlaybackController;
 class PlaylistController;
 
-class PlaybackService : public QObject
+class PlaybackService : public QObject, public wusic::commands::ICommandContributor
 {
     Q_OBJECT
 
@@ -31,6 +32,11 @@ public:
     void play_next_request();
     void play_prev_request();
     bool is_playing();
+
+    // ---- ICommandContributor ----
+    [[nodiscard]] QVector<wusic::commands::CommandSpec> command_specs() const override;
+    void bind_commands(wusic::commands::CommandRegistry& registry) override;
+    [[nodiscard]] QWidget* command_host() const override;
 
 signals:
     void sgn_request_locate_current_track();
