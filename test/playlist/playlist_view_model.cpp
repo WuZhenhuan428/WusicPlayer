@@ -248,5 +248,69 @@ TEST_CASE("PlaylistViewModel: 元数据刷新分档", "[playlist][view_model]")
     CHECK(data_changed == 0);
 
     QCoreApplication::processEvents();
-    QDir(cacheRoot).removeRecursively();
+}
+
+TEST_CASE("PlaylistViewModel: 多级分组下定位当前曲目并定点刷新", "[playlist][view_model]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("vm_multi_group"));
+    const QString audio_dir = temp_path(QStringLiteral("vm_multi_group_audio"));
+    const QString pathA     = make_audio_file(audio_dir, QStringLiteral("a.mp3"));
+    const QString pathB     = make_audio_file(audio_dir, QStringLiteral("b.mp3"));
+
+    PlaylistRepo repo(nullptr, cache_dir);
+    const PlaylistId pid = repo.create_list();
+    auto pl              = repo.find_playlist_by_id(pid);
+    REQUIRE(pl != nullptr);
+
+    Track ta         = Track::from_filepath(pathA);
+    ta.meta.title    = QStringLiteral("A");
+    ta.meta.artist   = QStringLiteral("Artist 1");
+    ta.meta.album    = QStringLiteral("Album 1");
+    ta.meta.is_valid = true;
+    Track tb         = Track::from_filepath(pathB);
+    tb.meta.title    = QStringLiteral("B");
+    tb.meta.artist   = QStringLiteral("Artist 1");
+    tb.meta.album    = QStringLiteral("Album 2");
+    tb.meta.is_valid = true;
+    pl->add_track_object(ta);
+    pl->add_track_object(tb);
+    repo.save_list_to_cache(pl);
+
+    PlaylistViewModel vm(&repo);
+    vm.set_sort_expression(QStringLiteral("group {\n  artist asc\n  album asc\n}"));
+    vm.set_playlist(pid);
+
+    // 根 → 1 个艺术家组 → 2 个专辑组 → 各 1 首曲目
+    wait_until([&] {
+        if (vm.rowCount(QModelIndex()) != 1) {
+            return false;
+        }
+        const QModelIndex artist_group = vm.index(0, 0);
+        return vm.rowCount(artist_group) == 2 && vm.rowCount(vm.index(0, 0, artist_group)) == 1;
+    });
+    REQUIRE(vm.rowCount(QModelIndex()) == 1);
+    const QModelIndex artist_group = vm.index(0, 0);
+    REQUIRE(vm.rowCount(artist_group) == 2);
+
+    vm.set_active_track(ta.entry_id);
+    const QModelIndex active = vm.get_current_track_index();
+    REQUIRE(active.isValid());
+    CHECK(vm.track_at(active) == ta.entry_id);
+    CHECK(active.parent().isValid());          // 专辑组
+    CHECK(active.parent().parent().isValid()); // 艺术家组(第二级)
+
+    int resets       = 0;
+    int data_changed = 0;
+    QObject::connect(&vm, &QAbstractItemModel::modelReset, &vm, [&] { ++resets; });
+    QObject::connect(
+        &vm, &QAbstractItemModel::dataChanged, &vm,
+        [&](const QModelIndex&, const QModelIndex&, const QList<int>&) { ++data_changed; });
+
+    // 改仅显示列(title): 不重建, 且能定位到多级分组下的该行
+    vm.on_meta_updated({ta.entry_id}, QSet<QString>{QStringLiteral("title")});
+    QCoreApplication::processEvents();
+    CHECK(resets == 0);
+    CHECK(data_changed >= 1);
+
+    QCoreApplication::processEvents();
 }

@@ -727,21 +727,30 @@ QModelIndex PlaylistViewModel::find_track_index(const EntryId& tid) const
         return {};
     }
 
-    for (int row = 0; row < root_->children.size(); ++row) {
-        Node* node = root_->children.at(row);
-        // 平铺: 曲目直接挂在根下
-        if (node->id == tid) {
-            return createIndex(row, 0, node);
-        }
-        // 分组: 组节点 → 子曲目
-        for (int track_row = 0; track_row < node->children.size(); ++track_row) {
-            Node* track_node = node->children.at(track_row);
-            if (track_node->id == tid) {
-                return createIndex(track_row, 0, track_node);
+    // 递归全深度: 布局支持多级分组(DSL 的 group 可列出多个属性),
+    // 只搜两层会让多级分组下的当前曲目定位与定点刷新失效
+    std::function<QModelIndex(const Node*, const QModelIndex&)> find =
+        [&](const Node* parent, const QModelIndex& parent_index) -> QModelIndex {
+        for (int row = 0; row < parent->children.size(); ++row) {
+            const Node* child = parent->children.at(row);
+            if (!child->id.is_null() && child->id == tid) {
+                return index(row, 0, parent_index);
+            }
+            if (child->id.is_null() && !child->children.isEmpty()) {
+                const QModelIndex child_index = index(row, 0, parent_index);
+                if (!child_index.isValid()) {
+                    continue;
+                }
+                const QModelIndex found = find(child, child_index);
+                if (found.isValid()) {
+                    return found;
+                }
             }
         }
-    }
-    return {};
+        return {};
+    };
+
+    return find(root_, QModelIndex());
 }
 
 const QVector<EntryId>& PlaylistViewModel::playback_queue() const
