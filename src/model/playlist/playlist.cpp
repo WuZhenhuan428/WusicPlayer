@@ -109,7 +109,7 @@ int Playlist::refresh_library_tracks(
                 changed         = true;
                 content_changed = true;
             }
-            // 库条目路径可能变化(重命名/移动),播放与落盘都依赖 Track::filepath
+            // 库条目路径可能变化(重命名/移动),播放与删改都依赖 Track::filepath
             if (t.filepath != lib->filepath) {
                 t.filepath      = lib->filepath;
                 changed         = true;

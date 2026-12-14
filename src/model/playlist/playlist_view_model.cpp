@@ -633,6 +633,8 @@ EntryId PlaylistViewModel::track_at(int index) const
     return {};
 }
 
+// ^ 保持重载类型一致
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 EntryId PlaylistViewModel::track_at(const QModelIndex& index) const
 {
     if (!index.isValid()) {

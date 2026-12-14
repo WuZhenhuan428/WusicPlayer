@@ -168,25 +168,25 @@ TEST_CASE("PlaylistRepo: 旧格式兼容", "[playlist]")
     CHECK(tr[0].source == TrackSource::External);
 }
 
-TEST_CASE("PlaylistRepo: 清理缺失曲目并落盘", "[playlist][repo]")
+TEST_CASE("PlaylistRepo: 清理缺失曲目并应用", "[playlist][repo]")
 {
     const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_missing_cleanup"));
 
     // 真实存在的正常文件(清理判定基于文件可达性, 必须真实存在才不会被误删)
     QTemporaryDir dir;
     CHECK(dir.isValid());
-    const QString okPath  = dir.filePath(QStringLiteral("ok.mp3"));
-    const QString libMiss = dir.filePath(QStringLiteral("lib_missing.mp3"));
-    const QString extGone = dir.filePath(QStringLiteral("external_gone.mp3"));
+    const QString path_ok          = dir.filePath(QStringLiteral("ok.mp3"));
+    const QString path_lib_missing = dir.filePath(QStringLiteral("lib_missing.mp3"));
+    const QString path_ext_gone    = dir.filePath(QStringLiteral("external_gone.mp3"));
     {
-        QFile f(okPath);
+        QFile f(path_ok);
         if (f.open(QIODevice::WriteOnly)) {
             f.write("x");
         }
     }
-    CHECK(QFileInfo::exists(okPath));
-    CHECK(!QFileInfo::exists(libMiss));
-    CHECK(!QFileInfo::exists(extGone));
+    CHECK(QFileInfo::exists(path_ok));
+    CHECK(!QFileInfo::exists(path_lib_missing));
+    CHECK(!QFileInfo::exists(path_ext_gone));
 
     PlaylistId pid;
     {
@@ -199,21 +199,21 @@ TEST_CASE("PlaylistRepo: 清理缺失曲目并落盘", "[playlist][repo]")
         // 1 首正常 + 2 首缺失:
         //  - lib_miss: 显式 missing 标记(库引用)
         //  - ext_gone: 外部条目, 从未标 missing, 但文件实际不存在(最易被漏清的场景)
-        pl->add_track(okPath);
-        Track lib_miss   = Track::from_filepath(libMiss);
+        pl->add_track(path_ok);
+        Track lib_miss   = Track::from_filepath(path_lib_missing);
         lib_miss.missing = true;
         pl->add_track_object(lib_miss);
-        Track ext_gone   = Track::from_filepath(extGone);
+        Track ext_gone   = Track::from_filepath(path_ext_gone);
         ext_gone.missing = false; // 外部缺失: 标志从未被设置
         pl->add_track_object(ext_gone);
         CHECK(pl->track_count() == 3u);
-        repo.save_list_to_cache(pl); // 落盘(3 首)
+        repo.save_list_to_cache(pl); // 保存 3 首
 
         // "清理标灰曲目": 应同时清除显式缺失与文件实际不存在的条目
         const int removed = pl->remove_missing_tracks();
         CHECK(removed == 2);
         CHECK(pl->track_count() == 1u);
-        repo.save_list_to_cache(pl); // 再次落盘(应只剩 1 首)
+        repo.save_list_to_cache(pl); // 保存, 只剩 1 首
     }
 
     // 模拟重启: 从磁盘重新加载, pid 应保持一致(序列化含 uuid)

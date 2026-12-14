@@ -341,7 +341,7 @@ void PlaylistManager::on_library_changed()
 
         if (refreshed > 0 || upgraded > 0) {
             changed = true;
-            // 库侧变化(含路径迁移)落盘:重启后条目仍指向库中的最新路径
+            // 库侧变化(含路径迁移): 重启后条目仍指向库中的最新路径
             repo_->save_list_to_cache(pl);
         }
     }
@@ -368,7 +368,7 @@ void PlaylistManager::on_track_merged(const TrackId& from, const TrackId& to)
     for (const auto& pl : repo_->get_lists()) {
         if (pl->merge_library_track(from, to)) {
             changed = true;
-            repo_->save_list_to_cache(pl); // 身份变化立即落盘
+            repo_->save_list_to_cache(pl); // 身份变化立即保存
         }
     }
     if (!changed) {

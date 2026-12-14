@@ -25,7 +25,7 @@ class CommandService;
 /// 命令表、键位与冲突都在 commands::CommandService; 本类只做三件事:
 /// 1. 按当前键位安装/更新 QShortcut(常驻对象, 改键只 setKey);
 /// 2. 把命令表 + 键位 + 冲突汇总成 ShortcutsViewModel 的快照;
-/// 3. 面板编辑的草稿状态(仅内存, 不落盘)。
+/// 3. 面板编辑的草稿状态(仅暂存, 不持久化)。
 ///
 /// 命令由各组件通过 ICommandContributor 自行声明, 本类**不提供注册接口**。
 class ShortcutsController : public QObject

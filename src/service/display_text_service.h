@@ -64,7 +64,7 @@ signals:
     void sgn_pattern_changed(const QString& pattern);
 
 private:
-    [[nodiscard]] QString format(const QString& pattern, const TrackMetaData& meta) const;
+    [[nodiscard]] static QString format(const QString& pattern, const TrackMetaData& meta);
     void recompute();
 
     QString pattern_;

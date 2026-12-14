@@ -42,7 +42,7 @@ bool DisplayTextService::set_pattern(const QString& pattern, QStringList* unknow
     pattern_ = pattern;
     recompute();
 
-    // 立即落盘(不必等退出): 设置属于显式用户动作
+    // 立即保存: 设置属于显式用户动作
     ConfigManager::get_instance().write_sub_config(config_sub_key(), save_to_json());
     emit sgn_pattern_changed(pattern_);
     return true;
@@ -68,7 +68,7 @@ QString DisplayTextService::preview(const QString& pattern) const
     return format(pattern, meta_);
 }
 
-QString DisplayTextService::format(const QString& pattern, const TrackMetaData& meta) const
+QString DisplayTextService::format(const QString& pattern, const TrackMetaData& meta)
 {
     const QString text = utils::meta::format_pattern(QStringView(pattern), meta).trimmed();
     // 空 pattern / 全部属性为空 → 回退程序名, 避免窗口标题变成空白

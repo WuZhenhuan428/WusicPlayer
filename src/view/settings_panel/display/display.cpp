@@ -56,7 +56,7 @@ void DisplayWidget::init_connections()
 {
     connect(btn_apply_pattern_, &QPushButton::clicked, this, &DisplayWidget::apply_pattern);
     connect(le_pattern_, &QLineEdit::returnPressed, this, &DisplayWidget::apply_pattern);
-    // 输入即预览(不落盘, 仅在点击 Apply/回车后才生效)
+    // 输入即预览(不立即保存, 仅在点击 Apply/回车后才生效)
     connect(le_pattern_, &QLineEdit::textChanged, this,
             [this](const QString&) { refresh_preview(); });
 }

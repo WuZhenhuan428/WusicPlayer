@@ -43,7 +43,7 @@ public:
     explicit TagWritebackService(AppContext& ctx, QObject* parent = nullptr);
 
     /// 属性面板入口(打开标签编辑窗口)
-    void request_track_property(EntryId tid, const QString& filepath, TrackMetaData meta);
+    void request_track_property(EntryId tid, const QString& filepath, const TrackMetaData& meta);
 
     /**
      * @brief 提交一次标签修改(异步)。
@@ -82,8 +82,8 @@ private:
                                 const QString& error);
     void converge(const QString& normalized_path, const TrackMetaData& refreshed,
                   const QSet<QString>& changed_properties);
-    [[nodiscard]] TrackMetaData projected_meta(const QString& normalized_path,
-                                               const QMap<QString, QStringList>& delta) const;
+    [[nodiscard]] static TrackMetaData projected_meta(const QString& normalized_path,
+                                                      const QMap<QString, QStringList>& delta);
 
     AppContext& ctx_;
     PlaylistController* playlist_ctl_;

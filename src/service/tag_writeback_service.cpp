@@ -93,12 +93,12 @@ TagWritebackService::TagWritebackService(AppContext& ctx, QObject* parent) :
 
 void TagWritebackService::request_track_property(EntryId tid,
                                                  [[maybe_unused]] const QString& filepath,
-                                                 TrackMetaData meta)
+                                                 const TrackMetaData& meta)
 {
     if (tag_edit_widget_) {
         tag_edit_widget_->close();
     }
-    tag_edit_widget_ = new TagEditWidget(std::move(meta), tid);
+    tag_edit_widget_ = new TagEditWidget(meta, tid);
 
     connect(
         tag_edit_widget_, &TagEditWidget::sgn_save_tags, this,
@@ -155,7 +155,7 @@ void TagWritebackService::submit(const QString& filepath, const QMap<QString, QS
     store_.upsert(edit);
     store_.save();
 
-    // 立即把草稿值反映到 UI(journal 已落盘; 若提交被推迟仍可见)
+    // 立即把草稿值反映到 UI(journal 已提交; 若提交被推迟仍可见)
     const QSet<QString> changed = utils::meta::properties_for_tag_keys(delta.keys());
     if (!changed.isEmpty()) {
         converge(norm, projected_meta(norm, store_.find(norm).delta), changed);
@@ -399,7 +399,7 @@ void TagWritebackService::converge(const QString& normalized_path, const TrackMe
 }
 
 TrackMetaData TagWritebackService::projected_meta(const QString& normalized_path,
-                                                  const QMap<QString, QStringList>& delta) const
+                                                  const QMap<QString, QStringList>& delta)
 {
     TrackMetaData meta = utils::audio::format(utils::audio::parse_to_local_meta(normalized_path));
     apply_delta_to_meta(meta, delta);

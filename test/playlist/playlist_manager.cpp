@@ -343,21 +343,21 @@ TEST_CASE("PlaylistManager: 移除最后一个列表", "[playlist]")
     CHECK(!pm.get_current_metadata().is_valid); // 空元数据
 }
 
-TEST_CASE("PlaylistManager: 批量删除 1000 条只落盘/通知一次且行级更新", "[playlist]")
+TEST_CASE("PlaylistManager: 批量删除 1000 条只删除/通知一次且行级更新", "[playlist]")
 {
     const QString cache_dir = playlist_cache_dir(QStringLiteral("bulk_remove"));
     PlaylistManager pm(nullptr, cache_dir);
     pm.create_playlist();
     auto playlists = pm.get_playlists();
     REQUIRE(playlists.size() == 1);
-    const PlaylistId pid  = playlists.first()->id();
+    const PlaylistId pid   = playlists.first()->id();
 
-    constexpr int kTotal  = 1200;
-    constexpr int kRemove = 1000;
-    auto pl               = playlists.first();
+    constexpr int k_total  = 1200;
+    constexpr int k_remove = 1000;
+    const auto& pl         = playlists.first();
     QVector<EntryId> ids;
-    ids.reserve(kTotal);
-    for (int i = 0; i < kTotal; ++i) {
+    ids.reserve(k_total);
+    for (int i = 0; i < k_total; ++i) {
         Track t         = Track::from_filepath(QStringLiteral("/music/bulk/%1.mp3").arg(i));
         t.meta.title    = QStringLiteral("Track %1").arg(i);
         t.meta.artist   = QStringLiteral("Artist");
@@ -371,7 +371,7 @@ TEST_CASE("PlaylistManager: 批量删除 1000 条只落盘/通知一次且行级
     auto* vm = pm.get_view_model();
     REQUIRE(vm != nullptr);
     pm.switch_to_playlist(pid);
-    REQUIRE(wait_until([&] { return vm->rowCount(QModelIndex()) == kTotal; }));
+    REQUIRE(wait_until([&] { return vm->rowCount(QModelIndex()) == k_total; }));
     QCoreApplication::processEvents();
 
     int changed = 0;
@@ -379,20 +379,20 @@ TEST_CASE("PlaylistManager: 批量删除 1000 条只落盘/通知一次且行级
     QObject::connect(&pm, &PlaylistManager::sgn_playlist_changed, &pm, [&] { ++changed; });
     QObject::connect(vm, &QAbstractItemModel::modelReset, vm, [&] { ++resets; });
 
-    CHECK(pm.remove_tracks(pid, ids.mid(0, kRemove)) == kRemove);
+    CHECK(pm.remove_tracks(pid, ids.mid(0, k_remove)) == k_remove);
     CHECK(changed == 1);
     CHECK(resets == 0);
-    CHECK(pl->track_count() == static_cast<size_t>(kTotal - kRemove));
-    CHECK(vm->rowCount(QModelIndex()) == kTotal - kRemove);
+    CHECK(pl->track_count() == static_cast<size_t>(k_total - k_remove));
+    CHECK(vm->rowCount(QModelIndex()) == k_total - k_remove);
     CHECK(pl->find_track_by_id(ids.first()) == nullptr);
-    CHECK(pl->find_track_by_id(ids.at(kRemove)) != nullptr);
+    CHECK(pl->find_track_by_id(ids.at(k_remove)) != nullptr);
 
-    // 重新从缓存加载, 确认删除结果确实只落盘一次后的最终状态
+    // 重新从缓存加载, 确认删除结果确实只删除一次后的最终状态
     PlaylistRepo reloaded_repo(nullptr, cache_dir);
     reloaded_repo.load_cache();
     auto reloaded = reloaded_repo.find_playlist_by_id(pid);
     REQUIRE(reloaded != nullptr);
-    CHECK(reloaded->track_count() == static_cast<size_t>(kTotal - kRemove));
+    CHECK(reloaded->track_count() == static_cast<size_t>(k_total - k_remove));
 }
 
 TEST_CASE("PlaylistManager: 保存不存在的列表不崩溃", "[playlist]")
