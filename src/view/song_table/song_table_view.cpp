@@ -273,7 +273,7 @@ void SongTableView::call_song_context_menu(const QPoint& pos)
                 &SongTableView::sgn_remove_missing_tracks_requested);
     } else {
         // ---- 多选菜单:仅 Remove(批量)+ Add to Playlist ----
-        QAction* act_remove = menu.addAction("&Remove Selected");
+        QAction* act_remove = menu.addAction(tr("&Remove Selected"));
         build_add_to_playlist_menu(&menu, selected);
         connect(act_remove, &QAction::triggered, this,
                 [this, selected]() { emit sgn_remove_tracks_requested(selected); });

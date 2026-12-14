@@ -128,74 +128,74 @@
         <translation>（跳过 %1 个无法识别的文件）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="317"/>
+        <location filename="../src/app_controller.cpp" line="319"/>
         <source>Failed to write tags: %1 (%2)</source>
         <translation>写入标签失败：%1（%2）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="410"/>
+        <location filename="../src/app_controller.cpp" line="412"/>
         <source>Sort Rule Error</source>
         <translation>分组规则错误</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="540"/>
+        <location filename="../src/app_controller.cpp" line="542"/>
         <source>PAUSE</source>
         <translation>暂停播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="543"/>
+        <location filename="../src/app_controller.cpp" line="545"/>
         <source>PLAYING</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="546"/>
+        <location filename="../src/app_controller.cpp" line="548"/>
         <source>STOP</source>
         <translation>停止播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="560"/>
-        <location filename="../src/app_controller.cpp" line="567"/>
+        <location filename="../src/app_controller.cpp" line="562"/>
+        <location filename="../src/app_controller.cpp" line="569"/>
         <source>track(s)</source>
         <translation>音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="561"/>
-        <location filename="../src/app_controller.cpp" line="568"/>
+        <location filename="../src/app_controller.cpp" line="563"/>
+        <location filename="../src/app_controller.cpp" line="570"/>
         <source>0 track</source>
         <translation>0 音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="617"/>
+        <location filename="../src/app_controller.cpp" line="619"/>
         <source>Play/Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="619"/>
+        <location filename="../src/app_controller.cpp" line="621"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="621"/>
+        <location filename="../src/app_controller.cpp" line="623"/>
         <source>Mute</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="623"/>
+        <location filename="../src/app_controller.cpp" line="625"/>
         <source>Next</source>
         <translation>下一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="625"/>
+        <location filename="../src/app_controller.cpp" line="627"/>
         <source>Previous</source>
         <translation>上一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="627"/>
+        <location filename="../src/app_controller.cpp" line="629"/>
         <source>Show/Hide</source>
         <translation>显示/隐藏</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="629"/>
+        <location filename="../src/app_controller.cpp" line="631"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
@@ -468,23 +468,23 @@ Valid properties: %2</source>
         <translation>在媒体库中搜索 (FTS5)...</translation>
     </message>
     <message>
-        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="165"/>
+        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="166"/>
         <source>DSL Error</source>
         <translation>DSL 错误</translation>
     </message>
     <message>
-        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="342"/>
+        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="348"/>
         <source>&amp;Play</source>
         <translation>播放 (&amp;P)</translation>
     </message>
     <message>
-        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="343"/>
-        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="364"/>
+        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="349"/>
+        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="370"/>
         <source>Add to Playlist...</source>
         <translation>添加到播放列表...</translation>
     </message>
     <message>
-        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="345"/>
+        <location filename="../src/view/library_browser/library_browser_widget.cpp" line="351"/>
         <source>&amp;Refresh Library</source>
         <translation>刷新媒体库 (&amp;R)</translation>
     </message>
@@ -1485,6 +1485,11 @@ Add to library (library reference), or keep as external file?</source>
         <location filename="../src/view/song_table/song_table_view.cpp" line="257"/>
         <source>Property</source>
         <translation>属性</translation>
+    </message>
+    <message>
+        <location filename="../src/view/song_table/song_table_view.cpp" line="276"/>
+        <source>&amp;Remove Selected</source>
+        <translation>移除选中项目 (&amp;R)</translation>
     </message>
     <message>
         <location filename="../src/view/song_table/song_table_view.cpp" line="290"/>

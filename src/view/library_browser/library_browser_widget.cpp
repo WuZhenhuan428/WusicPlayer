@@ -62,6 +62,7 @@ void LibraryBrowserWidget::init_ui()
     tree_->setAlternatingRowColors(true);
     tree_->setUniformRowHeights(true);
     tree_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    tree_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tree_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     // 拖拽源(拖到播放列表树 / 歌曲表)
     tree_->setDragEnabled(true);
@@ -323,13 +324,18 @@ void LibraryBrowserWidget::call_tree_context_menu(const QPoint& pos)
     if (!clicked.isValid()) {
         return; // 不提供背景右键
     }
+    // 右键可能落在任意列; 选中行以第 0 列索引返回, 比较前先统一到第 0 列
+    const QModelIndex clicked_row = clicked.sibling(clicked.row(), 0);
+    if (!clicked_row.isValid()) {
+        return;
+    }
     // 收集右键行(或多选集合)对应的库曲目;组节点展开为该组全部
     QModelIndexList rows;
     if (tree_->selectionModel()) {
         rows = tree_->selectionModel()->selectedRows(0);
     }
-    if (!rows.contains(clicked)) {
-        rows = {clicked};
+    if (!rows.contains(clicked_row)) {
+        rows = {clicked_row}; // 右键未选中的行: 只作用于该行
     }
     const QVector<TrackId> tids = model_->collect_track_ids(rows);
 
