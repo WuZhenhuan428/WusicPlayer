@@ -265,7 +265,7 @@ TEST_CASE("PlaybackQueue: 持久化", "[playback_queue]")
     }
     const QString path = dir.filePath("queue.json");
 
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("queue_persist")));
     LibraryManager lib;
     AppContext ctx = make_ctx(&pm, &lib);
 
@@ -313,7 +313,7 @@ TEST_CASE("PlaybackQueue: 持久化", "[playback_queue]")
 
 TEST_CASE("PlaybackQueueService: 播放库曲目", "[playback_queue]")
 {
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("queue_play_library")));
     LibraryManager lib;
     AppContext ctx = make_ctx(&pm, &lib);
     PlaybackQueueService s(ctx);
@@ -343,7 +343,7 @@ TEST_CASE("PlaybackQueueService: 播放库曲目", "[playback_queue]")
 
 TEST_CASE("PlaybackQueueService: 播放外部文件", "[playback_queue]")
 {
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("queue_play_external")));
     LibraryManager lib;
     AppContext ctx = make_ctx(&pm, &lib);
     PlaybackQueueService s(ctx);
@@ -368,7 +368,7 @@ TEST_CASE("PlaybackQueueService: 播放外部文件", "[playback_queue]")
 
 TEST_CASE("PlaybackQueueService: 播放列表条目", "[playback_queue]")
 {
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("queue_playlist_entry")));
     pm.create_playlist();
     auto pls = pm.get_playlists();
     CHECK(!pls.isEmpty());
@@ -428,7 +428,7 @@ TEST_CASE("PlaybackQueueService: 库曲目入队", "[playback_queue]")
     CHECK(idx.size() == 1);
     const TrackId tid = idx.constBegin().value()->track_id;
 
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("queue_enqueue_library")));
     AppContext ctx = make_ctx(&pm, &lib);
     PlaybackQueueService s(ctx);
     CHECK(s.enqueue_library_track(tid));

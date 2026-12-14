@@ -108,7 +108,7 @@ TEST_CASE("InMemorySearchBackend: 搜索当前播放列表", "[search_backend]")
     CHECK(lib.track_count() == 2);
 
     // 播放列表:两首库引用条目 + 一首外部条目(内联 meta)
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("search_backend_playlist")));
     pm.set_library_manager(&lib);
     pm.create_playlist();
     auto playlists = pm.get_playlists();

@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QThread>
 #include <QTimer>
 
@@ -20,6 +21,28 @@ namespace test_support
 inline QString norm(const QString& path)
 {
     return utils::path::normalize_path(path);
+}
+
+/**
+ * @brief 测试临时目录: 放在仓库内的 temp/ 下, 不写入用户目录。
+ *
+ * 路径: <source>/temp/<test-exe>/<name>。每次调用先清空再创建, 供需要创建
+ * 播放列表缓存等原本位于系统路径(AppDataLocation)文件的测试使用。
+ */
+inline QString temp_path(const QString& name)
+{
+    const QString root = QString::fromUtf8(WUSIC_SOURCE_DIR) + QStringLiteral("/temp/") +
+                         QFileInfo(QCoreApplication::applicationFilePath()).baseName();
+    const QString dir  = root + QLatin1Char('/') + name;
+    QDir(dir).removeRecursively();
+    QDir().mkpath(dir);
+    return dir;
+}
+
+/// 播放列表缓存目录(位于仓库 temp/ 下, 通过 PlaylistRepo/PlaylistManager 的构造参数注入)
+inline QString playlist_cache_dir(const QString& name)
+{
+    return temp_path(QStringLiteral("playlists_") + name);
 }
 
 // 在 dir 下创建扩展名受支持的假音频文件(内容固定, 无需真实标签)

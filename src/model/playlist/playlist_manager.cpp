@@ -13,10 +13,11 @@ namespace
 Logger* logger = LoggerManager::file_logger("playlist_manager", {"console", "gui"});
 } // namespace
 
-PlaylistManager::PlaylistManager(QObject* parent) : QObject(parent)
+PlaylistManager::PlaylistManager(QObject* parent, const QString& playlist_cache_dir) :
+    QObject(parent)
 {
     context_ = new PlaylistContext(this);
-    repo_    = new PlaylistRepo(this);
+    repo_    = new PlaylistRepo(this, playlist_cache_dir);
     view_    = new PlaylistViewModel(repo_, this);
 
     connect(context_, &PlaylistContext::sgn_current_list_changed, view_,

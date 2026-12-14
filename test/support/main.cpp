@@ -5,8 +5,8 @@
 /**
  * @brief 测试统一入口:先构造 QCoreApplication(Qt 事件循环/路径), 再进入 Catch2 会话。
  *
- * QStandardPaths::AppDataLocation 以可执行文件名隔离, 因此每个测试可执行文件
- * 拥有独立的缓存目录, 不会互相污染。
+ * 需要落盘文件的测试(如播放列表缓存)使用 test_support::temp_path(), 写到仓库内
+ * temp/ 下, 不污染用户目录; 该目录由 .gitignore 忽略。
  */
 int main(int argc, char* argv[])
 {

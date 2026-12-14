@@ -4,7 +4,6 @@
 #include "support/helpers.hpp"
 #include <QDir>
 #include <QFile>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,9 +11,7 @@ using namespace test_support;
 
 TEST_CASE("PlaylistViewModel: 行级移除不重置模型", "[playlist][view_model]")
 {
-    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
-                              QStringLiteral("/playlists");
-    QDir(cacheRoot).removeRecursively();
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("vm_row_remove"));
 
     QTemporaryDir dir;
     CHECK(dir.isValid());
@@ -28,7 +25,7 @@ TEST_CASE("PlaylistViewModel: 行级移除不重置模型", "[playlist][view_mod
         f.close();
     }
 
-    PlaylistRepo repo;
+    PlaylistRepo repo(nullptr, cache_dir);
     const PlaylistId pid = repo.create_list();
     CHECK(!pid.is_null());
     auto pl = repo.find_playlist_by_id(pid);
@@ -120,14 +117,11 @@ TEST_CASE("PlaylistViewModel: 行级移除不重置模型", "[playlist][view_mod
     CHECK(removed_rows.size() == 3);
 
     QCoreApplication::processEvents();
-    QDir(cacheRoot).removeRecursively();
 }
 
 TEST_CASE("PlaylistViewModel: 表头列编辑", "[playlist][view_model]")
 {
-    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
-                              QStringLiteral("/playlists");
-    QDir(cacheRoot).removeRecursively();
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("vm_column_edit"));
 
     QTemporaryDir dir;
     CHECK(dir.isValid());
@@ -137,7 +131,7 @@ TEST_CASE("PlaylistViewModel: 表头列编辑", "[playlist][view_model]")
     f.write("x");
     f.close();
 
-    PlaylistRepo repo;
+    PlaylistRepo repo(nullptr, cache_dir);
     const PlaylistId pid = repo.create_list();
     auto pl              = repo.find_playlist_by_id(pid);
     REQUIRE(pl != nullptr);
@@ -177,14 +171,11 @@ TEST_CASE("PlaylistViewModel: 表头列编辑", "[playlist][view_model]")
     CHECK(vm.headerData(1, Qt::Horizontal, Qt::DisplayRole).toString() == "Renamed");
 
     QCoreApplication::processEvents();
-    QDir(cacheRoot).removeRecursively();
 }
 
 TEST_CASE("PlaylistViewModel: 元数据刷新分档", "[playlist][view_model]")
 {
-    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
-                              QStringLiteral("/playlists");
-    QDir(cacheRoot).removeRecursively();
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("vm_meta_tier"));
 
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
@@ -197,7 +188,7 @@ TEST_CASE("PlaylistViewModel: 元数据刷新分档", "[playlist][view_model]")
         f.close();
     }
 
-    PlaylistRepo repo;
+    PlaylistRepo repo(nullptr, cache_dir);
     const PlaylistId pid = repo.create_list();
     auto pl              = repo.find_playlist_by_id(pid);
     REQUIRE(pl != nullptr);

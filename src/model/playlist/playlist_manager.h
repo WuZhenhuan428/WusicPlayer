@@ -26,7 +26,8 @@ public:
     PlaylistViewModel* view_  = nullptr;
 
 public:
-    explicit PlaylistManager(QObject* parent = nullptr);
+    /// playlist_cache_dir 为空时使用默认用户数据目录; 测试可注入仓库内的 temp 目录
+    explicit PlaylistManager(QObject* parent = nullptr, const QString& playlist_cache_dir = {});
 
 public:
     [[nodiscard]] PlaylistViewModel* get_view_model() const;

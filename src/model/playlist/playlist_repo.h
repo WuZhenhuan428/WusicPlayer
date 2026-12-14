@@ -14,7 +14,8 @@ class PlaylistRepo : public QObject
 {
     Q_OBJECT
 public:
-    explicit PlaylistRepo(QObject* parent = nullptr);
+    /// cache_dir 为空时使用 <AppDataLocation>/playlists; 测试可注入仓库内的 temp 目录
+    explicit PlaylistRepo(QObject* parent = nullptr, const QString& cache_dir = {});
     ~PlaylistRepo() override                     = default;
 
     PlaylistRepo(const PlaylistRepo&)            = delete;

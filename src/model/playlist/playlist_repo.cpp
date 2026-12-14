@@ -88,9 +88,14 @@ static QString resolve_playlists_cache_dir()
     return playlists_dir;
 }
 
-PlaylistRepo::PlaylistRepo(QObject* parent) : QObject(parent)
+PlaylistRepo::PlaylistRepo(QObject* parent, const QString& cache_dir) : QObject(parent)
 {
-    cache_dir_ = resolve_playlists_cache_dir();
+    if (cache_dir.isEmpty()) {
+        cache_dir_ = resolve_playlists_cache_dir();
+    } else {
+        QDir(cache_dir).mkpath(QStringLiteral("."));
+        cache_dir_ = cache_dir;
+    }
 }
 
 void PlaylistRepo::clear_list()

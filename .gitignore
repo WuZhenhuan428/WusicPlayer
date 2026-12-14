@@ -9,3 +9,6 @@ build/
 
 # CTest
 Testing/
+
+# 测试临时数据(不提交)
+temp/

@@ -6,7 +6,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <catch2/catch_test_macros.hpp>
@@ -20,8 +19,9 @@ TEST_CASE("PlaylistRepo: 序列化 round-trip", "[playlist]")
     if (!dir.isValid()) {
         return;
     }
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_roundtrip"));
 
-    PlaylistRepo repo;
+    PlaylistRepo repo(nullptr, cache_dir);
     PlaylistId pid = repo.create_list();
     CHECK(!pid.is_null());
     auto pl = repo.find_playlist_by_id(pid);
@@ -52,7 +52,7 @@ TEST_CASE("PlaylistRepo: 序列化 round-trip", "[playlist]")
     repo.save_list(pid, file);
     CHECK(QFile::exists(file));
 
-    PlaylistRepo repo2;
+    PlaylistRepo repo2(nullptr, cache_dir);
     PlaylistId new_pid = repo2.load_list(file);
     CHECK(!new_pid.is_null());
     auto loaded = repo2.find_playlist_by_id(new_pid);
@@ -87,7 +87,8 @@ TEST_CASE("PlaylistRepo: 异步批处理加载", "[playlist]")
         return;
     }
 
-    PlaylistRepo repo;
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_batch"));
+    PlaylistRepo repo(nullptr, cache_dir);
     PlaylistId pid = repo.create_list();
     auto pl        = repo.find_playlist_by_id(pid);
     CHECK(pl != nullptr);
@@ -100,7 +101,7 @@ TEST_CASE("PlaylistRepo: 异步批处理加载", "[playlist]")
     const QString file = dir.filePath("batch.wcpl");
     repo.save_list(pid, file);
 
-    PlaylistRepo repo2;
+    PlaylistRepo repo2(nullptr, cache_dir);
     QEventLoop loop;
     bool finished = false;
     QObject::connect(&repo2, &PlaylistRepo::sgn_playlist_load_finished, &loop,
@@ -150,7 +151,7 @@ TEST_CASE("PlaylistRepo: 旧格式兼容", "[playlist]")
         f.close();
     }
 
-    PlaylistRepo repo;
+    PlaylistRepo repo(nullptr, playlist_cache_dir(QStringLiteral("repo_legacy")));
     PlaylistId pid = repo.load_list(file);
     CHECK(!pid.is_null());
     auto pl = repo.find_playlist_by_id(pid);
@@ -169,10 +170,7 @@ TEST_CASE("PlaylistRepo: 旧格式兼容", "[playlist]")
 
 TEST_CASE("PlaylistRepo: 清理缺失曲目并落盘", "[playlist][repo]")
 {
-    // 清理历史测试数据
-    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
-                              QStringLiteral("/playlists");
-    QDir(cacheRoot).removeRecursively();
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_missing_cleanup"));
 
     // 真实存在的正常文件(清理判定基于文件可达性, 必须真实存在才不会被误删)
     QTemporaryDir dir;
@@ -192,7 +190,7 @@ TEST_CASE("PlaylistRepo: 清理缺失曲目并落盘", "[playlist][repo]")
 
     PlaylistId pid;
     {
-        PlaylistRepo repo;
+        PlaylistRepo repo(nullptr, cache_dir);
         pid = repo.create_list();
         CHECK(!pid.is_null());
         auto pl = repo.find_playlist_by_id(pid);
@@ -220,7 +218,7 @@ TEST_CASE("PlaylistRepo: 清理缺失曲目并落盘", "[playlist][repo]")
 
     // 模拟重启: 从磁盘重新加载, pid 应保持一致(序列化含 uuid)
     {
-        PlaylistRepo repo2;
+        PlaylistRepo repo2(nullptr, cache_dir);
         repo2.load_cache();
         bool found      = false;
         long long count = -1;

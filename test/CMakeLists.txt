@@ -10,6 +10,8 @@
 add_library(wusic_test_main STATIC support/main.cpp)
 target_link_libraries(wusic_test_main PUBLIC Catch2::Catch2 Qt6::Core)
 target_include_directories(wusic_test_main PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# 测试临时数据放在仓库内 temp/, 通过宏定位源码根
+target_compile_definitions(wusic_test_main PUBLIC WUSIC_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
 # wusic_add_test(<target> <sources...>): 注册可执行文件与 ctest 用例
 function(wusic_add_test target)

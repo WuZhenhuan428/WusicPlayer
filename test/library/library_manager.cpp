@@ -388,7 +388,7 @@ TEST_CASE("LibraryManager: 刷新合并历史重复条目", "[library]")
     CHECK(mgr.track_count() == 2);
 
     // 播放列表: 一条引用失效身份 + 两条用户有意重复添加的存活条目
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("lib_manager_track_merge")));
     pm.set_library_manager(&mgr);
     pm.create_playlist();
     auto playlists = pm.get_playlists();

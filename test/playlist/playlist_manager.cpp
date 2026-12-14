@@ -19,7 +19,7 @@ TEST_CASE("PlaylistManager: 单文件添加策略", "[playlist]")
         return;
     }
 
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("single_file_policy")));
     LibraryManager lib;
     CHECK(lib.initialize(data_dir.filePath("lib.db")));
     pm.set_library_manager(&lib);
@@ -70,7 +70,7 @@ TEST_CASE("PlaylistManager: 全局策略与目录添加", "[playlist]")
         return;
     }
 
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("global_policy_folder")));
     LibraryManager lib;
     CHECK(lib.initialize(data_dir.filePath("lib.db")));
     pm.set_library_manager(&lib);
@@ -130,7 +130,7 @@ TEST_CASE("PlaylistManager: 库内曲目策略", "[playlist]")
     CHECK(scanned);
     CHECK(lib.track_count() == 1);
 
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("library_track_policy")));
     pm.set_library_manager(&lib);
     pm.create_playlist();
     auto playlists = pm.get_playlists();
@@ -176,7 +176,7 @@ TEST_CASE("PlaylistManager: 通过库解析曲目", "[playlist]")
     CHECK(scanned);
     CHECK(lib.track_count() == 2);
 
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("resolve_track")));
     pm.set_library_manager(&lib);
     pm.create_playlist();
     auto playlists = pm.get_playlists();
@@ -218,7 +218,7 @@ TEST_CASE("PlaylistManager: 库条目路径变化跟随", "[playlist]")
     CHECK(lib.initialize(data_dir.filePath("lib.db")));
     CHECK(scan_and_wait(lib, [&]() { lib.add_watched_folder(music_dir.path()); }));
 
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("library_path_follow")));
     pm.set_library_manager(&lib);
     pm.create_playlist();
     auto playlists = pm.get_playlists();
@@ -267,7 +267,7 @@ TEST_CASE("PlaylistManager: add_folder 同步入库", "[playlist]")
     QTimer::singleShot(5000, &loop, &QEventLoop::quit); // 超时保护
     CHECK(lib.initialize(data_dir.filePath("lib.db")));
 
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("add_folder_import")));
     pm.set_library_manager(&lib);
     pm.create_playlist();
     auto playlists = pm.get_playlists();
@@ -291,7 +291,7 @@ TEST_CASE("PlaylistManager: add_folder 同步入库", "[playlist]")
 
 TEST_CASE("PlaylistManager: 上一首/下一首身份", "[playlist]")
 {
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("next_prev")));
     pm.create_playlist();
     auto pls = pm.get_playlists();
     CHECK(pls.size() == 1);
@@ -326,7 +326,7 @@ TEST_CASE("PlaylistManager: 上一首/下一首身份", "[playlist]")
 
 TEST_CASE("PlaylistManager: 移除最后一个列表", "[playlist]")
 {
-    PlaylistManager pm;
+    PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("remove_last")));
     pm.create_playlist();
     auto playlists = pm.get_playlists();
     CHECK(playlists.size() == 1);
