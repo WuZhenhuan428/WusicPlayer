@@ -149,6 +149,13 @@ thirdparty/
 - 菜单/托盘/按钮**不**复用命令的 `QAction`, 各自就地构造并直接调用实现方法 (详见设计文档中的取舍)
 - 详见 [`design/shortcut_architecture.md`](design/shortcut_architecture.md)
 
+### 3.8 播放列表
+- 三种身份分离: `TrackId`(库曲目) / `EntryId`(列表条目) / `PlaylistId`(列表); 条目记录来源(库引用或外部)与元数据快照
+- 每个列表一个 `.wcpl` 缓存文件; 条目只存加入顺序, **展示顺序由布局计算**(分组规则/排序规则/DSL), 计算在 worker 线程完成并按 token 丢弃过期结果
+- 库变更后: 刷新库引用条目的元数据与路径、外部条目自动升级为库引用、缺失只标灰(清理需显式操作)
+- 删除/缺失翻转走行级更新, 不 reset 模型(保留滚动与展开); 播放状态放在 `PlaylistContext`, 不写入列表数据
+- 详见 [`design/playlist.md`](design/playlist.md)
+
 ## 4. 命名约定
 - 代码内命名规则详见 [docs/CONDING_STYLE.md](./CODE_STYLE.md)
 - 文件 / 路径 —— snake_case（`playlist_manager.cpp`、`settings_panel/`）
