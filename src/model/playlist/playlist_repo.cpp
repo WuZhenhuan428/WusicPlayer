@@ -12,16 +12,52 @@
 #include <QJsonValue>
 #include <QJsonValueRef>
 #include <QPointer>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QThread>
 #include <QTimer>
+
+#if defined(Q_OS_WIN)
+#    include <io.h>
+#else
+#    include <fcntl.h>
+#    include <unistd.h>
+#endif
 
 #include "core/logger/logger_manager.h"
 namespace
 {
 // NOLINTNEXTLINE
 Logger* logger = LoggerManager::file_logger("playlist_repo", {"console", "gui"});
+
+#if defined(Q_OS_WIN)
+bool sync_file_handle(QFileDevice& file)
+{
+    return file.handle() >= 0 && ::_commit(file.handle()) == 0;
+}
+
+void sync_parent_dir(const QString& file_path)
+{
+    Q_UNUSED(file_path)
+}
+#else
+bool sync_file_handle(QFileDevice& file)
+{
+    return file.handle() >= 0 && ::fsync(file.handle()) == 0;
+}
+
+void sync_parent_dir(const QString& file_path)
+{
+    const QByteArray dir = QFileInfo(file_path).absolutePath().toUtf8();
+    const int fd         = ::open(dir.constData(), O_RDONLY | O_DIRECTORY);
+    if (fd < 0) {
+        return;
+    }
+    (void)::fsync(fd);
+    ::close(fd);
+}
+#endif
 } // namespace
 
 static QJsonObject meta_to_json(const TrackMetaData& meta)
@@ -113,14 +149,33 @@ void PlaylistRepo::save_list_to_cache(const std::shared_ptr<Playlist>& playlist)
         return;
     }
 
-    QFile file(cache_file_path(playlist->id()));
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        logger->warn("Failed to open {} for cache saving.", file.fileName());
+    // 写到同目录临时文件, 刷盘后原子替换: 中途崩溃不会截断原有缓存
+    const QString target = cache_file_path(playlist->id());
+    QSaveFile file(target);
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly)) {
+        logger->warn("Failed to open {} for cache saving: {}", file.fileName(), file.errorString());
         return;
     }
     if (!write_json_playlist(file, playlist)) {
-        logger->warn("Failed to write cache file: {}", file.fileName());
+        logger->warn("Failed to write cache file: {}", target);
+        file.cancelWriting();
+        return;
     }
+    if (!file.flush()) {
+        logger->warn("Failed to flush cache file {}: {}", target, file.errorString());
+        file.cancelWriting();
+        return;
+    }
+    if (!sync_file_handle(file)) {
+        // 某些文件系统/环境下拿不到句柄或 fsync 不可用: 仍然继续原子替换
+        logger->warn("Failed to fsync cache file: {}", target);
+    }
+    if (!file.commit()) {
+        logger->warn("Failed to commit cache file {}: {}", target, file.errorString());
+        return;
+    }
+    sync_parent_dir(target);
 }
 
 void PlaylistRepo::load_cache()
@@ -203,11 +258,10 @@ bool PlaylistRepo::write_json_playlist(QIODevice& device, const std::shared_ptr<
         }
         tracks.append(t);
     }
-    root["tracks"] = tracks;
+    root["tracks"]        = tracks;
 
-    QJsonDocument doc(root);
-    device.write(doc.toJson(QJsonDocument::Indented));
-    return true;
+    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    return device.write(data) == data.size();
 }
 
 bool PlaylistRepo::load_json_playlist(const QByteArray& data, const QString& fallback_name,
@@ -320,15 +374,25 @@ PlaylistRepo::load_cache_from_disk_to_vector() const
         QString filepath = dir.filePath(filename);
         QFile file(filepath);
         if (!file.open(QIODevice::ReadOnly)) {
+            logger->warn("Failed to open playlist cache {}: {}", filepath, file.errorString());
             continue;
         }
 
         QByteArray data = file.readAll();
-        auto playlist   = std::make_shared<Playlist>();
+        file.close();
+        auto playlist = std::make_shared<Playlist>();
         QFileInfo file_info(filepath);
         QString fallback_name = file_info.baseName();
         bool legacy_format    = false;
         if (!load_json_playlist(data, fallback_name, playlist, &legacy_format)) {
+            // 无法解析的缓存移到 .bad 保留, 便于排查/找回; 不影响其余列表
+            const QString bad_path = filepath + QStringLiteral(".bad");
+            QFile::remove(bad_path);
+            if (QFile::rename(filepath, bad_path)) {
+                logger->warn("Unreadable playlist cache {} kept as {}", filepath, bad_path);
+            } else {
+                logger->warn("Unreadable playlist cache {} (rename to .bad failed)", filepath);
+            }
             continue;
         }
         loaded.push_back({playlist, legacy_format});

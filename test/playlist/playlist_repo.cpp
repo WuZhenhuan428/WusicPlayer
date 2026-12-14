@@ -232,6 +232,62 @@ TEST_CASE("PlaylistRepo: 清理缺失曲目并落盘", "[playlist][repo]")
         CHECK(found);
         CHECK(count == 1); // 缺失项已从持久化文件中删除
     }
+}
 
-    QDir(cacheRoot).removeRecursively();
+TEST_CASE("PlaylistRepo: 缓存原子写入, 残留临时文件不影响加载", "[playlist][repo]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_atomic"));
+    PlaylistRepo repo(nullptr, cache_dir);
+    const PlaylistId pid = repo.create_list();
+    REQUIRE(!pid.is_null());
+    auto pl = repo.find_playlist_by_id(pid);
+    REQUIRE(pl != nullptr);
+
+    // 写完只剩目标文件(临时文件已被 rename 消耗)
+    const QStringList files = QDir(cache_dir).entryList(QDir::Files | QDir::Hidden);
+    REQUIRE(files.size() == 1);
+    CHECK(files.first().endsWith(QStringLiteral(".wcpl")));
+
+    pl->add_track(QStringLiteral("/music/atomic.mp3"));
+    repo.save_list_to_cache(pl);
+
+    // 模拟上次在 rename 前崩溃留下的临时文件: 不参与加载, 原列表仍完好
+    {
+        QFile tmp(cache_dir + QLatin1Char('/') + files.first() + QStringLiteral(".tmp"));
+        REQUIRE(tmp.open(QIODevice::WriteOnly));
+        tmp.write("{ half written");
+    }
+
+    PlaylistRepo reloaded(nullptr, cache_dir);
+    reloaded.load_cache();
+    REQUIRE(reloaded.get_lists().size() == 1);
+    CHECK(reloaded.get_lists().first()->track_count() == 1u);
+}
+
+TEST_CASE("PlaylistRepo: 损坏的缓存保留为 .bad, 不影响其余列表", "[playlist][repo]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_corrupt"));
+    PlaylistRepo repo(nullptr, cache_dir);
+    const PlaylistId good_pid = repo.create_list();
+    REQUIRE(!good_pid.is_null());
+
+    const QString broken_path = cache_dir + QStringLiteral("/broken.wcpl");
+    {
+        QFile broken(broken_path);
+        REQUIRE(broken.open(QIODevice::WriteOnly));
+        broken.write("{ truncated \"tracks\": [");
+    }
+
+    PlaylistRepo reloaded(nullptr, cache_dir);
+    reloaded.load_cache();
+
+    // 完好列表仍能加载; 损坏文件被改名保留, 不再参与后续加载
+    CHECK(reloaded.get_lists().size() == 1);
+    CHECK(reloaded.get_lists().first()->id() == good_pid);
+    CHECK(QFile::exists(broken_path + QStringLiteral(".bad")));
+    CHECK(!QFile::exists(broken_path));
+
+    PlaylistRepo again(nullptr, cache_dir);
+    again.load_cache();
+    CHECK(again.get_lists().size() == 1);
 }
