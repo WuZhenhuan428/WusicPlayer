@@ -73,6 +73,11 @@ void PlaybackQueue::move(int from, int to)
     emit sgn_queue_changed();
 }
 
+int PlaybackQueue::current_index() const
+{
+    return current_;
+}
+
 bool PlaybackQueue::set_current(int index)
 {
     if (index < 0 || index >= items_.size() || index == current_) {
@@ -106,6 +111,21 @@ std::optional<QueueItem> PlaybackQueue::item_at(int index) const
         return std::nullopt;
     }
     return items_.at(index);
+}
+
+int PlaybackQueue::size() const
+{
+    return static_cast<int>(items_.size());
+}
+
+bool PlaybackQueue::is_empty() const
+{
+    return items_.isEmpty();
+}
+
+const QVector<QueueItem>& PlaybackQueue::items() const
+{
+    return items_;
 }
 
 namespace

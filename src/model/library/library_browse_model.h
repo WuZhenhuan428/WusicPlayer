@@ -43,10 +43,7 @@ public:
 
     // 切换分类 / 关键字(空 = 全量浏览),触发重建
     void set_grouping(LibraryGrouping grouping);
-    [[nodiscard]] LibraryGrouping grouping() const
-    {
-        return grouping_;
-    }
+    [[nodiscard]] LibraryGrouping grouping() const;
     /**
      * @brief DSL 自定义分类(与预设 set_grouping 互斥; 设置成功后优先)。
      * 单级视图: bucket 全量生效; group 取第一级键。
@@ -54,24 +51,12 @@ public:
      */
     bool set_dsl_grouping(const QString& expression);
     void clear_dsl_grouping();
-    [[nodiscard]] const QString& dsl_error() const
-    {
-        return dsl_error_;
-    }
-    [[nodiscard]] bool has_dsl() const
-    {
-        return dsl_ != nullptr;
-    }
+    [[nodiscard]] const QString& dsl_error() const;
+    [[nodiscard]] bool has_dsl() const;
     /// 当前生效的 DSL 源文本(空 = 未启用 DSL)。
-    [[nodiscard]] const QString& dsl_source() const
-    {
-        return dsl_source_;
-    }
+    [[nodiscard]] const QString& dsl_source() const;
     void set_keyword(const QString& keyword);
-    [[nodiscard]] QString keyword() const
-    {
-        return keyword_;
-    }
+    [[nodiscard]] QString keyword() const;
     // 重新拉取库数据(库变更后调用)
     void refresh();
 
@@ -91,10 +76,7 @@ public:
     [[nodiscard]] const QVector<TableColumn>& get_columns() const override;
 
     // 非拥有:返回内部容器引用,仅本次调用内有效
-    [[nodiscard]] LibraryManager* library() const
-    {
-        return lib_;
-    }
+    [[nodiscard]] LibraryManager* library() const;
 
     // 叶节点 → 库级曲目身份;分组节点 / 无效索引返回 nullopt
     [[nodiscard]] std::optional<TrackId> track_id_at(const QModelIndex& index) const;

@@ -40,7 +40,8 @@ public:
     void add_tracks_to_playlist(const PlaylistId& pid, const QStringList& filepaths);
     void add_track_object(const PlaylistId& pid, const Track& track);
     void add_track_objects(const PlaylistId& pid, const QVector<Track>& tracks);
-    bool empty();
+    [[nodiscard]] bool empty() const;
+    void shrink_unused_list();
     const QVector<std::shared_ptr<Playlist>>& get_lists();
 
     void save_list_to_cache(const std::shared_ptr<Playlist>& playlist);

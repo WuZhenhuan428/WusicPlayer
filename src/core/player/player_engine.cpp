@@ -325,7 +325,7 @@ bool PlayerEngine::set_output_device_by_name(const std::string& name)
     return true;
 }
 
-float PlayerEngine::volume()
+float PlayerEngine::volume() const
 {
     if (!device_) {
         return 0.0f;
@@ -333,7 +333,7 @@ float PlayerEngine::volume()
     return device_->get_volume();
 }
 
-int64_t PlayerEngine::position()
+int64_t PlayerEngine::position() const
 {
     if (!decoder_) {
         return 0;

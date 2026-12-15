@@ -64,8 +64,8 @@ public:
     /// 查询当前请求的 EQ 配置
     [[nodiscard]] std::shared_ptr<const EqConfig> eq_config() const;
     std::unordered_map<std::string, std::string> metadata();
-    float volume();
-    int64_t position();
+    [[nodiscard]] float volume() const;
+    [[nodiscard]] int64_t position() const;
     void set_playback_finished_callback(std::function<void(StopReason)> func);
     size_t get_recent_audio_frames(F32StereoFrame* out_buffer, size_t count);
     [[nodiscard]] std::vector<std::string> output_devices() const;

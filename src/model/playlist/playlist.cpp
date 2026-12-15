@@ -290,7 +290,7 @@ void Playlist::remove_track(const EntryId& eid)
 /**
  * @return: 检查播放列表是否为空并返回bool
  */
-bool Playlist::empty()
+bool Playlist::empty() const
 {
     return tracks_.empty();
 };
@@ -300,7 +300,7 @@ PlaylistId Playlist::id() const
     return pid_;
 }
 
-QString Playlist::name()
+QString Playlist::name() const
 {
     return name_;
 }
@@ -327,7 +327,6 @@ const Track* Playlist::find_track_by_id(const EntryId& eid) const
         logger->warn("track {} does not exist!", eid.to_string());
         return nullptr;
     }
-    logger->info("find track {} at playlist \'{}\'", eid.to_string(), name_);
     return &tracks_[it.value()];
 }
 
@@ -347,7 +346,7 @@ const QVector<Track>& Playlist::get_tracks() const
     return tracks_;
 }
 
-size_t Playlist::track_count()
+size_t Playlist::track_count() const
 {
     return tracks_.size();
 }

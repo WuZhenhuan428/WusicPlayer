@@ -453,22 +453,21 @@ EntryId PlaylistManager::next_track(PlayMode mode) const
     EntryId curr_id = context_->get_play_track_id();
     switch (mode) {
     case PlayMode::InOrder:
-        next_id =
-            playlist_navigator::next_of_in_order(view_->playback_queue_snapshot().queue, curr_id);
+        next_id = playlist_navigator::next_of_in_order(view_->playback_queue_snapshot(), curr_id);
         break;
     case PlayMode::Loop:
-        next_id = playlist_navigator::next_of_loop(view_->playback_queue_snapshot().queue, curr_id);
+        next_id = playlist_navigator::next_of_loop(view_->playback_queue_snapshot(), curr_id);
         break;
     case PlayMode::Shuffle:
-        next_id = playlist_navigator::next_of_shuffle(view_->playback_queue_snapshot().queue);
+        next_id = playlist_navigator::next_of_shuffle(view_->playback_queue_snapshot());
         break;
     case PlayMode::OutOfOrderByTrack:
         next_id = playlist_navigator::next_of_out_of_order_track(
-            view_->single_shuffle_queue_snapshot().queue, curr_id);
+            view_->single_shuffle_queue_snapshot(), curr_id);
         break;
     case PlayMode::OutOfOrderByGroup:
         next_id = playlist_navigator::next_of_out_of_order_group(
-            view_->group_shuffle_queue_snapshot().queue, curr_id);
+            view_->group_shuffle_queue_snapshot(), curr_id);
         break;
     }
 
@@ -484,23 +483,22 @@ EntryId PlaylistManager::prev_track(PlayMode mode) const
     EntryId curr_id = context_->get_play_track_id();
     switch (mode) {
     case PlayMode::InOrder:
-        prev_id = playlist_navigator::previous_of_in_order(view_->playback_queue_snapshot().queue,
-                                                           curr_id);
+        prev_id =
+            playlist_navigator::previous_of_in_order(view_->playback_queue_snapshot(), curr_id);
         break;
     case PlayMode::Loop:
-        prev_id =
-            playlist_navigator::previous_of_loop(view_->playback_queue_snapshot().queue, curr_id);
+        prev_id = playlist_navigator::previous_of_loop(view_->playback_queue_snapshot(), curr_id);
         break;
     case PlayMode::Shuffle:
-        prev_id = playlist_navigator::previous_of_shuffle(view_->playback_queue_snapshot().queue);
+        prev_id = playlist_navigator::previous_of_shuffle(view_->playback_queue_snapshot());
         break;
     case PlayMode::OutOfOrderByTrack:
         prev_id = playlist_navigator::previous_of_out_of_order_track(
-            view_->single_shuffle_queue_snapshot().queue, curr_id);
+            view_->single_shuffle_queue_snapshot(), curr_id);
         break;
     case PlayMode::OutOfOrderByGroup:
         prev_id = playlist_navigator::previous_of_out_of_order_group(
-            view_->group_shuffle_queue_snapshot().queue, curr_id);
+            view_->group_shuffle_queue_snapshot(), curr_id);
         break;
     }
 

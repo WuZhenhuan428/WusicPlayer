@@ -32,7 +32,7 @@ public:
     [[nodiscard]] std::string current_playback_device_name() const;
     bool switch_playback_device_by_name(const std::string& device_name, bool start_after_switch);
 
-    size_t get_recent_audio_frames(F32StereoFrame* out_buffer, size_t count);
+    size_t get_recent_audio_frames(F32StereoFrame* out_buffer, size_t count) const;
 
 private:
     bool init(SPSCRingBuffer<F32StereoFrame, kRingBufferCapacity>* buffer);

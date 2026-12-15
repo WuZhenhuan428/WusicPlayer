@@ -280,7 +280,7 @@ void Decoder::thread_decode(SPSCRingBuffer<F32StereoFrame, kRingBufferCapacity>*
     decode_finished->store(true, std::memory_order_release);
 }
 
-const std::unordered_map<std::string, std::string>& Decoder::metadata()
+const std::unordered_map<std::string, std::string>& Decoder::metadata() const
 {
     return meta_;
 }
@@ -530,7 +530,7 @@ void Decoder::eq_check_and_update()
     applied_eq_ = std::move(new_cfg);
 }
 
-int64_t Decoder::position()
+int64_t Decoder::position() const
 {
     return pos_ms_.load(std::memory_order_acquire);
 }
@@ -538,4 +538,14 @@ int64_t Decoder::position()
 std::shared_ptr<const EqConfig> Decoder::eq_config() const
 {
     return pending_eq_.load(std::memory_order_acquire);
+}
+
+bool Decoder::is_valid() const
+{
+    return has_init_;
+}
+
+const std::string& Decoder::filepath() const
+{
+    return filepath_;
 }

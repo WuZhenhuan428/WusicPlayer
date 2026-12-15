@@ -35,17 +35,17 @@ void PlaylistContext::set_play_track(const EntryId& eid)
     emit sgn_current_track_changed(eid);
 }
 
-const PlaylistId& PlaylistContext::get_playlist_id()
+const PlaylistId& PlaylistContext::get_playlist_id() const
 {
     return this->current_playlist_id_;
 }
 
-const EntryId& PlaylistContext::get_play_track_id()
+const EntryId& PlaylistContext::get_play_track_id() const
 {
     return this->current_track_id_;
 }
 
-PlayMode PlaylistContext::get_play_mode()
+PlayMode PlaylistContext::get_play_mode() const
 {
     return this->mode_;
 }

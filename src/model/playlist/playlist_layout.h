@@ -20,19 +20,10 @@ struct Node
     Node* parent = nullptr;
     QVector<Node*> children;
 
-    [[nodiscard]] int row() const
-    {
-        if (parent) {
-            return static_cast<int>(parent->children.indexOf(const_cast<Node*>(this)));
-        }
-        return 0;
-    }
+    [[nodiscard]] int row() const;
 
-    explicit Node(Node* p = nullptr) : parent(p) {}
-    ~Node()
-    {
-        qDeleteAll(children);
-    }
+    explicit Node(Node* p = nullptr);
+    ~Node();
 
     // Node owns its children (raw pointers, freed in destructor):
     // copying would double-free, so copy operations are deleted.
@@ -86,19 +77,10 @@ public:
      */
     bool set_dsl(const QString& expression);
     void clear_dsl();
-    [[nodiscard]] bool has_dsl() const
-    {
-        return dsl_ != nullptr;
-    }
-    [[nodiscard]] const QString& dsl_error() const
-    {
-        return dsl_error_;
-    }
+    [[nodiscard]] bool has_dsl() const;
+    [[nodiscard]] const QString& dsl_error() const;
     /// 最近一次成功设置的 DSL 源文本(空 = 未启用 DSL)。
-    [[nodiscard]] const QString& dsl_source() const
-    {
-        return dsl_source_;
-    }
+    [[nodiscard]] const QString& dsl_source() const;
 
     /**
      * @brief Auxiliary: used to handle event such as table header was clicked

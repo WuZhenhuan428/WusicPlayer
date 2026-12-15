@@ -23,9 +23,9 @@ public:
     void set_playlist(const PlaylistId& pid);
     void set_play_track(const EntryId& eid);
 
-    const PlaylistId& get_playlist_id();
-    const EntryId& get_play_track_id();
-    PlayMode get_play_mode();
+    [[nodiscard]] const PlaylistId& get_playlist_id() const;
+    [[nodiscard]] const EntryId& get_play_track_id() const;
+    [[nodiscard]] PlayMode get_play_mode() const;
 
 signals:
     void sgn_current_list_changed(const PlaylistId& pid);

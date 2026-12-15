@@ -33,16 +33,16 @@ public:
     bool remove(const QString& id);
 
     /// 用于更新视图信息
-    QVector<PluginDescriptor> descriptors() const;
+    [[nodiscard]] QVector<PluginDescriptor> descriptors() const;
 
     /// 外部插件文件路径(用于持久化; 内建插件不在其中)
-    QVector<QString> external_plugin_paths() const;
+    [[nodiscard]] QVector<QString> external_plugin_paths() const;
 
     /// 外部调用时仅传出指针, 不转移所有权
-    QVector<IBasicPlugin*> all() const;
+    [[nodiscard]] QVector<IBasicPlugin*> all() const;
 
     template <typename T>
-    QVector<T*> plugins() const
+    [[nodiscard]] QVector<T*> plugins() const
     {
         QVector<T*> out;
         for (const auto& [_, handle] : handles_) {
@@ -55,7 +55,7 @@ public:
 
     /// 仅内建插件(register_builtin 注册, 无文件路径)
     template <typename T>
-    QVector<T*> builtin_plugins() const
+    [[nodiscard]] QVector<T*> builtin_plugins() const
     {
         QVector<T*> out;
         for (const auto& [_, handle] : handles_) {
@@ -71,7 +71,7 @@ public:
 
     /// 仅外部插件(.so/.dll 加载, 有文件路径)
     template <typename T>
-    QVector<T*> external_plugins() const
+    [[nodiscard]] QVector<T*> external_plugins() const
     {
         QVector<T*> out;
         for (const auto& [_, handle] : handles_) {
@@ -86,7 +86,7 @@ public:
     }
 
     template <typename T>
-    T* plugin(const QString& id) const
+    [[nodiscard]] T* plugin(const QString& id) const
     {
         const auto& res = handles_.find(id);
         if (res != handles_.end()) {

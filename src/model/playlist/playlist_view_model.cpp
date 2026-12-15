@@ -620,20 +620,17 @@ void PlaylistViewModel::sort(int column, Qt::SortOrder order)
 
 PlaybackQueueSnapshot PlaylistViewModel::playback_queue_snapshot() const
 {
-    static int version = 0;
-    return {playback_queue_, version++};
+    return {playback_queue_};
 }
 
 PlaybackQueueSnapshot PlaylistViewModel::single_shuffle_queue_snapshot() const
 {
-    static int version = 0;
-    return {single_shuffle_queue_, version++};
+    return {single_shuffle_queue_};
 }
 
 PlaybackQueueSnapshot PlaylistViewModel::group_shuffle_queue_snapshot() const
 {
-    static int version = 0;
-    return {group_shuffle_queue_, version++};
+    return {group_shuffle_queue_};
 }
 
 EntryId PlaylistViewModel::track_at(int index) const

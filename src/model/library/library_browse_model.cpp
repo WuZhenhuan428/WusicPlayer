@@ -93,6 +93,36 @@ void LibraryBrowseModel::init_default_columns()
     };
 }
 
+LibraryGrouping LibraryBrowseModel::grouping() const
+{
+    return grouping_;
+}
+
+const QString& LibraryBrowseModel::dsl_error() const
+{
+    return dsl_error_;
+}
+
+bool LibraryBrowseModel::has_dsl() const
+{
+    return dsl_ != nullptr;
+}
+
+const QString& LibraryBrowseModel::dsl_source() const
+{
+    return dsl_source_;
+}
+
+QString LibraryBrowseModel::keyword() const
+{
+    return keyword_;
+}
+
+LibraryManager* LibraryBrowseModel::library() const
+{
+    return lib_;
+}
+
 void LibraryBrowseModel::insert_column(int index, const TableColumn& column)
 {
     if (index < 0 || index > columns_.size()) {

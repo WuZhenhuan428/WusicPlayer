@@ -79,7 +79,7 @@ using PlaylistId = Id<PlaylistIdTag>; // 播放列表身份
 using TrackId    = Id<TrackIdTag>;    // 库级曲目身份:首次入库时由库分配
 
 template <typename Tag>
-inline size_t qHash(const Id<Tag>& id, size_t seed = 0) noexcept
+inline size_t qHash(const Id<Tag>& id, size_t seed = 0) noexcept // NOLINT
 {
     return qHash(id.to_uuid(), seed);
 }
@@ -308,11 +308,7 @@ enum class AddFilePolicy
     AlwaysAsk,
 };
 
-struct PlaybackQueueSnapshot
-{
-    QVector<EntryId> queue;
-    qint64 version = 0;
-};
+using PlaybackQueueSnapshot = QVector<EntryId>;
 
 // Desktop lyrics panel attributes
 enum class DisplayMode

@@ -238,7 +238,7 @@ bool Device::switch_playback_device_by_name(const std::string& device_name, bool
     return true;
 }
 
-size_t Device::get_recent_audio_frames(F32StereoFrame* out_buffer, size_t count)
+size_t Device::get_recent_audio_frames(F32StereoFrame* out_buffer, size_t count) const
 {
     if (vis_buffer_.empty() || count == 0) {
         return 0;

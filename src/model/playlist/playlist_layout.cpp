@@ -47,6 +47,20 @@ create_comparator(const QVector<SortRule>& rules)
     };
 }
 
+int Node::row() const
+{
+    if (parent) {
+        return static_cast<int>(parent->children.indexOf(this));
+    }
+    return 0;
+}
+
+Node::Node(Node* p) : parent(p) {}
+Node::~Node()
+{
+    qDeleteAll(children);
+}
+
 LayoutResult PlaylistLayoutBuilder::build(const Playlist& playlist)
 {
     LayoutResult result;
@@ -297,6 +311,20 @@ void PlaylistLayoutBuilder::update_sort(SortRule rule, bool override_existing)
     else {
         sort_rules_.append({SortType::Title, Qt::AscendingOrder});
     }
+}
+
+bool PlaylistLayoutBuilder::has_dsl() const
+{
+    return dsl_ != nullptr;
+}
+const QString& PlaylistLayoutBuilder::dsl_error() const
+{
+    return dsl_error_;
+}
+/// 最近一次成功设置的 DSL 源文本(空 = 未启用 DSL)。
+const QString& PlaylistLayoutBuilder::dsl_source() const
+{
+    return dsl_source_;
 }
 
 void PlaylistLayoutBuilder::set_group_rule(const QVector<SortRule>& group_rule)

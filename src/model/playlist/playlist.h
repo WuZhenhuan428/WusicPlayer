@@ -23,11 +23,11 @@ public:
 
     // Playlist metadata
     [[nodiscard]] PlaylistId id() const;
-    QString name();
+    [[nodiscard]] QString name() const;
     void set_playlist_name(QString setname);
     void new_uuid();
     void new_uuid(const PlaylistId& pid);
-    size_t track_count();
+    [[nodiscard]] size_t track_count() const;
 
     // Modify & Manage
     void clear_list();
@@ -63,7 +63,7 @@ public:
     [[nodiscard]] const QVector<Track>& get_tracks() const;
 
     // status
-    bool empty();
+    [[nodiscard]] bool empty() const;
 
 private:
     void rebuild_index();

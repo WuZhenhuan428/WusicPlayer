@@ -39,21 +39,15 @@ public:
     void stop();
     void seek(int64_t position_ms);
     /// 文件/解码器是否初始化成功(文件缺失/无音频流/解码器不可用 → false)
-    bool is_valid() const
-    {
-        return has_init_;
-    }
+    [[nodiscard]] bool is_valid() const;
     /// 当前持有的文件路径(用于判断"是否正在读这个文件")
-    [[nodiscard]] const std::string& filepath() const
-    {
-        return filepath_;
-    }
-    const std::unordered_map<std::string, std::string>& metadata();
+    [[nodiscard]] const std::string& filepath() const;
+    [[nodiscard]] const std::unordered_map<std::string, std::string>& metadata() const;
     /// 插件路径: 任意 band, 无增益上下限
     void set_eq_config(std::shared_ptr<const EqConfig> cfg);
     /// 查询当前请求的 EQ 配置
-    std::shared_ptr<const EqConfig> eq_config() const;
-    int64_t position();
+    [[nodiscard]] std::shared_ptr<const EqConfig> eq_config() const;
+    [[nodiscard]] int64_t position() const;
 
 private:
     bool parse_tag();

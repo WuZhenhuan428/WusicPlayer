@@ -37,28 +37,15 @@ public:
     // 越界或未变化时返回 false 且不改动
     bool set_current(int index);
     void clear_current();
-    [[nodiscard]] int current_index() const
-    {
-        return current_;
-    }
+    [[nodiscard]] int current_index() const;
     [[nodiscard]] std::optional<QueueItem> current() const;
     [[nodiscard]] std::optional<QueueItem> item_at(int index) const;
 
     // ---- 只读 ----
-    [[nodiscard]] int size() const
-    {
-        return static_cast<int>(items_.size());
-    }
-    [[nodiscard]] bool is_empty() const
-    {
-        return items_.isEmpty();
-    }
+    [[nodiscard]] int size() const;
+    [[nodiscard]] bool is_empty() const;
     // 非拥有:引用内部容器,仅本次调用内有效
-    [[nodiscard]] const QVector<QueueItem>& items() const
-    {
-        return items_;
-    }
-
+    [[nodiscard]] const QVector<QueueItem>& items() const;
     // ---- 导航 ----
     // 按 PlayMode 前进 / 后退;无项可走时返回 nullopt 且不改动当前;
     // 成功时更新当前下标并 emit sgn_current_changed

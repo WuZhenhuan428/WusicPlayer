@@ -826,13 +826,17 @@ void PlaylistRepo::add_track_objects(const PlaylistId& pid, const QVector<Track>
     emit sgn_playlist_content_changed(pid);
 }
 
-bool PlaylistRepo::empty()
+bool PlaylistRepo::empty() const
 {
-    list_.shrink_to_fit();
     if (list_.empty()) {
         return true;
     }
     return false;
+}
+
+void PlaylistRepo::shrink_unused_list()
+{
+    this->list_.shrink_to_fit();
 }
 
 std::shared_ptr<Playlist> PlaylistRepo::find_playlist_by_id(const PlaylistId& pid)
