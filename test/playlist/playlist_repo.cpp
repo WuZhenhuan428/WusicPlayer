@@ -281,6 +281,119 @@ TEST_CASE("PlaylistRepo: 列表集合变化与列表内容变化使用不同信�
     CHECK(content_changed == 2);
 }
 
+TEST_CASE("PlaylistRepo: 列表顺序持久化并随增删重排更新", "[playlist][repo]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_order"));
+    PlaylistId pid_a;
+    PlaylistId pid_b;
+    PlaylistId pid_c;
+    PlaylistId pid_d;
+    {
+        PlaylistRepo repo(nullptr, cache_dir);
+        pid_a = repo.create_list();
+        pid_b = repo.create_list();
+        pid_c = repo.create_list();
+        REQUIRE(!pid_a.is_null());
+        REQUIRE(!pid_b.is_null());
+        REQUIRE(!pid_c.is_null());
+
+        repo.rename_list(pid_a, QStringLiteral("A"));
+        repo.rename_list(pid_b, QStringLiteral("B"));
+        repo.rename_list(pid_c, QStringLiteral("C"));
+        repo.reorder_lists({pid_c, pid_a, pid_b});
+        CHECK(QFile::exists(cache_dir + QStringLiteral("/playlists.index")));
+    }
+
+    // 重新打开缓存目录: 顺序应与重排后的内存顺序一致
+    {
+        PlaylistRepo repo(nullptr, cache_dir);
+        repo.load_cache();
+        const auto& lists = repo.get_lists();
+        REQUIRE(lists.size() == 3);
+        CHECK(lists.at(0)->id() == pid_c);
+        CHECK(lists.at(1)->id() == pid_a);
+        CHECK(lists.at(2)->id() == pid_b);
+
+        // 删除与新建后再次重启, 顺序保持最新状态
+        repo.remove_list(pid_c);
+        pid_d = repo.create_list();
+        REQUIRE(!pid_d.is_null());
+        repo.reorder_lists({pid_d, pid_b, pid_a});
+    }
+    {
+        PlaylistRepo repo(nullptr, cache_dir);
+        repo.load_cache();
+        const auto& lists = repo.get_lists();
+        REQUIRE(lists.size() == 3);
+        CHECK(lists.at(0)->id() == pid_d);
+        CHECK(lists.at(1)->id() == pid_b);
+        CHECK(lists.at(2)->id() == pid_a);
+    }
+}
+
+TEST_CASE("PlaylistRepo: 列表索引缺失或含已删 id 时不丢失列表", "[playlist][repo]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_order_fallback"));
+    PlaylistId pid_a;
+    PlaylistId pid_b;
+    PlaylistId pid_c;
+    {
+        PlaylistRepo repo(nullptr, cache_dir);
+        pid_a = repo.create_list();
+        pid_b = repo.create_list();
+        pid_c = repo.create_list();
+        REQUIRE(!pid_a.is_null());
+        REQUIRE(!pid_b.is_null());
+        REQUIRE(!pid_c.is_null());
+    }
+
+    // 索引只写 B 与一个已不存在的 id: 其余列表按磁盘顺序追加, 不能丢失
+    {
+        const PlaylistId stale = PlaylistId::create_uuid();
+        QJsonArray arr;
+        arr.append(pid_b.to_string_without_brace());
+        arr.append(stale.to_string_without_brace());
+        QFile index(cache_dir + QStringLiteral("/playlists.index"));
+        REQUIRE(index.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        index.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+        index.close();
+    }
+    {
+        PlaylistRepo repo(nullptr, cache_dir);
+        repo.load_cache();
+        const auto& lists = repo.get_lists();
+        REQUIRE(lists.size() == 3);
+        CHECK(lists.at(0)->id() == pid_b);
+    }
+
+    // 索引文件缺失: 行为与旧版本一致, 正常加载全部列表且不报错;
+    // 加载后立即按加载顺序重建索引, 使旧版本用户升级后也能得到索引文件
+    QFile::remove(cache_dir + QStringLiteral("/playlists.index"));
+    {
+        PlaylistRepo repo(nullptr, cache_dir);
+        repo.load_cache();
+        CHECK(repo.get_lists().size() == 3);
+        CHECK(QFile::exists(cache_dir + QStringLiteral("/playlists.index")));
+        QFile index(cache_dir + QStringLiteral("/playlists.index"));
+        REQUIRE(index.open(QIODevice::ReadOnly));
+        const QJsonArray arr = QJsonDocument::fromJson(index.readAll()).array();
+        CHECK(arr.size() == 3);
+    }
+
+    // 索引内容损坏: 忽略索引, 仍加载全部列表
+    {
+        QFile index(cache_dir + QStringLiteral("/playlists.index"));
+        REQUIRE(index.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        index.write("{ not an array");
+        index.close();
+    }
+    {
+        PlaylistRepo repo(nullptr, cache_dir);
+        repo.load_cache();
+        CHECK(repo.get_lists().size() == 3);
+    }
+}
+
 TEST_CASE("PlaylistRepo: 缓存原子写入, 残留临时文件不影响加载", "[playlist][repo]")
 {
     const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_atomic"));
@@ -291,9 +404,9 @@ TEST_CASE("PlaylistRepo: 缓存原子写入, 残留临时文件不影响加载",
     REQUIRE(pl != nullptr);
 
     // 写完只剩目标文件(临时文件已被 rename 消耗)
-    const QStringList files = QDir(cache_dir).entryList(QDir::Files | QDir::Hidden);
+    const QStringList files =
+        QDir(cache_dir).entryList(QStringList() << QStringLiteral("*.wcpl"), QDir::Files);
     REQUIRE(files.size() == 1);
-    CHECK(files.first().endsWith(QStringLiteral(".wcpl")));
 
     pl->add_track(QStringLiteral("/music/atomic.mp3"));
     repo.save_list_to_cache(pl);

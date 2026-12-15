@@ -57,11 +57,17 @@ private:
 class WPlayListWidgetItem : public QTreeWidgetItem
 {
 public:
+    static constexpr int kIdRole = Qt::UserRole + 1;
+
     WPlayListWidgetItem(QTreeWidget* parent, const QString& name, const PlaylistId& pid) :
         QTreeWidgetItem(parent, QStringList() << name), pid_(pid)
     {
         // 支持"选中后单击"内联重命名(SelectedClicked 编辑触发器)
         setFlags(flags() | Qt::ItemIsEditable);
+        // 播放列表为同级集合: 禁止拖到本项上形成子项(合并)
+        setFlags(flags() & ~Qt::ItemIsDropEnabled);
+        // 视图模型按行读取列表身份时需要从 item data 取 pid
+        setData(0, kIdRole, pid.to_string_without_brace());
     }
 
     [[nodiscard]] PlaylistId id() const

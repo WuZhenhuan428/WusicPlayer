@@ -9,10 +9,12 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonParseError>
 #include <QJsonValue>
 #include <QJsonValueRef>
 #include <QPointer>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QThread>
@@ -58,6 +60,39 @@ void sync_parent_dir(const QString& file_path)
     ::close(fd);
 }
 #endif
+
+constexpr char kIndexFileName[] = "playlists.index";
+
+// 同目录临时文件 → 写入并 fsync → 原子替换目标文件: 中途崩溃不会截断原文件
+bool write_data_atomically(const QString& target, const QByteArray& data)
+{
+    QSaveFile file(target);
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly)) {
+        logger->warn("Failed to open {} for saving: {}", target, file.errorString());
+        return false;
+    }
+    if (file.write(data) != data.size()) {
+        logger->warn("Failed to write file: {}", target);
+        file.cancelWriting();
+        return false;
+    }
+    if (!file.flush()) {
+        logger->warn("Failed to flush file {}: {}", target, file.errorString());
+        file.cancelWriting();
+        return false;
+    }
+    if (!sync_file_handle(file)) {
+        // 某些文件系统/环境下拿不到句柄或 fsync 不可用: 仍然继续原子替换
+        logger->warn("Failed to fsync file: {}", target);
+    }
+    if (!file.commit()) {
+        logger->warn("Failed to commit file {}: {}", target, file.errorString());
+        return false;
+    }
+    sync_parent_dir(target);
+    return true;
+}
 } // namespace
 
 static QJsonObject meta_to_json(const TrackMetaData& meta)
@@ -108,6 +143,36 @@ static void apply_json_to_meta(const QJsonObject& obj, TrackMetaData& meta)
     meta.year         = obj.value("year").toInt(meta.year);
 }
 
+static QByteArray serialize_playlist_json(const std::shared_ptr<Playlist>& playlist,
+                                          int schema_version)
+{
+    if (!playlist) {
+        return {};
+    }
+
+    QJsonObject root;
+    root["schemaVersion"] = schema_version;
+    root["id"]            = playlist->id().to_string_without_brace();
+    root["name"]          = playlist->name();
+
+    QJsonArray tracks;
+    const auto& list = playlist->get_tracks();
+    for (const auto& track : list) {
+        QJsonObject t;
+        t["entry_id"]         = track.entry_id.to_string_without_brace();
+        t["library_track_id"] = track.library_track_id.to_string_without_brace();
+        t["source"]           = track.source == TrackSource::Library ? "library" : "external";
+        t["filepath"]         = track.filepath;
+        t["missing"]          = track.missing;
+        if (track.meta.is_valid) {
+            t["meta"] = meta_to_json(track.meta);
+        }
+        tracks.append(t);
+    }
+    root["tracks"] = tracks;
+    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+}
+
 static QString resolve_playlists_cache_dir()
 {
     QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -149,33 +214,8 @@ void PlaylistRepo::save_list_to_cache(const std::shared_ptr<Playlist>& playlist)
         return;
     }
 
-    // 写到同目录临时文件, 刷盘后原子替换: 中途崩溃不会截断原有缓存
     const QString target = cache_file_path(playlist->id());
-    QSaveFile file(target);
-    file.setDirectWriteFallback(false);
-    if (!file.open(QIODevice::WriteOnly)) {
-        logger->warn("Failed to open {} for cache saving: {}", file.fileName(), file.errorString());
-        return;
-    }
-    if (!write_json_playlist(file, playlist)) {
-        logger->warn("Failed to write cache file: {}", target);
-        file.cancelWriting();
-        return;
-    }
-    if (!file.flush()) {
-        logger->warn("Failed to flush cache file {}: {}", target, file.errorString());
-        file.cancelWriting();
-        return;
-    }
-    if (!sync_file_handle(file)) {
-        // 某些文件系统/环境下拿不到句柄或 fsync 不可用: 仍然继续原子替换
-        logger->warn("Failed to fsync cache file: {}", target);
-    }
-    if (!file.commit()) {
-        logger->warn("Failed to commit cache file {}: {}", target, file.errorString());
-        return;
-    }
-    sync_parent_dir(target);
+    write_data_atomically(target, serialize_playlist_json(playlist, kSchemaVersion));
 }
 
 void PlaylistRepo::load_cache()
@@ -218,6 +258,8 @@ void PlaylistRepo::load_cache_async()
                     return;
                 }
                 self->list_ += lists;
+                // 把本次加载得到的顺序写回索引: 旧版本无索引时也能立即建立
+                self->write_index_file();
                 emit self->sgn_playlist_set_changed();
                 emit self->sgn_cache_load_finished(static_cast<int>(self->list_.size()));
             },
@@ -233,34 +275,64 @@ QString PlaylistRepo::cache_file_path(const PlaylistId& pid) const
     return dir.filePath(pid.to_string_without_brace() + ".wcpl");
 }
 
+QString PlaylistRepo::index_file_path() const
+{
+    return QDir(cache_dir_).filePath(QString::fromLatin1(kIndexFileName));
+}
+
+QVector<PlaylistId> PlaylistRepo::read_index_file() const
+{
+    QVector<PlaylistId> ordered_ids;
+    if (cache_dir_.isEmpty()) {
+        return ordered_ids;
+    }
+    QFile file(index_file_path());
+    if (!file.exists()) {
+        return ordered_ids; // 首次运行/旧版本: 无索引文件, 保持原有加载顺序
+    }
+    if (!file.open(QIODevice::ReadOnly)) {
+        logger->warn("Failed to open playlist index {}: {}", file.fileName(), file.errorString());
+        return ordered_ids;
+    }
+    const QByteArray data = file.readAll();
+    file.close();
+
+    QJsonParseError parse_error;
+    const QJsonDocument doc = QJsonDocument::fromJson(data, &parse_error);
+    if (parse_error.error != QJsonParseError::NoError || !doc.isArray()) {
+        logger->warn("Invalid playlist index {}, ignore it: {}", file.fileName(),
+                     parse_error.errorString());
+        return ordered_ids;
+    }
+    const QJsonArray arr = doc.array();
+    ordered_ids.reserve(arr.size());
+    for (const auto& v : arr) {
+        const PlaylistId pid = PlaylistId(v.toString());
+        if (!pid.is_null() && !ordered_ids.contains(pid)) {
+            ordered_ids.push_back(pid);
+        }
+    }
+    return ordered_ids;
+}
+
+void PlaylistRepo::write_index_file() const
+{
+    if (cache_dir_.isEmpty()) {
+        return;
+    }
+    QJsonArray arr;
+    for (const auto& playlist : list_) {
+        arr.append(playlist->id().to_string_without_brace());
+    }
+    write_data_atomically(index_file_path(), QJsonDocument(arr).toJson(QJsonDocument::Compact));
+}
+
 bool PlaylistRepo::write_json_playlist(QIODevice& device, const std::shared_ptr<Playlist>& playlist)
 {
     if (!playlist) {
         return false;
     }
-
-    QJsonObject root;
-    root["schemaVersion"] = kSchemaVersion;
-    root["id"]            = playlist->id().to_string_without_brace();
-    root["name"]          = playlist->name();
-
-    QJsonArray tracks;
-    const auto& list = playlist->get_tracks();
-    for (const auto& track : list) {
-        QJsonObject t;
-        t["entry_id"]         = track.entry_id.to_string_without_brace();
-        t["library_track_id"] = track.library_track_id.to_string_without_brace();
-        t["source"]           = track.source == TrackSource::Library ? "library" : "external";
-        t["filepath"]         = track.filepath;
-        t["missing"]          = track.missing;
-        if (track.meta.is_valid) {
-            t["meta"] = meta_to_json(track.meta);
-        }
-        tracks.append(t);
-    }
-    root["tracks"]        = tracks;
-
-    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    const QByteArray data = serialize_playlist_json(playlist, kSchemaVersion);
     return device.write(data) == data.size();
 }
 
@@ -346,6 +418,7 @@ void PlaylistRepo::load_cache_from_disk()
     }
     if (!lists.isEmpty()) {
         list_ += lists;
+        write_index_file();
         emit sgn_playlist_set_changed();
     }
 }
@@ -398,7 +471,29 @@ PlaylistRepo::load_cache_from_disk_to_vector() const
         loaded.push_back({playlist, legacy_format});
     }
 
-    return loaded;
+    // 按 playlists.index 恢复列表顺序; 不在索引中的列表按原有顺序追加到末尾
+    const QVector<PlaylistId> indexed = read_index_file();
+    if (indexed.isEmpty() || loaded.size() < 2) {
+        return loaded;
+    }
+    QVector<std::pair<std::shared_ptr<Playlist>, bool>> ordered;
+    ordered.reserve(loaded.size());
+    QSet<PlaylistId> placed;
+    for (const PlaylistId& pid : indexed) {
+        for (const auto& entry : loaded) {
+            if (!placed.contains(entry.first->id()) && entry.first->id() == pid) {
+                ordered.push_back(entry);
+                placed.insert(pid);
+                break;
+            }
+        }
+    }
+    for (const auto& entry : loaded) {
+        if (!placed.contains(entry.first->id())) {
+            ordered.push_back(entry);
+        }
+    }
+    return ordered;
 }
 
 PlaylistId PlaylistRepo::create_list()
@@ -411,6 +506,7 @@ PlaylistId PlaylistRepo::create_list()
     list_.push_back(new_playlist);
 
     save_list_to_cache(new_playlist);
+    write_index_file();
 
     emit sgn_playlist_set_changed();
     return new_id;
@@ -446,6 +542,7 @@ PlaylistId PlaylistRepo::load_list(const QString& filepath)
     }
 
     list_.push_back(new_playlist);
+    write_index_file();
     emit sgn_playlist_set_changed();
     logger->info("Loading playlist from: {}", filepath);
     return new_playlist->id();
@@ -554,6 +651,7 @@ PlaylistId PlaylistRepo::load_list_batched(const QString& filepath, int batch_si
     }
 
     list_.push_back(new_playlist);
+    write_index_file();
     emit sgn_playlist_set_changed();
 
     const PlaylistId pid  = new_playlist->id();
@@ -659,6 +757,7 @@ void PlaylistRepo::remove_list(const PlaylistId& pid)
     if (!cache_dir_.isEmpty()) {
         QFile::remove(cache_file_path(pid));
     }
+    write_index_file();
     emit sgn_playlist_set_changed();
 }
 
@@ -683,6 +782,7 @@ void PlaylistRepo::reorder_lists(const QVector<PlaylistId>& ordered_ids)
         return;
     }
     list_ = std::move(new_order);
+    write_index_file();
     emit sgn_playlist_set_changed();
 }
 
@@ -704,6 +804,7 @@ void PlaylistRepo::copy_list(const PlaylistId& src_uuid)
     list_.push_back(new_playlist);
 
     save_list_to_cache(new_playlist);
+    write_index_file();
 
     emit sgn_playlist_set_changed();
 }

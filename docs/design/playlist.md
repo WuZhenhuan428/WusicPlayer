@@ -49,7 +49,7 @@
 依赖方向遵守分层: 视图只发意图，控制器只做编排与弹窗，模型负责数据与布局。
 
 - `Playlist` —— 条目容器: 增删查、元数据更新、缺失标记、外部条目升级为库引用、库身份合并。持有 `EntryId → 下标` 索引。
-- `PlaylistRepo` —— 列表集合的持久化与文件读写: 每个列表一个 `.wcpl` 文件；负责缓存的异步加载。
+- `PlaylistRepo` —— 列表集合的持久化与文件读写: 每个列表一个 `.wcpl` 文件，列表顺序记录在 `playlists.index`；负责缓存的异步加载。
 - `PlaylistManager` —— 门面: 把上下文、仓库、视图模型串起来；承担跨列表操作(复制条目、合并身份)与库变更同步。
 - `PlaylistViewModel` —— 表格/树模型: 布局计算(可异步)、播放顺序快照、列定义、拖拽 mime、行级更新。
 - `PlaylistLayoutBuilder` —— 纯计算: 分组规则/排序规则/DSL → 树 + 播放顺序。
@@ -66,7 +66,9 @@
 ```
 主窗口 shown → PlaylistRepo::load_cache_async
    → 每个 .wcpl: 解析 → Playlist(保留 EntryId/TrackId)
-   → 回到主线程: 追加到列表集合 → sgn_playlist_set_changed → 播放列表树就地同步列表项
+   → 按 playlists.index 恢复列表顺序(不在索引中的列表按磁盘顺序追加到末尾)
+   → 回到主线程: 追加到列表集合; 把加载后的顺序写回 playlists.index(旧版本无索引时在此补建)
+   → sgn_playlist_set_changed → 播放列表树就地同步列表项
    → 上下文为空时选中第一个列表 → PlaylistViewModel 异步重建
 ```
 
@@ -117,7 +119,11 @@ PlaylistManager::on_library_changed
 - **批量删除**: 一次遍历移除全部目标条目 → 一次重建条目索引 → 一次写入该列表的 `.wcpl` 缓存文件 →
   一次 `sgn_playlist_content_changed(pid)` → 视图行级批量删除(不 reset)。
 - **清理缺失**: 判定"显式缺失标记 **或** 文件已不存在" → 批量行级删除；删除当前播放条目时清空上下文。
-- **删除列表**: 移除内存与缓存文件；若删的是当前列表，切换到剩余的第一个。
+- **删除列表**: 从列表集合移除并删除该列表的 `.wcpl` 缓存文件，同步更新 `playlists.index`；若删的是当前列表，切换到剩余的第一个。
+- **新建/导入/复制列表**: 追加到列表集合末尾，写入该列表的 `.wcpl` 缓存文件，并同步更新 `playlists.index`。
+- **拖动重排列表**: 拖动在播放列表树内完成后，视图从树模型按行读取当前列表顺序与 `PlaylistId` 提交重排；
+   - `PlaylistRepo` 更新列表集合顺序并写入 `playlists.index`。顺序未变化时视图不提交。
+   - 拖动只允许在列表项之间插入重排，拖到某个列表项上形成子级的行为被拒绝。
 
 ### 4.6 标签写回之后的刷新
 
@@ -156,7 +162,8 @@ PlaylistManager::on_library_changed
 
 **每列表一个文件，而不是一张表。**
 列表是低频写、整体读写的数据，一个列表一个 JSON 文件让"损坏只影响一个列表"、也让用户能直接备份/交换
-单份列表(`.wcpl` 同时是导入导出的格式)。代价是没有跨列表事务，列表顺序需要单独维护(见 §7)。
+单份列表(`.wcpl` 同时是导入导出的格式)。代价是没有跨列表事务；列表集合的顺序单独记录在 `playlists.index`
+（只表达顺序，不作为列表存在性依据）。
 
 **交互策略在控制器，数据操作在模型。**
 确认删除、选择文件、询问导入策略都发生在 `PlaylistController`；模型不弹窗、不读配置,
@@ -177,10 +184,10 @@ PlaylistManager::on_library_changed
 - 缓存文件必须原子写入(先写同目录临时文件 → 写入并 fsync → 原子替换目标文件), 损坏文件改名保留而不是静默丢弃。
 - 列表集合变化(新建/导入/复制/删除/改名/重排)发 `sgn_playlist_set_changed`，只驱动播放列表树就地同步；
   列表条目变化发 `sgn_playlist_content_changed(pid)`，由 `PlaylistViewModel` 按当前 pid 过滤后重建。
+- 列表集合的增删/重排必须同步更新 `playlists.index`；索引缺失或损坏时只退回磁盘顺序，不得影响列表本身的加载。
 
 ## 7. 已知限制与后续方向
 
-- **列表顺序不持久化**: 列表集合的顺序只存在于内存，重启后按缓存目录的枚举顺序重建。拖动排序的结果会丢失。
 - **两套导航并存**: 播放列表路径用视图模型的队列快照与播放模式；库直点播放走独立的当前播放队列。
   播放模式只对前者生效，后者的前进/后退是队列自己的顺序。
 - **没有跨列表事务**: 跨列表操作按列表分别写入各自的 `.wcpl` 缓存文件，中途失败会留下部分完成的列表；单列表内批量删除只写一次缓存文件。
@@ -193,6 +200,9 @@ PlaylistManager::on_library_changed
 **缓存**: `<AppData>/playlists/<PlaylistId>.wcpl`或`~/.local/share/WusicPlayer/playlists/<PlaylistId>.wcpl`，每个列表一个文件，含 `schemaVersion`、列表
 `id`/`name`，以及条目数组。每个条目记录条目身份、库身份(可空)、来源(`library`/`external`)、
 `filepath`、`missing` 与元数据快照。字段名历史上从 `id` 迁移到 `entry_id`，加载时兼容旧名。
+
+同目录的 `playlists.index` 是 JSON 字符串数组，记录列表集合的展示顺序(按 `PlaylistId` 排列)；
+加载时只按它排序，不据它决定列表是否存在，缺失或损坏时退回磁盘枚举顺序，并在加载完成后把实际顺序写回索引。
 
 **配置**: 列表相关的界面状态在 `WusicPlayer.json` 的 `playlist` 段: 列定义、分组规则、排序规则、
 DSL 源文本、播放模式、添加文件策略，以及上次打开/播放的列表与曲目 —— 用于下次启动回到原位。

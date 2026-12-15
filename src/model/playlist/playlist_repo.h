@@ -61,6 +61,10 @@ signals:
 
 private:
     [[nodiscard]] QString cache_file_path(const PlaylistId& pid) const;
+    // 列表顺序索引: playlists.index(JSON 数组, 只表达顺序, 不作为列表存在性依据)
+    [[nodiscard]] QString index_file_path() const;
+    [[nodiscard]] QVector<PlaylistId> read_index_file() const;
+    void write_index_file() const;
     void load_cache_from_disk();
     [[nodiscard]] QVector<std::pair<std::shared_ptr<Playlist>, bool>>
     load_cache_from_disk_to_vector() const;

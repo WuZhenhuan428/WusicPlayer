@@ -21,6 +21,8 @@ signals:
     // 播放列表条目(列表→列表)拖放到某播放列表项上(背景不发送)
     void sgn_playlist_entries_dropped(PlaylistId src_pid, PlaylistId dst_pid,
                                       QVector<EntryId> entry_ids);
+    // 内部拖动排序完成后发出(此时树模型已更新为新顺序)
+    void sgn_internal_order_changed();
 
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -71,8 +73,11 @@ private:
     void on_item_double_clicked(QTreeWidgetItem* item);
     void on_item_changed(QTreeWidgetItem* item);
     void begin_rename(QTreeWidgetItem* item);
-    void on_rows_moved();
+    // 从树模型读取当前顺序并与最近一次同步的顺序比较, 有变化才提交重排
+    void on_model_order_changed();
     [[nodiscard]] QVector<PlaylistId> collect_order() const;
 
     PlaylistTreeDropView* playlist_tree_ = nullptr;
+    QVector<PlaylistId> last_order_;
+    bool syncing_ = false;
 };

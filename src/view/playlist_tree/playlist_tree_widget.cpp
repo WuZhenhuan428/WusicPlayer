@@ -2,6 +2,7 @@
 
 #include "view/playlist/playlist_widgets.h"
 
+#include <QAbstractItemModel>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QHash>
@@ -90,6 +91,10 @@ void PlaylistTreeDropView::dragMoveEvent(QDragMoveEvent* event)
         return;
     }
     QTreeWidget::dragMoveEvent(event);
+    // 播放列表只支持同级重排: 拖到 item 上会变成其子项, 形成不可见的"合并", 必须拒绝
+    if (event->source() == this && dropIndicatorPosition() == QAbstractItemView::OnItem) {
+        event->ignore();
+    }
 }
 
 void PlaylistTreeDropView::dropEvent(QDropEvent* event)
@@ -117,8 +122,15 @@ void PlaylistTreeDropView::dropEvent(QDropEvent* event)
         event->acceptProposedAction();
         return;
     }
-    // 3) 内部拖动排序
+    // 3) 内部拖动排序: 只允许同级插入, 禁止 drop 到 item 上形成子项
+    if (event->source() == this && dropIndicatorPosition() == QAbstractItemView::OnItem) {
+        event->ignore();
+        return;
+    }
+    // QTreeWidget 内部移动通过增删 item 实现, 不一定发出 rowsMoved,
+    // 因此在基类处理完成后主动通知顺序变化
     QTreeWidget::dropEvent(event);
+    emit sgn_internal_order_changed();
 }
 
 PlaylistTreeWidget::PlaylistTreeWidget(QWidget* parent) : QWidget(parent)
@@ -154,9 +166,12 @@ void PlaylistTreeWidget::init_connections()
     connect(playlist_tree_, &QTreeWidget::itemDoubleClicked, this,
             &PlaylistTreeWidget::on_item_double_clicked);
     connect(playlist_tree_, &QTreeWidget::itemChanged, this, &PlaylistTreeWidget::on_item_changed);
-    // 拖动排序:rowsMoved 后收集新顺序提交
+    // 拖动排序完成后从树模型读取新顺序提交; rowsMoved 作为兼容路径也接上
+    // (内部拖动是否发 rowsMoved 取决于 Qt 实现, on_model_order_changed 会去重)
+    connect(playlist_tree_, &PlaylistTreeDropView::sgn_internal_order_changed, this,
+            &PlaylistTreeWidget::on_model_order_changed);
     connect(playlist_tree_->model(), &QAbstractItemModel::rowsMoved, this,
-            &PlaylistTreeWidget::on_rows_moved);
+            &PlaylistTreeWidget::on_model_order_changed);
     // 媒体库曲目拖入某列表项
     connect(playlist_tree_, &PlaylistTreeDropView::sgn_library_tracks_dropped, this,
             &PlaylistTreeWidget::sgn_library_tracks_dropped);
@@ -169,6 +184,7 @@ void PlaylistTreeWidget::set_playlists(const QVector<QPair<PlaylistId, QString>>
 {
     // 就地同步: 复用未变化的 WPlayListWidgetItem, 只处理新增/删除/改名/顺序变化
     const QSignalBlocker blocker(playlist_tree_);
+    syncing_ = true;
 
     PlaylistId selected_pid;
     if (auto* selected = dynamic_cast<WPlayListWidgetItem*>(playlist_tree_->currentItem())) {
@@ -185,9 +201,7 @@ void PlaylistTreeWidget::set_playlists(const QVector<QPair<PlaylistId, QString>>
 
     QSet<PlaylistId> wanted;
     wanted.reserve(playlists.size());
-    for (const auto& list : playlists) {
-        const PlaylistId& pid = list.first;
-        const QString& name   = list.second;
+    for (const auto& [pid, name] : playlists) {
         wanted.insert(pid);
 
         QTreeWidgetItem* item = items_by_id.value(pid, nullptr);
@@ -223,6 +237,13 @@ void PlaylistTreeWidget::set_playlists(const QVector<QPair<PlaylistId, QString>>
             playlist_tree_->setCurrentItem(selected);
         }
     }
+
+    last_order_.clear();
+    last_order_.reserve(playlists.size());
+    for (const auto& list : playlists) {
+        last_order_.push_back(list.first);
+    }
+    syncing_ = false;
 }
 
 void PlaylistTreeWidget::on_item_double_clicked(QTreeWidgetItem* item)
@@ -252,18 +273,37 @@ void PlaylistTreeWidget::on_item_changed(QTreeWidgetItem* item)
     emit sgn_rename_playlist(playlist_item->id(), item->text(0));
 }
 
-void PlaylistTreeWidget::on_rows_moved()
+void PlaylistTreeWidget::on_model_order_changed()
 {
-    emit sgn_reorder_playlists(collect_order());
+    if (syncing_) {
+        return;
+    }
+    const QVector<PlaylistId> order = collect_order();
+    if (order.isEmpty() || order == last_order_) {
+        return; // 顺序未变化(如拖回原位或 rowsMoved 与 dropEvent 重复通知)
+    }
+    last_order_ = order;
+    emit sgn_reorder_playlists(order);
 }
 
 QVector<PlaylistId> PlaylistTreeWidget::collect_order() const
 {
     QVector<PlaylistId> order;
-    for (int i = 0; i < playlist_tree_->topLevelItemCount(); ++i) {
-        auto* item = dynamic_cast<WPlayListWidgetItem*>(playlist_tree_->topLevelItem(i));
-        if (item) {
-            order.push_back(item->id());
+    QAbstractItemModel* model = playlist_tree_ ? playlist_tree_->model() : nullptr;
+    if (!model) {
+        return order;
+    }
+    const int row_count = model->rowCount();
+    order.reserve(row_count);
+    for (int row = 0; row < row_count; ++row) {
+        const QModelIndex index = model->index(row, 0);
+        if (!index.isValid()) {
+            continue;
+        }
+        const PlaylistId pid =
+            PlaylistId::from_string(model->data(index, WPlayListWidgetItem::kIdRole).toString());
+        if (!pid.is_null()) {
+            order.push_back(pid);
         }
     }
     return order;
