@@ -63,6 +63,7 @@ signals:
     void sgn_track_property_requested(EntryId tid, QString filepath, TrackMetaData meta);
     void sgn_remove_track_requested(EntryId tid);
     void sgn_remove_missing_tracks_requested();
+    void sgn_remove_duplicate_tracks_requested();
     // 批量移除(多选;自动过滤组节点)
     void sgn_remove_tracks_requested(QVector<EntryId> track_ids);
     // 复制选中曲目到目标播放列表

@@ -72,6 +72,8 @@ void LibraryInteractionService::bind()
             });
     connect(song_table_view_, &SongTableView::sgn_remove_missing_tracks_requested, this,
             [this]() { playlist_ctl_->remove_missing_tracks(); });
+    connect(song_table_view_, &SongTableView::sgn_remove_duplicate_tracks_requested, this,
+            [this]() { playlist_ctl_->remove_duplicate_tracks(); });
     // 批量移除(多选):停播当前曲目后批量删除
     connect(song_table_view_, &SongTableView::sgn_remove_tracks_requested, this,
             [this](const QVector<EntryId>& ids) {

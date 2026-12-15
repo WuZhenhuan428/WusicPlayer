@@ -68,6 +68,10 @@ public:
     void remove_missing_tracks(const PlaylistId& pid);
     // 清理当前列表中的缺失条目(便捷重载)
     void remove_missing_tracks();
+    // 去除指定列表中的重复条目
+    void remove_duplicate_tracks(const PlaylistId& pid);
+    // 去除当前列表中的重复条目(便捷重载)
+    void remove_duplicate_tracks();
     // 将库曲目(按 TrackId)添加到指定列表;返回成功添加的条目数
     int add_library_tracks(const PlaylistId& pid, const QVector<TrackId>& track_ids);
     // 将 src_pid 列表中的若干条目复制到 dst_pid 列表;返回成功添加的条目数

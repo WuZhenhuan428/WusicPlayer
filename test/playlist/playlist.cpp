@@ -88,6 +88,32 @@ TEST_CASE("Playlist: 批量删除条目保留顺序并重建索引", "[playlist]
     CHECK(pl.remove_tracks({}) == 0);
 }
 
+TEST_CASE("Playlist: 去除重复曲目保留首次出现并重建索引", "[playlist]")
+{
+    Playlist pl("duplicates");
+    Track a  = pl.add_track("/abs/path/a.mp3");
+    Track b  = pl.add_track("/abs/path/b.mp3");
+    Track a2 = pl.add_track("/abs/path/a.mp3");
+    Track c  = pl.add_track("/abs/path/c.mp3");
+    Track b2 = pl.add_track("/abs/path/b.mp3");
+
+    QVector<EntryId> removed;
+    CHECK(pl.remove_duplicate_tracks(&removed) == 2);
+    CHECK(removed.size() == 2);
+    CHECK(removed.contains(a2.entry_id));
+    CHECK(removed.contains(b2.entry_id));
+    CHECK(pl.track_count() == 3u);
+
+    const auto& tracks = pl.get_tracks();
+    REQUIRE(tracks.size() == 3);
+    CHECK(tracks[0].entry_id == a.entry_id);
+    CHECK(tracks[1].entry_id == b.entry_id);
+    CHECK(tracks[2].entry_id == c.entry_id);
+    CHECK(pl.find_track_by_id(a.entry_id) != nullptr);
+    CHECK(pl.find_track_by_id(c.entry_id) != nullptr);
+    CHECK(pl.remove_duplicate_tracks() == 0);
+}
+
 TEST_CASE("Playlist: 更新元数据", "[playlist]")
 {
     Playlist pl("meta");

@@ -44,9 +44,9 @@
 
 右键菜单:
 
-- **单选** —— `Copy` / `Play` / `Remove` / `Remove Missing Tracks` / `Add to Playlist...` /
-  `Open in file explorer` / `Property`。
-- **多选** —— `Copy` / `Remove Selected` / `Add to Playlist...`。
+- **单选** —— `Copy` / `Play` / `Remove` / `Remove Missing Tracks` / `Remove Duplicate Tracks` /
+  `Add to Playlist...` / `Open in file explorer` / `Property`。
+- **多选** —— `Copy` / `Remove Selected` / `Remove Duplicate Tracks` / `Add to Playlist...`。
 - **分组节点** —— 只有 `Copy`(复制组标题), 不提供曲目操作。
 - **表头** —— `Insert Column` / `Rename` / `Remove`。
   - 可选字段: Title / Artist / Album / Album Artist / Genre / Composer / Year / Track /

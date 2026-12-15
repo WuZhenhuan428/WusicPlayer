@@ -369,6 +369,21 @@ void PlaylistController::remove_missing_tracks()
     remove_missing_tracks(manager_->get_current_playlist_id());
 }
 
+void PlaylistController::remove_duplicate_tracks(const PlaylistId& pid)
+{
+    if (manager_ && !pid.is_null()) {
+        (void)manager_->remove_duplicate_tracks(pid);
+    }
+}
+
+void PlaylistController::remove_duplicate_tracks()
+{
+    if (!manager_) {
+        return;
+    }
+    remove_duplicate_tracks(manager_->get_current_playlist_id());
+}
+
 auto PlaylistController::view_model() const
     -> decltype(std::declval<PlaylistManager*>()->get_view_model())
 {

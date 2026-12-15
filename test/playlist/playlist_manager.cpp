@@ -520,6 +520,54 @@ TEST_CASE("PlaylistManager: 按指定列表删除条目不影响当前列表", "
     CHECK(playlists.at(0)->find_track_by_id(a2.entry_id) != nullptr);
 }
 
+TEST_CASE("PlaylistManager: 去除重复条目保留首次出现并同步缓存/视图/上下文", "[playlist]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("remove_duplicates"));
+    PlaylistManager pm(nullptr, cache_dir);
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    REQUIRE(playlists.size() == 1);
+    const PlaylistId pid = playlists.first()->id();
+    auto pl              = pm.find_playlist_by_id(pid);
+    REQUIRE(pl != nullptr);
+
+    const Track a  = pl->add_track(QStringLiteral("/music/a.mp3"));
+    const Track b  = pl->add_track(QStringLiteral("/music/b.mp3"));
+    const Track a2 = pl->add_track(QStringLiteral("/music/a.mp3"));
+    pm.persist(pid);
+
+    auto* vm = pm.get_view_model();
+    REQUIRE(vm != nullptr);
+    pm.switch_to_playlist(pid);
+    REQUIRE(wait_until([&] { return vm->rowCount(QModelIndex()) == 3; }));
+    pm.set_current_track(a2.entry_id);
+    REQUIRE(pm.get_current_track_id() == a2.entry_id);
+
+    int content_changed = 0;
+    QObject::connect(&pm, &PlaylistManager::sgn_playlist_content_changed, &pm,
+                     [&](const PlaylistId& changed_pid) {
+                         if (changed_pid == pid) {
+                             ++content_changed;
+                         }
+                     });
+
+    CHECK(pm.remove_duplicate_tracks(pid) == 1);
+    CHECK(pl->track_count() == 2u);
+    REQUIRE(pl->get_tracks().size() == 2);
+    CHECK(pl->get_tracks().at(0).entry_id == a.entry_id);
+    CHECK(pl->get_tracks().at(1).entry_id == b.entry_id);
+    CHECK(pm.get_current_track_id().is_null());
+    CHECK(content_changed == 1);
+    REQUIRE(wait_until([&] { return vm->rowCount(QModelIndex()) == 2; }));
+
+    PlaylistRepo reloaded(nullptr, cache_dir);
+    reloaded.load_cache();
+    auto reloaded_pl = reloaded.find_playlist_by_id(pid);
+    REQUIRE(reloaded_pl != nullptr);
+    CHECK(reloaded_pl->track_count() == 2u);
+    CHECK(pm.remove_duplicate_tracks(pid) == 0);
+}
+
 TEST_CASE("PlaylistManager: apply_meta_update 更新所有列表并写入缓存", "[playlist]")
 {
     const QString cache_dir = playlist_cache_dir(QStringLiteral("apply_meta_update"));

@@ -53,6 +53,8 @@ public:
     int remove_tracks(const QVector<EntryId>& eids, QVector<EntryId>* removed_out = nullptr);
     // 删除缺失条目(显式 missing 或文件不存在);可选输出被删条目的 EntryId 明细
     int remove_missing_tracks(QVector<EntryId>* removed_out = nullptr);
+    // 去除重复条目(按路径保留首次出现);可选输出被删条目的 EntryId 明细
+    int remove_duplicate_tracks(QVector<EntryId>* removed_out = nullptr);
     void remove_track(const EntryId& eid);
 
     // 非拥有:返回指针生命周期由所属 Playlist 管理,Playlist 未被修改/析构前有效;调用方不得 delete

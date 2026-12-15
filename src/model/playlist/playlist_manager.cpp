@@ -299,6 +299,44 @@ void PlaylistManager::remove_missing_tracks()
     (void)remove_missing_tracks(context_->get_playlist_id());
 }
 
+int PlaylistManager::remove_duplicate_tracks(const PlaylistId& pid)
+{
+    if (pid.is_null() || !repo_) {
+        return 0;
+    }
+    auto playlist = repo_->find_playlist_by_id(pid);
+    if (!playlist) {
+        return 0;
+    }
+    QVector<EntryId> removed_ids;
+    const int removed = playlist->remove_duplicate_tracks(&removed_ids);
+    if (removed == 0) {
+        return 0;
+    }
+    repo_->save_list_to_cache(playlist);
+
+    // 仅当前列表需要同步上下文与视图; 其他列表的内容变化不触碰当前视图
+    if (context_ && context_->get_playlist_id() == pid) {
+        if (view_ && !removed_ids.isEmpty()) {
+            view_->remove_tracks_by_ids(removed_ids);
+        }
+        if (removed_ids.contains(context_->get_play_track_id())) {
+            context_->set_play_track(EntryId());
+        }
+    }
+
+    emit sgn_playlist_content_changed(pid);
+    return removed;
+}
+
+void PlaylistManager::remove_duplicate_tracks()
+{
+    if (!context_) {
+        return;
+    }
+    (void)remove_duplicate_tracks(context_->get_playlist_id());
+}
+
 void PlaylistManager::set_library_manager(LibraryManager* lib)
 {
     if (library_ == lib) {

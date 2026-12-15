@@ -263,6 +263,44 @@ int Playlist::remove_missing_tracks(QVector<EntryId>* removed_out)
     return removed;
 }
 
+int Playlist::remove_duplicate_tracks(QVector<EntryId>* removed_out)
+{
+    if (tracks_.size() < 2) {
+        return 0;
+    }
+
+    QSet<QString> seen_paths;
+    seen_paths.reserve(tracks_.size());
+    qsizetype write = 0;
+    int removed     = 0;
+    for (qsizetype read = 0; read < tracks_.size(); ++read) {
+        const QString& path  = tracks_[read].filepath;
+        const bool duplicate = !path.isEmpty() && seen_paths.contains(path);
+        if (duplicate) {
+            if (removed_out) {
+                removed_out->append(tracks_[read].entry_id);
+            }
+            ++removed;
+            continue;
+        }
+        if (!path.isEmpty()) {
+            seen_paths.insert(path);
+        }
+        if (write != read) {
+            tracks_[write] = std::move(tracks_[read]);
+        }
+        ++write;
+    }
+    if (removed == 0) {
+        return 0;
+    }
+
+    tracks_.resize(write);
+    rebuild_index();
+    logger->info("Remove {} duplicate tracks from playlist '{}'", removed, name_);
+    return removed;
+}
+
 /**
  * @brief: 查找并删除音轨
  * @note: 如果删除当前音轨, 则暂停播放

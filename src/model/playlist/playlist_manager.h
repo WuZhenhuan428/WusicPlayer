@@ -73,6 +73,10 @@ public slots:
     int remove_missing_tracks(const PlaylistId& pid);
     // 清理当前列表中的缺失条目(便捷重载)
     void remove_missing_tracks();
+    // 去除指定列表中的重复条目; 返回实际移除数
+    int remove_duplicate_tracks(const PlaylistId& pid);
+    // 去除当前列表中的重复条目(便捷重载)
+    void remove_duplicate_tracks();
 
     // 全局默认解析策略(设置面板配置;持久化由 PlaylistController 负责)
     void set_add_file_policy(AddFilePolicy policy);

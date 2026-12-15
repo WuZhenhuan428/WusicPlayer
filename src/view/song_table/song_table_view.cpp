@@ -244,12 +244,13 @@ void SongTableView::call_song_context_menu(const QPoint& pos)
         // ---- 单选菜单:保持现有功能 + Add to Playlist ----
         const TrackMetaData meta =
             model->data(index, wusic::kPlaylistMetaRole).value<TrackMetaData>();
-        const QString path          = meta.filepath;
-        const EntryId tid           = selected.first();
+        const QString path             = meta.filepath;
+        const EntryId tid              = selected.first();
 
-        QAction* act_play           = menu.addAction(tr("&Play"));
-        QAction* act_remove         = menu.addAction(tr("&Remove"));
-        QAction* act_remove_missing = menu.addAction(tr("Remove &Missing Tracks"));
+        QAction* act_play              = menu.addAction(tr("&Play"));
+        QAction* act_remove            = menu.addAction(tr("&Remove"));
+        QAction* act_remove_missing    = menu.addAction(tr("Remove &Missing Tracks"));
+        QAction* act_remove_duplicates = menu.addAction(tr("Remove &Duplicate Tracks"));
         menu.addSeparator();
         build_add_to_playlist_menu(&menu, selected);
         menu.addSeparator();
@@ -271,12 +272,17 @@ void SongTableView::call_song_context_menu(const QPoint& pos)
                 [this, tid]() { emit sgn_remove_track_requested(tid); });
         connect(act_remove_missing, &QAction::triggered, this,
                 &SongTableView::sgn_remove_missing_tracks_requested);
+        connect(act_remove_duplicates, &QAction::triggered, this,
+                &SongTableView::sgn_remove_duplicate_tracks_requested);
     } else {
-        // ---- 多选菜单:仅 Remove(批量)+ Add to Playlist ----
-        QAction* act_remove = menu.addAction(tr("&Remove Selected"));
+        // ---- 多选菜单:批量 Remove + 清理重复 + Add to Playlist ----
+        QAction* act_remove            = menu.addAction(tr("&Remove Selected"));
+        QAction* act_remove_duplicates = menu.addAction(tr("Remove &Duplicate Tracks"));
         build_add_to_playlist_menu(&menu, selected);
         connect(act_remove, &QAction::triggered, this,
                 [this, selected]() { emit sgn_remove_tracks_requested(selected); });
+        connect(act_remove_duplicates, &QAction::triggered, this,
+                &SongTableView::sgn_remove_duplicate_tracks_requested);
     }
 
     menu.exec(tree_view_->viewport()->mapToGlobal(pos));
