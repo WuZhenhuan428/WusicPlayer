@@ -13,7 +13,7 @@ QString unfold_string(const QStringList& list, char separator)
         return {};
     }
     QString str = list[0];
-    for (ssize_t i = 1; i < list.size(); ++i) {
+    for (qsizetype i = 1; i < list.size(); ++i) {
         str += separator;
         str += list[i];
     }

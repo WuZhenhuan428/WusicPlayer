@@ -79,9 +79,6 @@ add_library(wusic_core STATIC
     lyrics_fetcher/lyrics_manager.h
     lyrics_fetcher/lyrics_manager.cpp
 
-    lyrics_fetcher/netease_qt6.h
-    lyrics_fetcher/netease_qt6.cpp
-
     player/config.h
     player/decoder.cpp
     player/decoder.h
@@ -113,16 +110,14 @@ target_link_libraries(wusic_core
         Qt6::Core
         Qt6::Widgets
         Qt6::Network
-        OpenSSL::Crypto
-        ZLIB::ZLIB
         wusic_headers
         magic_enum::magic_enum
         FFMPEG::FFMPEG
         Taglib::Taglib
         Threads::Threads
         $<$<CXX_COMPILER_ID:GNU>:atomic>
-        stdc++exp
+        $<$<CXX_COMPILER_ID:GNU>:stdc++exp>
     PRIVATE
         Iconv::Iconv
-        PkgConfig::UCHARDET
+        Uchardet::Uchardet
 )

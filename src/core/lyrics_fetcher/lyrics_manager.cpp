@@ -1,7 +1,5 @@
 #include "core/lyrics_fetcher/lyrics_manager.h"
 
-#include "netease_qt6.h"
-
 namespace lyrics_fetcher
 {
 
@@ -32,7 +30,7 @@ private:
 
 LyricsManager::LyricsManager()
 {
-    entries_.push_back({Platform::Netease, &netease_qt6::get_lyrics});
+    // 网易云歌词源当前实现已失效并被暂时剔除，待重写后再注册平台
 }
 
 QVector<LyricMeta> LyricsManager::fetch(const TrackMeta& meta, QNetworkAccessManager* nam,

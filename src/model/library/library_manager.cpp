@@ -1,5 +1,6 @@
 #include "model/library/library_manager.h"
 
+#include "core/utils/audio.hpp"
 #include "core/utils/path.hpp"
 
 #include <QFileInfo>
@@ -190,7 +191,7 @@ void LibraryManager::on_file_rewritten(const QString& normalized_path, const Tra
     // mtime(秒): 与扫描器口径一致
     std::error_code ec;
     const auto ftime =
-        std::filesystem::last_write_time(std::filesystem::path(normalized_path.toStdString()), ec);
+        std::filesystem::last_write_time(utils::audio::to_fs_path(normalized_path), ec);
     updated.mtime =
         ec ? 0 : std::chrono::duration_cast<std::chrono::seconds>(ftime.time_since_epoch()).count();
     updated.meta        = meta;
@@ -253,7 +254,18 @@ void LibraryManager::dispatch_scan()
     const LibrarySnapshot snapshot = make_snapshot();
     LibraryScanner* scanner        = scanner_;
     QMetaObject::invokeMethod(
-        scanner, [roots, snapshot, scanner, mode]() { scanner->start_scan(roots, snapshot, mode); },
+        scanner,
+        [roots, snapshot, scanner, mode]() {
+            try {
+                scanner->start_scan(roots, snapshot, mode);
+            } catch (const std::exception& e) {
+                logger->error("[LIBRARY] scan aborted by exception: {}", e.what());
+                emit scanner->sgn_finished(0, 0);
+            } catch (...) {
+                logger->error("[LIBRARY] scan aborted by unknown exception");
+                emit scanner->sgn_finished(0, 0);
+            }
+        },
         Qt::QueuedConnection);
 }
 

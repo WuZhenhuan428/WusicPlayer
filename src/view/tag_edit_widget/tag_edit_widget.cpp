@@ -65,7 +65,6 @@ void TagEditWidget::init_ui_properties(const QString& filepath)
     le_filepath_->setText(filepath);
     le_filepath_->setReadOnly(true);
 
-    table_metadata_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     table_metadata_->horizontalHeader()->setStretchLastSection(true);
     table_metadata_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_metadata_->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -292,6 +291,8 @@ void TagEditWidget::init_table_model(const TrackMetaData& meta)
     table_model_->setHeaderData(1, Qt::Horizontal, tr("Value"));
 
     this->table_metadata_->setModel(table_model_);
+    // 模型挂上视图后再设置列宽模式, 否则表头尚无 section 会触发 QHeaderView 断言
+    table_metadata_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     this->table_metadata_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft);
 
     int index = 0;

@@ -101,7 +101,6 @@ void SongTableView::init_ui()
     tree_view_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     tree_view_->setAlternatingRowColors(true);
     tree_header_ = tree_view_->header();
-    tree_header_->setSectionResizeMode(0, QHeaderView::Interactive);
     tree_header_->setSectionsMovable(true);
     tree_header_->setFirstSectionMovable(true);
     tree_header_->setMinimumSectionSize(30);
@@ -145,6 +144,10 @@ void SongTableView::set_model(QAbstractItemModel* model)
     tree_view_->setModel(model);
     if (!model) {
         return;
+    }
+    // 必须在模型挂到视图之后再设置列宽模式, 否则表头尚无 section 会触发 QHeaderView 断言
+    if (model->columnCount() > 0) {
+        tree_header_->setSectionResizeMode(0, QHeaderView::Interactive);
     }
     connect(model, &QAbstractItemModel::modelReset, this, &SongTableView::update_song_view,
             Qt::UniqueConnection);

@@ -71,10 +71,6 @@ void LibraryBrowserWidget::init_ui()
     tree_->header()->setContextMenuPolicy(Qt::CustomContextMenu);
     tree_->header()->setSectionsMovable(true);
     tree_->header()->setStretchLastSection(true);
-    tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    tree_->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    tree_->header()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
 
     auto* vbl = new QVBoxLayout(this);
     vbl->setContentsMargins(2, 2, 2, 2);
@@ -85,6 +81,11 @@ void LibraryBrowserWidget::init_ui()
 
     model_ = new LibraryBrowseModel(nullptr, this);
     tree_->setModel(model_);
+    // 表头必须先挂上模型才有 section, 否则带列索引的 setSectionResizeMode 会断言/越界
+    tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    tree_->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    tree_->header()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
     apply_group_span();
 
     tim_input_ = new QTimer(this);

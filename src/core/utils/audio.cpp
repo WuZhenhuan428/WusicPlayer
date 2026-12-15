@@ -40,47 +40,47 @@ QString from_fs_path(const fs::path& p)
 
 bool is_audio_file(const fs::path& path)
 {
-    if (!fs::is_regular_file(path)) {
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec) || ec) {
         return false;
     }
 
     // 排除标签写回的 staging 副本与常见系统垃圾文件(staging 本身是合法音频,
     // 只能靠名字识别, 见 utils::media_file::is_staging_path)
-    const std::string name = path.filename().string();
-    if (name.rfind("._", 0) == 0 || name == "Thumbs.db" || name == "desktop.ini") {
+    const QString name = from_fs_path(path.filename());
+    if (name.startsWith(QStringLiteral("._")) || name == QStringLiteral("Thumbs.db") ||
+        name == QStringLiteral("desktop.ini")) {
         return false;
     }
-    if (name.find(".wusic-edit") != std::string::npos) {
+    if (name.contains(QStringLiteral(".wusic-edit"))) {
         return false;
     }
 
-    static const std::vector<std::string> audio_exts = {
-        ".mp3", ".wav", ".flac", ".aac", ".m4a", ".ogg", ".wma", ".opus", ".alac", ".aiff",
+    static const QStringList audio_exts = {
+        QStringLiteral(".mp3"),  QStringLiteral(".wav"),  QStringLiteral(".flac"),
+        QStringLiteral(".aac"),  QStringLiteral(".m4a"),  QStringLiteral(".ogg"),
+        QStringLiteral(".wma"),  QStringLiteral(".opus"), QStringLiteral(".alac"),
+        QStringLiteral(".aiff"),
     };
 
-    std::string ext = path.extension().string();
-    for (char& c : ext) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-
-    return std::ranges::any_of(audio_exts,
-                               [&ext](const auto& audio_ext) { return ext == audio_ext; });
+    return audio_exts.contains(from_fs_path(path.extension()).toLower());
 }
 
 bool is_playlist(const fs::path& path)
 {
-    if (!fs::is_regular_file(path)) {
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec) || ec) {
         return false;
     }
 
-    static const std::vector<std::string> playlist_exts = {".m3u", ".m3u8", ".pls", ".xspf"};
+    static const QStringList playlist_exts = {
+        QStringLiteral(".m3u"),
+        QStringLiteral(".m3u8"),
+        QStringLiteral(".pls"),
+        QStringLiteral(".xspf"),
+    };
 
-    std::string ext                                     = path.extension().string();
-    for (char& c : ext) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-
-    return std::ranges::any_of(playlist_exts, [&ext](const auto& pl_ext) { return ext == pl_ext; });
+    return playlist_exts.contains(from_fs_path(path.extension()).toLower());
 }
 
 std::vector<fs::path> find_all(const QString& root_dir)
@@ -90,16 +90,28 @@ std::vector<fs::path> find_all(const QString& root_dir)
 
     auto scan_dir            = [](const fs::path& dir, std::vector<fs::path>& results) {
         std::error_code ec;
-        for (const auto& entry : fs::recursive_directory_iterator(dir, ec)) {
-            if (ec) {
-                audio_utils_logger->warn("find_all: failed to visit: {}, error_code message: {}",
-                                         entry.path().string(), ec.message());
-                continue; // 忽略访问错误
-            }
-            if (entry.is_regular_file()) {
+        fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec);
+        if (ec) {
+            audio_utils_logger->warn("find_all: failed to open: {}, error_code message: {}",
+                                     from_fs_path(dir), ec.message());
+            return;
+        }
+        const fs::recursive_directory_iterator end;
+        while (it != end) {
+            const fs::directory_entry& entry = *it;
+            std::error_code entry_ec;
+            if (entry.is_regular_file(entry_ec) && !entry_ec) {
                 if (is_audio_file(entry.path()) || is_playlist(entry.path())) {
                     results.push_back(entry.path());
                 }
+            }
+            ec.clear();
+            it.increment(ec);
+            if (ec) {
+                audio_utils_logger->warn(
+                    "find_all: failed to visit under: {}, error_code message: {}",
+                    from_fs_path(dir), ec.message());
+                break;
             }
         }
     };
@@ -465,7 +477,7 @@ TrackMetaData parse_to_local_meta(const QString& filepath)
         }
 
         // Handle values like "3/12".
-        const ssize_t slash = static_cast<ssize_t>(value.indexOf('/'));
+        const qsizetype slash = value.indexOf('/');
         if (slash > 0) {
             value = value.left(slash).trimmed();
         }

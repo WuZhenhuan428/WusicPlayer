@@ -47,7 +47,7 @@ hsv_t rgb_to_hsv(rgb_t rgb)
         hsv.s = 0;
     }
 
-    if (delta < __FLT_EPSILON__) {
+    if (delta < FLT_EPSILON) {
         hsv.h = 0; // 灰色，色相未定义，通常设为0
     } else {
         if (max == r) {

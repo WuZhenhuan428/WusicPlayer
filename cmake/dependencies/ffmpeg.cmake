@@ -4,10 +4,13 @@
 # 提供导入目标: FFMPEG::FFMPEG
 
 # ---- 路径 1: pkg-config ----
-find_package(PkgConfig QUIET)
-if(PkgConfig_FOUND)
-    pkg_check_modules(_FFMPEG_PC IMPORTED_TARGET
-        libavcodec libavformat libavutil libavfilter)
+# 显式指定 FFMPEG_ROOT 时跳过 pkg-config, 避免 MSVC 环境下误捡 MSYS2 的 MinGW 库。
+if(NOT FFMPEG_ROOT AND "$ENV{FFMPEG_ROOT}" STREQUAL "")
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(_FFMPEG_PC IMPORTED_TARGET
+            libavcodec libavformat libavutil libavfilter)
+    endif()
 endif()
 
 if(_FFMPEG_PC_FOUND)
@@ -22,10 +25,17 @@ endif()
 # ---- 路径 2: 手工查找(Windows 预编译 FFmpeg) ----
 include(FindPackageHandleStandardArgs)
 
+# 指定 FFMPEG_ROOT 时只在该目录查找, 避免误捡 PATH 里其它工具链(如 MSYS2)的头文件/库
+set(_FFmpeg_FIND_OPTS)
+if(FFMPEG_ROOT OR NOT "$ENV{FFMPEG_ROOT}" STREQUAL "")
+    set(_FFmpeg_FIND_OPTS NO_DEFAULT_PATH)
+endif()
+
 find_path(FFmpeg_INCLUDE_DIR
     NAMES libavcodec/avcodec.h
     PATHS ${FFMPEG_ROOT} $ENV{FFMPEG_ROOT}
     PATH_SUFFIXES include ffmpeg
+    ${_FFmpeg_FIND_OPTS}
 )
 
 set(_FFmpeg_LIBS)
@@ -36,6 +46,7 @@ foreach(_lib IN ITEMS avcodec avformat avutil avfilter)
         NAMES ${_lib}
         PATHS ${FFMPEG_ROOT} $ENV{FFMPEG_ROOT}
         PATH_SUFFIXES lib
+        ${_FFmpeg_FIND_OPTS}
     )
     list(APPEND _FFmpeg_LIBS ${FFmpeg_${_lib}_LIBRARY})
     list(APPEND _FFmpeg_REQUIRED_VARS FFmpeg_${_lib}_LIBRARY)
