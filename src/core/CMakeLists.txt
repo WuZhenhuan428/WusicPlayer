@@ -18,6 +18,8 @@ add_library(wusic_core STATIC
 
     utils/audio.cpp
     utils/audio.hpp
+    utils/file.cpp
+    utils/file.hpp
     utils/font.cpp
     utils/font.hpp
     utils/icon.cpp

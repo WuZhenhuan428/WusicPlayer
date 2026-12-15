@@ -13,86 +13,20 @@
 #include <QJsonValue>
 #include <QJsonValueRef>
 #include <QPointer>
-#include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QThread>
 #include <QTimer>
 
-#if defined(Q_OS_WIN)
-#    include <io.h>
-#else
-#    include <fcntl.h>
-#    include <unistd.h>
-#endif
-
 #include "core/logger/logger_manager.h"
+#include "core/utils/file.hpp"
 namespace
 {
 // NOLINTNEXTLINE
-Logger* logger = LoggerManager::file_logger("playlist_repo", {"console", "gui"});
-
-#if defined(Q_OS_WIN)
-bool sync_file_handle(QFileDevice& file)
-{
-    return file.handle() >= 0 && ::_commit(file.handle()) == 0;
-}
-
-void sync_parent_dir(const QString& file_path)
-{
-    Q_UNUSED(file_path)
-}
-#else
-bool sync_file_handle(QFileDevice& file)
-{
-    return file.handle() >= 0 && ::fsync(file.handle()) == 0;
-}
-
-void sync_parent_dir(const QString& file_path)
-{
-    const QByteArray dir = QFileInfo(file_path).absolutePath().toUtf8();
-    const int fd         = ::open(dir.constData(), O_RDONLY | O_DIRECTORY);
-    if (fd < 0) {
-        return;
-    }
-    (void)::fsync(fd);
-    ::close(fd);
-}
-#endif
+Logger* logger                  = LoggerManager::file_logger("playlist_repo", {"console", "gui"});
 
 constexpr char kIndexFileName[] = "playlists.index";
-
-// 同目录临时文件 → 写入并 fsync → 原子替换目标文件: 中途崩溃不会截断原文件
-bool write_data_atomically(const QString& target, const QByteArray& data)
-{
-    QSaveFile file(target);
-    file.setDirectWriteFallback(false);
-    if (!file.open(QIODevice::WriteOnly)) {
-        logger->warn("Failed to open {} for saving: {}", target, file.errorString());
-        return false;
-    }
-    if (file.write(data) != data.size()) {
-        logger->warn("Failed to write file: {}", target);
-        file.cancelWriting();
-        return false;
-    }
-    if (!file.flush()) {
-        logger->warn("Failed to flush file {}: {}", target, file.errorString());
-        file.cancelWriting();
-        return false;
-    }
-    if (!sync_file_handle(file)) {
-        // 某些文件系统/环境下拿不到句柄或 fsync 不可用: 仍然继续原子替换
-        logger->warn("Failed to fsync file: {}", target);
-    }
-    if (!file.commit()) {
-        logger->warn("Failed to commit file {}: {}", target, file.errorString());
-        return false;
-    }
-    sync_parent_dir(target);
-    return true;
-}
 } // namespace
 
 static QJsonObject meta_to_json(const TrackMetaData& meta)
@@ -215,7 +149,11 @@ void PlaylistRepo::save_list_to_cache(const std::shared_ptr<Playlist>& playlist)
     }
 
     const QString target = cache_file_path(playlist->id());
-    write_data_atomically(target, serialize_playlist_json(playlist, kSchemaVersion));
+    if (const auto result =
+            utils::file::write_atomic(target, serialize_playlist_json(playlist, kSchemaVersion));
+        !result) {
+        logger->warn("Failed to write playlist cache {}: {}", target, result.error());
+    }
 }
 
 void PlaylistRepo::load_cache()
@@ -324,7 +262,12 @@ void PlaylistRepo::write_index_file() const
     for (const auto& playlist : list_) {
         arr.append(playlist->id().to_string_without_brace());
     }
-    write_data_atomically(index_file_path(), QJsonDocument(arr).toJson(QJsonDocument::Compact));
+    const QString target = index_file_path();
+    if (const auto result =
+            utils::file::write_atomic(target, QJsonDocument(arr).toJson(QJsonDocument::Compact));
+        !result) {
+        logger->warn("Failed to write playlist index {}: {}", target, result.error());
+    }
 }
 
 bool PlaylistRepo::write_json_playlist(QIODevice& device, const std::shared_ptr<Playlist>& playlist)

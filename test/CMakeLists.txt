@@ -98,6 +98,7 @@ target_link_libraries(test_display_text_service PRIVATE wusic_service wusic_view
 wusic_add_test(test_lrc_parser lyrics/lrc_parser.cpp)
 
 # ---- utils ----
+wusic_add_test(test_utils_file utils/file.cpp)
 wusic_add_test(test_utils_path utils/path.cpp)
 wusic_add_test(test_utils_audio utils/audio.cpp)
 wusic_add_test(test_utils_media_file utils/media_file.cpp)
