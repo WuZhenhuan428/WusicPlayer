@@ -9,7 +9,6 @@
 #include "core/utils/path.hpp"
 #include "model/library/library_manager.h"
 #include "model/playlist/playlist_manager.h"
-#include "model/playlist/playlist_view_model.h"
 #include "view/main_window.h"
 #include "view/side_panel/side_panel.h"
 #include "view/tag_edit_widget/tag_edit_widget.h"
@@ -352,32 +351,8 @@ void TagWritebackService::converge(const QString& normalized_path, const TrackMe
                                    const QSet<QString>& changed_properties)
 {
     // 播放列表: 内存条目 + 缓存, 并按改动字段分档刷新视图
-    const auto all_playlists = playlist_ctl_->playlists();
-    for (const auto& playlist : all_playlists) {
-        if (!playlist) {
-            continue;
-        }
-        QVector<EntryId> ids;
-        for (const auto& track : playlist->get_tracks()) {
-            if (utils::path::normalize_path(track.filepath) == normalized_path) {
-                ids.push_back(track.entry_id);
-            }
-        }
-        if (ids.isEmpty()) {
-            continue;
-        }
-        bool changed = false;
-        for (const EntryId& id : ids) {
-            if (playlist->update_track_meta(id, refreshed)) {
-                changed = true;
-            }
-        }
-        if (changed && playlist_manager_ != nullptr && playlist_manager_->repo_ != nullptr) {
-            playlist_manager_->repo_->save_list_to_cache(playlist);
-        }
-        if (auto* model = playlist_ctl_->view_model()) {
-            model->on_meta_updated(ids, changed_properties);
-        }
+    if (playlist_manager_ != nullptr) {
+        playlist_manager_->apply_meta_update(normalized_path, refreshed, changed_properties);
     }
 
     // 库数据库: 同一 TrackId 就地更新

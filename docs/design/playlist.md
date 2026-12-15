@@ -186,6 +186,8 @@ PlaylistManager::on_library_changed
   列表条目变化发 `sgn_playlist_content_changed(pid)`，由 `PlaylistViewModel` 按当前 pid 过滤后重建。
 - 列表集合的增删/重排必须同步更新 `playlists.index`；索引缺失或损坏时只退回磁盘顺序，不得影响列表本身的加载。
 - 条目删除/缺失清理接口必须显式接收目标 `PlaylistId`，不隐式绑定当前列表；当前列表只在删除完成后按需同步播放上下文与视图。
+- `PlaylistManager` 的 context / repo / view 为私有实现细节；controller 与 service 只能调用getter方法。
+  外部直接修改 `Playlist` 条目后通过 `persist(pid)` 统一写入缓存并通知内容变化；标签写回收敛走 `apply_meta_update`。
 
 ## 7. 已知限制与后续方向
 

@@ -24,6 +24,8 @@ PlaylistManager::PlaylistManager(QObject* parent, const QString& playlist_cache_
             &PlaylistViewModel::set_playlist);
     connect(context_, &PlaylistContext::sgn_current_track_changed, view_,
             &PlaylistViewModel::set_active_track);
+    connect(context_, &PlaylistContext::sgn_current_play_mode_changed, this,
+            &PlaylistManager::sgn_play_mode_changed);
 
     connect(repo_, &PlaylistRepo::sgn_playlist_set_changed, this,
             &PlaylistManager::sgn_playlist_set_changed);
@@ -609,4 +611,74 @@ QString PlaylistManager::get_playlist_by_id(const PlaylistId& pid) const
         return {};
     }
     return pl->name();
+}
+
+std::shared_ptr<Playlist> PlaylistManager::find_playlist_by_id(const PlaylistId& pid) const
+{
+    return repo_ ? repo_->find_playlist_by_id(pid) : nullptr;
+}
+
+void PlaylistManager::set_play_mode(PlayMode mode) const
+{
+    if (context_) {
+        context_->set_play_mode(mode);
+    }
+}
+
+PlayMode PlaylistManager::play_mode() const
+{
+    return context_ ? context_->get_play_mode() : PlayMode::InOrder;
+}
+
+void PlaylistManager::persist(const PlaylistId& pid)
+{
+    if (pid.is_null() || !repo_) {
+        return;
+    }
+    auto playlist = repo_->find_playlist_by_id(pid);
+    if (!playlist) {
+        return;
+    }
+    repo_->save_list_to_cache(playlist);
+    if (context_ && context_->get_playlist_id() == pid && view_) {
+        view_->rebuild_async();
+    }
+    emit sgn_playlist_content_changed(pid);
+}
+
+void PlaylistManager::apply_meta_update(const QString& normalized_path,
+                                        const TrackMetaData& refreshed,
+                                        const QSet<QString>& changed_properties)
+{
+    if (!repo_ || normalized_path.isEmpty()) {
+        return;
+    }
+    const PlaylistId current = context_ ? context_->get_playlist_id() : PlaylistId();
+    for (const auto& playlist : repo_->get_lists()) {
+        if (!playlist) {
+            continue;
+        }
+        QVector<EntryId> ids;
+        for (const auto& track : playlist->get_tracks()) {
+            if (utils::path::normalize_path(track.filepath) == normalized_path) {
+                ids.push_back(track.entry_id);
+            }
+        }
+        if (ids.isEmpty()) {
+            continue;
+        }
+        bool changed = false;
+        for (const EntryId& id : ids) {
+            if (playlist->update_track_meta(id, refreshed)) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            repo_->save_list_to_cache(playlist);
+        }
+        // 只有当前列表需要刷新视图: 由视图模型按改动字段决定重建或精确 dataChanged
+        if (view_ && playlist->id() == current) {
+            view_->on_meta_updated(ids, changed_properties);
+        }
+    }
 }

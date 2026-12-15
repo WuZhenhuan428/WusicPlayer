@@ -5,6 +5,7 @@
 #include "model/playlist/playlist_view_model.h"
 
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QUuid>
 #include <QVector>
@@ -21,11 +22,6 @@ class PlaylistManager : public QObject
 {
     Q_OBJECT
 public:
-    PlaylistContext* context_ = nullptr;
-    PlaylistRepo* repo_       = nullptr;
-    PlaylistViewModel* view_  = nullptr;
-
-public:
     /// playlist_cache_dir 为空时使用默认用户数据目录; 测试可注入仓库内的 temp 目录
     explicit PlaylistManager(QObject* parent = nullptr, const QString& playlist_cache_dir = {});
 
@@ -39,6 +35,10 @@ public:
     [[nodiscard]] QVector<std::shared_ptr<Playlist>> get_playlists() const;
     [[nodiscard]] TrackMetaData get_current_metadata() const;
     [[nodiscard]] QString get_playlist_by_id(const PlaylistId& pid) const;
+    [[nodiscard]] std::shared_ptr<Playlist> find_playlist_by_id(const PlaylistId& pid) const;
+
+    void set_play_mode(PlayMode mode) const;
+    [[nodiscard]] PlayMode play_mode() const;
 
 public slots:
     // receive signals from UI
@@ -94,12 +94,20 @@ public slots:
     // 注入音乐库(非拥有,可空);库变更时自动刷新库引用条目的元数据
     void set_library_manager(LibraryManager* lib);
 
+    // 外部直接修改 Playlist 条目后的统一出口: 写入该列表缓存文件并通知内容变化
+    void persist(const PlaylistId& pid);
+    // 标签写回后的列表侧收敛: 更新匹配路径的条目元数据快照, 写入缓存文件,
+    // 并按改动字段对当前视图分档刷新
+    void apply_meta_update(const QString& normalized_path, const TrackMetaData& refreshed,
+                           const QSet<QString>& changed_properties);
+
 signals:
     void sgn_request_play(const QString& filepath);
     // 列表集合变化: 新建 / 导入 / 复制 / 删除 / 改名 / 重排
     void sgn_playlist_set_changed();
     // 指定列表的条目集合发生变化: 添加 / 移除 / 合并条目
     void sgn_playlist_content_changed(const PlaylistId& pid);
+    void sgn_play_mode_changed(PlayMode mode);
     void sgn_cache_load_started();
     void sgn_cache_load_finished(int playlist_count);
     void sgn_playlist_load_started(const PlaylistId& pid, int total_count);
@@ -111,6 +119,9 @@ private:
     [[nodiscard]] AddFilePolicy resolve_effective_policy(AddFilePolicy requested,
                                                          AddFilePolicy by_operation_default) const;
 
+    PlaylistContext* context_      = nullptr;
+    PlaylistRepo* repo_            = nullptr;
+    PlaylistViewModel* view_       = nullptr;
     LibraryManager* library_       = nullptr;
     AddFilePolicy add_file_policy_ = AddFilePolicy::ByOperation;
 

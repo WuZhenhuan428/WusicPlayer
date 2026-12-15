@@ -307,7 +307,7 @@ TEST_CASE("PlaylistManager: 上一首/下一首身份", "[playlist]")
 
     const auto& tracks = pls.first()->get_tracks();
     CHECK(tracks.size() == 2);
-    pm.context_->set_play_track(tracks[0].entry_id);
+    pm.set_current_track(tracks[0].entry_id);
 
     // in_order:第一首 → 第二首
     const EntryId next = pm.next_track(PlayMode::InOrder);
@@ -322,7 +322,7 @@ TEST_CASE("PlaylistManager: 上一首/下一首身份", "[playlist]")
     CHECK(none.is_null());
 
     // 当前项已被更新(m_context 副作用)
-    CHECK(pm.context_->get_play_track_id() == tracks[0].entry_id);
+    CHECK(pm.get_current_track_id() == tracks[0].entry_id);
 }
 
 TEST_CASE("PlaylistManager: 移除最后一个列表", "[playlist]")
@@ -366,7 +366,7 @@ TEST_CASE("PlaylistManager: 批量删除 1000 条只删除/通知一次且行级
         pl->add_track_object(t);
         ids.append(t.entry_id);
     }
-    pm.repo_->save_list_to_cache(pl);
+    pm.persist(pid);
 
     auto* vm = pm.get_view_model();
     REQUIRE(vm != nullptr);
@@ -446,13 +446,15 @@ TEST_CASE("PlaylistManager: 列表改名与非当前列表内容变化不重建�
     CHECK(resets == 0);
 
     // 非当前列表 B 的内容变化只通知 B, A 的视图保持不重建
-    pm.repo_->add_track_object(pid_b, make_track(3));
+    pm.find_playlist_by_id(pid_b)->add_track_object(make_track(3));
+    pm.persist(pid_b);
     CHECK(set_changed == 1);
     CHECK(content_changed == 1);
     CHECK(resets == 0);
 
     // 当前列表 A 的内容变化 → 重建 A 的视图
-    pm.repo_->add_track_object(pid_a, make_track(4));
+    pm.find_playlist_by_id(pid_a)->add_track_object(make_track(4));
+    pm.persist(pid_a);
     CHECK(content_changed == 2);
     REQUIRE(wait_until([&] { return resets > 0; }));
     CHECK(wait_until([&] { return vm->rowCount(QModelIndex()) == 3; }));
@@ -475,8 +477,8 @@ TEST_CASE("PlaylistManager: 按指定列表删除条目不影响当前列表", "
     Track b2               = Track::from_filepath(QStringLiteral("/music/b2.mp3"));
     b2.missing             = true;
     playlists.at(1)->add_track_object(b2);
-    pm.repo_->save_list_to_cache(playlists.at(0));
-    pm.repo_->save_list_to_cache(playlists.at(1));
+    pm.persist(pid_a);
+    pm.persist(pid_b);
 
     auto* vm = pm.get_view_model();
     REQUIRE(vm != nullptr);
@@ -516,6 +518,55 @@ TEST_CASE("PlaylistManager: 按指定列表删除条目不影响当前列表", "
     CHECK(vm->rowCount(QModelIndex()) == 1);
     CHECK(resets == 0);
     CHECK(playlists.at(0)->find_track_by_id(a2.entry_id) != nullptr);
+}
+
+TEST_CASE("PlaylistManager: apply_meta_update 更新所有列表并写入缓存", "[playlist]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("apply_meta_update"));
+    PlaylistManager pm(nullptr, cache_dir);
+    pm.create_playlist();
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    REQUIRE(playlists.size() == 2);
+    const PlaylistId pid_a  = playlists.at(0)->id();
+    const PlaylistId pid_b  = playlists.at(1)->id();
+
+    const QString raw_path  = QStringLiteral("/music/meta/1.mp3");
+    const QString norm_path = norm(raw_path);
+    Track ta                = Track::from_filepath(raw_path);
+    ta.meta.title           = QStringLiteral("Old");
+    ta.meta.is_valid        = true;
+    Track tb                = ta;
+    tb.entry_id             = EntryId::create_uuid();
+    auto pl_a               = pm.find_playlist_by_id(pid_a);
+    auto pl_b               = pm.find_playlist_by_id(pid_b);
+    REQUIRE(pl_a != nullptr);
+    REQUIRE(pl_b != nullptr);
+    pl_a->add_track_object(ta);
+    pl_b->add_track_object(tb);
+
+    auto* vm = pm.get_view_model();
+    REQUIRE(vm != nullptr);
+    pm.switch_to_playlist(pid_a);
+    REQUIRE(wait_until([&] { return vm->rowCount(QModelIndex()) == 1; }));
+    QCoreApplication::processEvents();
+
+    TrackMetaData refreshed = Track::from_filepath(raw_path).meta;
+    refreshed.title         = QStringLiteral("New");
+    refreshed.is_valid      = true;
+    pm.apply_meta_update(norm_path, refreshed, QSet<QString>{QStringLiteral("title")});
+
+    CHECK(pl_a->find_track_by_id(ta.entry_id)->meta.title == QStringLiteral("New"));
+    CHECK(pl_b->find_track_by_id(tb.entry_id)->meta.title == QStringLiteral("New"));
+
+    PlaylistRepo reloaded_repo(nullptr, cache_dir);
+    reloaded_repo.load_cache();
+    auto reloaded_a = reloaded_repo.find_playlist_by_id(pid_a);
+    auto reloaded_b = reloaded_repo.find_playlist_by_id(pid_b);
+    REQUIRE(reloaded_a != nullptr);
+    REQUIRE(reloaded_b != nullptr);
+    CHECK(reloaded_a->find_track_by_id(ta.entry_id)->meta.title == QStringLiteral("New"));
+    CHECK(reloaded_b->find_track_by_id(tb.entry_id)->meta.title == QStringLiteral("New"));
 }
 
 TEST_CASE("PlaylistManager: 保存不存在的列表不崩溃", "[playlist]")

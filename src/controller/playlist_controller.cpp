@@ -58,6 +58,17 @@ QJsonObject rule_to_json(const SortRule& rule)
     obj["order"]     = static_cast<int>(rule.order);
     return obj;
 }
+
+PlaylistId check_id(const PlaylistManager* manager, const PlaylistId& pid)
+{
+    if (manager == nullptr) {
+        return pid;
+    }
+    if (manager->find_playlist_by_id(pid)) {
+        return pid;
+    }
+    return manager->get_current_playlist_id(); // default use playing playlist
+}
 }; // namespace
 
 PlaylistController::PlaylistController(PlaylistManager* manager, QWidget* dialog_parent,
@@ -76,24 +87,9 @@ PlaylistController::PlaylistController(PlaylistManager* manager, QWidget* dialog
             &PlaylistController::sgn_request_play);
     connect(manager_, &PlaylistManager::sgn_cache_load_finished, this,
             &PlaylistController::sgn_cache_load_finished);
-    connect(manager_->context_, &PlaylistContext::sgn_current_play_mode_changed, this,
+    connect(manager_, &PlaylistManager::sgn_play_mode_changed, this,
             &PlaylistController::sgn_play_mode_changed);
 }
-
-namespace
-{
-PlaylistId check_id(const PlaylistManager* manager, const PlaylistId& pid)
-{
-    PlaylistId curr_pid;
-    auto curr_playlist = manager->repo_->find_playlist_by_id(pid);
-    if (nullptr != curr_playlist) {
-        curr_pid = pid;
-    } else {
-        curr_pid = manager->context_->get_playlist_id(); // default use playing playlist
-    }
-    return curr_pid;
-}
-}; // namespace
 
 void PlaylistController::import_files(const PlaylistId& pid)
 {
@@ -395,12 +391,12 @@ auto PlaylistController::view_model() const
 
 EntryId PlaylistController::next_track() const
 {
-    return manager_->next_track(manager_->context_->get_play_mode());
+    return manager_->next_track(manager_->play_mode());
 }
 
 EntryId PlaylistController::prev_track() const
 {
-    return manager_->prev_track(manager_->context_->get_play_mode());
+    return manager_->prev_track(manager_->play_mode());
 }
 
 QString PlaylistController::track_file_path(const EntryId& eid) const
@@ -412,7 +408,7 @@ QString PlaylistController::track_file_path(const EntryId& eid) const
     if (pid.is_null()) {
         return {};
     }
-    const auto playlist = manager_->repo_->find_playlist_by_id(pid);
+    const auto playlist = manager_->find_playlist_by_id(pid);
     if (!playlist) {
         return {};
     }
@@ -435,12 +431,12 @@ void PlaylistController::set_play_mode(PlayMode mode)
     if (!manager_) {
         return;
     }
-    manager_->context_->set_play_mode(mode);
+    manager_->set_play_mode(mode);
 }
 
 PlayMode PlaylistController::play_mode() const
 {
-    return manager_ ? manager_->context_->get_play_mode() : PlayMode::InOrder;
+    return manager_ ? manager_->play_mode() : PlayMode::InOrder;
 }
 
 QVector<std::shared_ptr<Playlist>> PlaylistController::playlists() const
@@ -467,10 +463,10 @@ std::shared_ptr<Playlist> PlaylistController::current_playlist()
 
 std::shared_ptr<Playlist> PlaylistController::find_playlist_by_id(PlaylistId pid)
 {
-    if (pid.is_null()) {
+    if (pid.is_null() || !manager_) {
         return nullptr;
     }
-    return manager_->repo_->find_playlist_by_id(pid);
+    return manager_->find_playlist_by_id(pid);
 }
 
 void PlaylistController::load_cache_after_shown()

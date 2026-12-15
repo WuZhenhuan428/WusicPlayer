@@ -124,7 +124,9 @@ TEST_CASE("InMemorySearchBackend: 搜索当前播放列表", "[search_backend]")
     ext.meta.title    = "Ext Song";
     ext.meta.artist   = "Artist";
     ext.meta.is_valid = true;
-    pm.repo_->find_playlist_by_id(pid)->add_track_object(ext);
+    auto pl           = pm.find_playlist_by_id(pid);
+    REQUIRE(pl != nullptr);
+    pl->add_track_object(ext);
 
     PlaylistController pc(&pm, nullptr, qApp);
     pc.switch_to_playlist(pid); // 设置当前列表(resolve_pid 无显式 pid 时使用)
@@ -167,7 +169,7 @@ TEST_CASE("InMemorySearchBackend: 搜索当前播放列表", "[search_backend]")
         CHECK(hits[0].filepath == norm(music_dir.path() + "/other.mp3"));
     }
     // 阶段6:条目身份 → 播放路径解析(播放经身份而非 filepath)
-    const auto& pl_tracks = pm.repo_->find_playlist_by_id(pid)->get_tracks();
+    const auto& pl_tracks = pl->get_tracks();
     CHECK(!pl_tracks.isEmpty());
     CHECK(pc.track_file_path(pl_tracks[0].entry_id) == norm(music_dir.path() + "/song one.mp3"));
     CHECK(pc.track_file_path(EntryId::create_uuid()).isEmpty());
