@@ -108,8 +108,6 @@ public:
     [[nodiscard]] QModelIndex get_current_track_index();
     [[nodiscard]] const QVector<EntryId>& playback_queue() const;
 
-    const Playlist& resolve_playlist();
-
     /* ==== Dynamic Column Management (IColumnEditable) ==== */
     void insert_column(int index, const TableColumn& column) override;
     void remove_column(int index) override;

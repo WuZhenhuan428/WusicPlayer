@@ -42,8 +42,17 @@ public:
 
     // 按给定顺序重排播放列表(拖动排序)
     void reorder_playlists(const QVector<PlaylistId>& ordered_ids);
+    // 从指定列表移除单条(确认弹窗)
+    void remove_track(const PlaylistId& pid, const EntryId& id);
+    // 从当前列表移除单条(确认弹窗;便捷重载)
     void remove_track(const EntryId& id);
+    // 从指定列表批量移除条目
+    void remove_tracks(const PlaylistId& pid, const QVector<EntryId>& ids);
+    // 从当前列表批量移除条目(便捷重载)
     void remove_tracks(const QVector<EntryId>& ids);
+    // 清理指定列表中的缺失条目
+    void remove_missing_tracks(const PlaylistId& pid);
+    // 清理当前列表中的缺失条目(便捷重载)
     void remove_missing_tracks();
     // 将库曲目(按 TrackId)添加到指定列表;返回成功添加的条目数
     int add_library_tracks(const PlaylistId& pid, const QVector<TrackId>& track_ids);

@@ -295,9 +295,9 @@ void PlaylistController::copy_playlist(const PlaylistId& id)
     }
 }
 
-void PlaylistController::remove_track(const EntryId& id)
+void PlaylistController::remove_track(const PlaylistId& pid, const EntryId& id)
 {
-    if (!manager_ || id.is_null()) {
+    if (!manager_ || pid.is_null() || id.is_null()) {
         return;
     }
 
@@ -306,8 +306,16 @@ void PlaylistController::remove_track(const EntryId& id)
                                      QMessageBox::Yes | QMessageBox::No);
 
     if (btn == QMessageBox::Yes) {
-        manager_->remove_track(id);
+        manager_->remove_track(pid, id);
     }
+}
+
+void PlaylistController::remove_track(const EntryId& id)
+{
+    if (!manager_) {
+        return;
+    }
+    remove_track(manager_->get_current_playlist_id(), id);
 }
 
 int PlaylistController::add_library_tracks(const PlaylistId& pid, const QVector<TrackId>& track_ids)
@@ -333,17 +341,21 @@ bool PlaylistController::locate_filepath(const QString& filepath)
     return true;
 }
 
-void PlaylistController::remove_tracks(const QVector<EntryId>& ids)
+void PlaylistController::remove_tracks(const PlaylistId& pid, const QVector<EntryId>& ids)
 {
     // 批量移除:不逐个弹窗确认(单选仍走带确认的 remove_track)
-    if (!manager_ || ids.isEmpty()) {
-        return;
-    }
-    const PlaylistId pid = manager_->get_current_playlist_id();
-    if (pid.is_null()) {
+    if (!manager_ || pid.is_null() || ids.isEmpty()) {
         return;
     }
     manager_->remove_tracks(pid, ids);
+}
+
+void PlaylistController::remove_tracks(const QVector<EntryId>& ids)
+{
+    if (!manager_) {
+        return;
+    }
+    remove_tracks(manager_->get_current_playlist_id(), ids);
 }
 
 int PlaylistController::copy_tracks_to_playlist(const PlaylistId& src_pid,
@@ -360,11 +372,19 @@ void PlaylistController::reorder_playlists(const QVector<PlaylistId>& ordered_id
     }
 }
 
+void PlaylistController::remove_missing_tracks(const PlaylistId& pid)
+{
+    if (manager_ && !pid.is_null()) {
+        (void)manager_->remove_missing_tracks(pid);
+    }
+}
+
 void PlaylistController::remove_missing_tracks()
 {
-    if (manager_) {
-        manager_->remove_missing_tracks();
+    if (!manager_) {
+        return;
     }
+    remove_missing_tracks(manager_->get_current_playlist_id());
 }
 
 auto PlaylistController::view_model() const

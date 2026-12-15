@@ -80,13 +80,6 @@ void PlaylistViewModel::on_playlist_content_changed(const PlaylistId& pid)
     }
 }
 
-const Playlist& PlaylistViewModel::resolve_playlist()
-{
-    // Warning: This might crash if playlist is not found!
-    // Prefer using find_playlist_by_id directly with check.
-    return *(repo_->find_playlist_by_id(pid_));
-}
-
 void PlaylistViewModel::rebuild()
 {
     beginResetModel();

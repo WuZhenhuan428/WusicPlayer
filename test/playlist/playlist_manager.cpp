@@ -458,6 +458,66 @@ TEST_CASE("PlaylistManager: 列表改名与非当前列表内容变化不重建�
     CHECK(wait_until([&] { return vm->rowCount(QModelIndex()) == 3; }));
 }
 
+TEST_CASE("PlaylistManager: 按指定列表删除条目不影响当前列表", "[playlist]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("remove_from_other"));
+    PlaylistManager pm(nullptr, cache_dir);
+    pm.create_playlist();
+    pm.create_playlist();
+    auto playlists = pm.get_playlists();
+    REQUIRE(playlists.size() == 2);
+    const PlaylistId pid_a = playlists.at(0)->id();
+    const PlaylistId pid_b = playlists.at(1)->id();
+
+    Track a1               = playlists.at(0)->add_track(QStringLiteral("/music/a1.mp3"));
+    Track a2               = playlists.at(0)->add_track(QStringLiteral("/music/a2.mp3"));
+    Track b1               = playlists.at(1)->add_track(QStringLiteral("/music/b1.mp3"));
+    Track b2               = Track::from_filepath(QStringLiteral("/music/b2.mp3"));
+    b2.missing             = true;
+    playlists.at(1)->add_track_object(b2);
+    pm.repo_->save_list_to_cache(playlists.at(0));
+    pm.repo_->save_list_to_cache(playlists.at(1));
+
+    auto* vm = pm.get_view_model();
+    REQUIRE(vm != nullptr);
+    pm.switch_to_playlist(pid_a);
+    pm.set_current_track(a1.entry_id);
+    REQUIRE(wait_until([&] { return vm->rowCount(QModelIndex()) == 2; }));
+    QCoreApplication::processEvents();
+
+    int resets = 0;
+    QObject::connect(vm, &QAbstractItemModel::modelReset, vm, [&] { ++resets; });
+
+    // 删除非当前列表 B 的条目: B 变化, A 与视图不变
+    CHECK(pm.remove_track(pid_b, b1.entry_id));
+    CHECK(!pm.remove_track(pid_b, b1.entry_id)); // 已删除: 无操作
+    CHECK(playlists.at(1)->track_count() == 1u);
+    CHECK(playlists.at(1)->find_track_by_id(b1.entry_id) == nullptr);
+    CHECK(playlists.at(0)->track_count() == 2u);
+    CHECK(playlists.at(0)->find_track_by_id(a1.entry_id) != nullptr);
+    CHECK(pm.get_current_playlist_id() == pid_a);
+    CHECK(pm.get_current_track_id() == a1.entry_id);
+    CHECK(vm->rowCount(QModelIndex()) == 2);
+    CHECK(resets == 0);
+
+    // 清理非当前列表 B 的缺失条目: 只影响 B
+    CHECK(pm.remove_missing_tracks(pid_b) == 1);
+    CHECK(playlists.at(1)->track_count() == 0u);
+    CHECK(playlists.at(0)->track_count() == 2u);
+    CHECK(pm.get_current_playlist_id() == pid_a);
+    CHECK(pm.get_current_track_id() == a1.entry_id);
+    CHECK(vm->rowCount(QModelIndex()) == 2);
+    CHECK(resets == 0);
+
+    // 当前列表 A 仍可按显式 pid 删除, 且当前曲目被清空
+    CHECK(pm.remove_track(pid_a, a1.entry_id));
+    CHECK(playlists.at(0)->track_count() == 1u);
+    CHECK(pm.get_current_track_id().is_null());
+    CHECK(vm->rowCount(QModelIndex()) == 1);
+    CHECK(resets == 0);
+    CHECK(playlists.at(0)->find_track_by_id(a2.entry_id) != nullptr);
+}
+
 TEST_CASE("PlaylistManager: 保存不存在的列表不崩溃", "[playlist]")
 {
     PlaylistManager pm(nullptr, playlist_cache_dir(QStringLiteral("save_missing")));

@@ -241,38 +241,60 @@ int PlaylistManager::remove_tracks(const PlaylistId& pid, const QVector<EntryId>
     return removed;
 }
 
+bool PlaylistManager::remove_track(const PlaylistId& pid, const EntryId& tid)
+{
+    if (pid.is_null() || tid.is_null()) {
+        return false;
+    }
+    return remove_tracks(pid, {tid}) > 0;
+}
+
 void PlaylistManager::remove_track(const EntryId& tid)
 {
     if (tid.is_null() || !context_) {
         return;
     }
-    remove_tracks(context_->get_playlist_id(), {tid});
+    remove_track(context_->get_playlist_id(), tid);
+}
+
+int PlaylistManager::remove_missing_tracks(const PlaylistId& pid)
+{
+    if (pid.is_null() || !repo_) {
+        return 0;
+    }
+    auto playlist = repo_->find_playlist_by_id(pid);
+    if (!playlist) {
+        return 0;
+    }
+    QVector<EntryId> removed_ids;
+    const int removed = playlist->remove_missing_tracks(&removed_ids);
+    if (removed == 0) {
+        return 0;
+    }
+    repo_->save_list_to_cache(playlist);
+
+    // 仅当前列表需要同步上下文与视图; 其他列表的内容变化不触碰当前视图
+    if (context_ && context_->get_playlist_id() == pid) {
+        // 行级移除: 不重建视图 → 滚动位置与展开状态保持
+        if (view_ && !removed_ids.isEmpty()) {
+            view_->remove_tracks_by_ids(removed_ids);
+        }
+        // 当前播放被清理 → 清空播放上下文
+        if (removed_ids.contains(context_->get_play_track_id())) {
+            context_->set_play_track(EntryId());
+        }
+    }
+
+    emit sgn_playlist_content_changed(pid);
+    return removed;
 }
 
 void PlaylistManager::remove_missing_tracks()
 {
-    const PlaylistId pid = context_ ? context_->get_playlist_id() : PlaylistId();
-    auto playlist        = repo_->find_playlist_by_id(pid);
-    if (!playlist) {
+    if (!context_) {
         return;
     }
-    QVector<EntryId> removed_ids;
-    if (playlist->remove_missing_tracks(&removed_ids) == 0) {
-        return;
-    }
-    repo_->save_list_to_cache(playlist);
-
-    // 行级移除: 不重建视图 → 滚动位置与展开状态保持
-    if (view_ && !removed_ids.isEmpty()) {
-        view_->remove_tracks_by_ids(removed_ids);
-    }
-
-    // 当前播放被清理 → 清空播放上下文
-    if (removed_ids.contains(context_->get_play_track_id())) {
-        context_->set_play_track(EntryId());
-    }
-
-    emit sgn_playlist_content_changed(pid);
+    (void)remove_missing_tracks(context_->get_playlist_id());
 }
 
 void PlaylistManager::set_library_manager(LibraryManager* lib)

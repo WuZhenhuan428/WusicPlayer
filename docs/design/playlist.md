@@ -185,6 +185,7 @@ PlaylistManager::on_library_changed
 - 列表集合变化(新建/导入/复制/删除/改名/重排)发 `sgn_playlist_set_changed`，只驱动播放列表树就地同步；
   列表条目变化发 `sgn_playlist_content_changed(pid)`，由 `PlaylistViewModel` 按当前 pid 过滤后重建。
 - 列表集合的增删/重排必须同步更新 `playlists.index`；索引缺失或损坏时只退回磁盘顺序，不得影响列表本身的加载。
+- 条目删除/缺失清理接口必须显式接收目标 `PlaylistId`，不隐式绑定当前列表；当前列表只在删除完成后按需同步播放上下文与视图。
 
 ## 7. 已知限制与后续方向
 

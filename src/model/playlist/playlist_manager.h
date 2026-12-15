@@ -65,7 +65,13 @@ public slots:
                                               const PlaylistId& dst_pid) const;
     // 批量从指定列表移除条目: 单次重建索引/删除请求/通知; 返回实际移除数
     int remove_tracks(const PlaylistId& pid, const QVector<EntryId>& tids);
+    // 从指定列表移除单条; 返回是否实际移除
+    bool remove_track(const PlaylistId& pid, const EntryId& tid);
+    // 从当前列表移除单条(便捷重载)
     void remove_track(const EntryId& tid);
+    // 清理指定列表中的缺失条目; 返回实际移除数
+    int remove_missing_tracks(const PlaylistId& pid);
+    // 清理当前列表中的缺失条目(便捷重载)
     void remove_missing_tracks();
 
     // 全局默认解析策略(设置面板配置;持久化由 PlaylistController 负责)
