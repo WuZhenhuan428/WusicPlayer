@@ -69,7 +69,7 @@ signals:
     // 把库曲目复制到目标播放列表(右键"Add to Playlist")
     void sgn_add_tracks_to_playlist(PlaylistId dst_pid, QVector<TrackId> track_ids);
     // 右键菜单: 刷新媒体库
-    void sdn_refresh_library_requested();
+    void sgn_refresh_library_requested();
     // 配置按钮:跳转设置面板 "Media Library" 页
     void sgn_open_library_settings_requested();
 

@@ -128,80 +128,105 @@
         <translation>（跳过 %1 个无法识别的文件）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="319"/>
+        <location filename="../src/app_controller.cpp" line="317"/>
         <source>Failed to write tags: %1 (%2)</source>
         <translation>写入标签失败：%1（%2）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="412"/>
+        <location filename="../src/app_controller.cpp" line="410"/>
         <source>Sort Rule Error</source>
         <translation>分组规则错误</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="542"/>
+        <location filename="../src/app_controller.cpp" line="540"/>
         <source>PAUSE</source>
         <translation>暂停播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="545"/>
+        <location filename="../src/app_controller.cpp" line="543"/>
         <source>PLAYING</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="548"/>
+        <location filename="../src/app_controller.cpp" line="546"/>
         <source>STOP</source>
         <translation>停止播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="562"/>
-        <location filename="../src/app_controller.cpp" line="569"/>
+        <location filename="../src/app_controller.cpp" line="560"/>
+        <location filename="../src/app_controller.cpp" line="567"/>
         <source>track(s)</source>
         <translation>音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="563"/>
-        <location filename="../src/app_controller.cpp" line="570"/>
+        <location filename="../src/app_controller.cpp" line="561"/>
+        <location filename="../src/app_controller.cpp" line="568"/>
         <source>0 track</source>
         <translation>0 音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="619"/>
+        <location filename="../src/app_controller.cpp" line="617"/>
         <source>Play/Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="621"/>
+        <location filename="../src/app_controller.cpp" line="619"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="623"/>
+        <location filename="../src/app_controller.cpp" line="621"/>
         <source>Mute</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="625"/>
+        <location filename="../src/app_controller.cpp" line="623"/>
         <source>Next</source>
         <translation>下一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="627"/>
+        <location filename="../src/app_controller.cpp" line="625"/>
         <source>Previous</source>
         <translation>上一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="629"/>
+        <location filename="../src/app_controller.cpp" line="627"/>
         <source>Show/Hide</source>
         <translation>显示/隐藏</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="631"/>
+        <location filename="../src/app_controller.cpp" line="629"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
 </context>
 <context>
     <name>ControlBar</name>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="76"/>
+        <source>In order</source>
+        <translation>顺序播放</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="77"/>
+        <source>Loop</source>
+        <translation>循环播放</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="78"/>
+        <source>Shuffle</source>
+        <translation>随机播放</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="79"/>
+        <source>Out of order by track</source>
+        <translation>乱序（音轨）</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="80"/>
+        <source>Out of order by group</source>
+        <translation>乱序（分组）</translation>
+    </message>
     <message>
         <location filename="../src/view/control_bar/control_bar.cpp" line="268"/>
         <source>Follow System Device</source>

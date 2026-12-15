@@ -73,11 +73,11 @@ ControlBar::ControlBar(QWidget* parent) : QWidget(parent)
     btn_mute_->setFlat(true);
 
     menu_mode_              = new QMenu(this);
-    act_in_order_           = new QAction("In order", menu_mode_);
-    act_loop_               = new QAction("Loop", menu_mode_);
-    act_shuffle_            = new QAction("Shuffle", menu_mode_);
-    act_out_of_order_track_ = new QAction("Out of order by track", menu_mode_);
-    act_out_of_order_group_ = new QAction("Out of order by group", menu_mode_);
+    act_in_order_           = new QAction(tr("In order"), menu_mode_);
+    act_loop_               = new QAction(tr("Loop"), menu_mode_);
+    act_shuffle_            = new QAction(tr("Shuffle"), menu_mode_);
+    act_out_of_order_track_ = new QAction(tr("Out of order by track"), menu_mode_);
+    act_out_of_order_group_ = new QAction(tr("Out of order by group"), menu_mode_);
 
     act_group_              = new QActionGroup(this);
     act_group_->setExclusive(true);

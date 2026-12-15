@@ -360,7 +360,7 @@ void LibraryBrowserWidget::call_tree_context_menu(const QPoint& pos)
             }
         });
         connect(act_refresh, &QAction::triggered, this,
-                &LibraryBrowserWidget::sdn_refresh_library_requested);
+                &LibraryBrowserWidget::sgn_refresh_library_requested);
 
         // Add to Playlist 子菜单(替换占位项)
         if (playlist_provider_) {

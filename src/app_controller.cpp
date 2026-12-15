@@ -260,7 +260,7 @@ void AppController::initialize_core_connections()
             [this](const PlaylistId& dst_pid, const QVector<TrackId>& track_ids) {
                 playlist_controller_->add_library_tracks(dst_pid, track_ids);
             });
-    connect(library_browser, &LibraryBrowserWidget::sdn_refresh_library_requested, this,
+    connect(library_browser, &LibraryBrowserWidget::sgn_refresh_library_requested, this,
             [this]() { library_manager_->start_scan(); });
     // 媒体库拖入播放列表树 → 添加到对应列表;拖入歌曲表 → 添加到当前列表
     connect(main_window_->playlist_tree_widget(), &PlaylistTreeWidget::sgn_library_tracks_dropped,
