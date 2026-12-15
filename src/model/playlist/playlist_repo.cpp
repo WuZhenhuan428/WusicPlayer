@@ -27,6 +27,23 @@ namespace
 Logger* logger                  = LoggerManager::file_logger("playlist_repo", {"console", "gui"});
 
 constexpr char kIndexFileName[] = "playlists.index";
+
+QString unique_list_name(const QVector<std::shared_ptr<Playlist>>& lists, const QString& base_name)
+{
+    auto name_exists = [&lists](const QString& name) {
+        return std::ranges::any_of(
+            lists, [&name](const auto& playlist) { return playlist && playlist->name() == name; });
+    };
+    if (!name_exists(base_name)) {
+        return base_name;
+    }
+    for (int suffix = 1;; ++suffix) {
+        QString candidate = QStringLiteral("%1 (%2)").arg(base_name).arg(suffix);
+        if (!name_exists(candidate)) {
+            return candidate;
+        }
+    }
+}
 } // namespace
 
 static QJsonObject meta_to_json(const TrackMetaData& meta)
@@ -444,8 +461,8 @@ PlaylistId PlaylistRepo::create_list()
     PlaylistId new_id = PlaylistId::create_uuid();
     auto new_playlist = std::make_shared<Playlist>();
     new_playlist->new_uuid(new_id);
-    QString default_name = QString("New playlist %1").arg(list_.size() + 1);
-    new_playlist->set_playlist_name(default_name);
+    const QString base_name = QStringLiteral("New playlist %1").arg(list_.size() + 1);
+    new_playlist->set_playlist_name(unique_list_name(list_, base_name));
     list_.push_back(new_playlist);
 
     save_list_to_cache(new_playlist);
@@ -744,6 +761,7 @@ void PlaylistRepo::copy_list(const PlaylistId& src_uuid)
     // deep-copy
     auto new_playlist = std::make_shared<Playlist>(*src);
     new_playlist->new_uuid();
+    new_playlist->set_playlist_name(unique_list_name(list_, src->name()));
     list_.push_back(new_playlist);
 
     save_list_to_cache(new_playlist);

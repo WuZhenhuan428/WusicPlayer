@@ -20,7 +20,7 @@ QString context_text_at(const QModelIndex& index)
     if (!index.isValid()) {
         return {};
     }
-    const QString text = index.data(Qt::DisplayRole).toString();
+    QString text = index.data(Qt::DisplayRole).toString();
     if (!text.isEmpty() || index.column() == 0) {
         return text;
     }

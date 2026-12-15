@@ -394,6 +394,52 @@ TEST_CASE("PlaylistRepo: 列表索引缺失或含已删 id 时不丢失列表", 
     }
 }
 
+TEST_CASE("PlaylistRepo: 新建列表默认名重名时追加序号后缀", "[playlist][repo]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_default_name"));
+    PlaylistRepo repo(nullptr, cache_dir);
+    const PlaylistId pid_a = repo.create_list();
+    const PlaylistId pid_b = repo.create_list();
+    const PlaylistId pid_c = repo.create_list();
+    REQUIRE(!pid_a.is_null());
+    REQUIRE(!pid_b.is_null());
+    REQUIRE(!pid_c.is_null());
+
+    // 删除中间列表后新建: 候选默认名已存在, 追加 " (1)" 后缀
+    repo.remove_list(pid_b);
+    const PlaylistId pid_d = repo.create_list();
+    auto playlist_d        = repo.find_playlist_by_id(pid_d);
+    REQUIRE(playlist_d != nullptr);
+    CHECK(playlist_d->name() == QStringLiteral("New playlist 3 (1)"));
+
+    QSet<QString> names;
+    for (const auto& playlist : repo.get_lists()) {
+        REQUIRE(playlist != nullptr);
+        names.insert(playlist->name());
+    }
+    CHECK(names.size() == repo.get_lists().size());
+}
+
+TEST_CASE("PlaylistRepo: 复制列表重名时追加序号后缀", "[playlist][repo]")
+{
+    const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_copy_name"));
+    PlaylistRepo repo(nullptr, cache_dir);
+    const PlaylistId pid = repo.create_list();
+    repo.rename_list(pid, QStringLiteral("Chill"));
+    repo.copy_list(pid);
+    repo.copy_list(pid);
+
+    QVector<QString> names;
+    for (const auto& playlist : repo.get_lists()) {
+        REQUIRE(playlist != nullptr);
+        names.push_back(playlist->name());
+    }
+    CHECK(names.size() == 3);
+    CHECK(names.contains(QStringLiteral("Chill")));
+    CHECK(names.contains(QStringLiteral("Chill (1)")));
+    CHECK(names.contains(QStringLiteral("Chill (2)")));
+}
+
 TEST_CASE("PlaylistRepo: 缓存原子写入, 残留临时文件不影响加载", "[playlist][repo]")
 {
     const QString cache_dir = playlist_cache_dir(QStringLiteral("repo_atomic"));
