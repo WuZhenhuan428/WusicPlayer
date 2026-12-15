@@ -1,14 +1,12 @@
 #include "controller/playlist_controller.h"
 
+#include "controller/playlist_interaction.h"
+#include "controller/qt_playlist_interaction.h"
 #include "core/command/command_registry.h"
 #include "core/command/command_spec.h"
 
-#include <QFileDialog>
-#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QLineEdit>
-#include <QMessageBox>
 #include <QPointer>
 #include <QStringList>
 
@@ -73,8 +71,10 @@ PlaylistId check_id(const PlaylistManager* manager, const PlaylistId& pid)
 
 PlaylistController::PlaylistController(PlaylistManager* manager, QWidget* dialog_parent,
                                        QObject* parent) :
-    QObject(parent), manager_(manager), dialog_parent_(dialog_parent)
+    QObject(parent), manager_(manager),
+    default_interaction_(std::make_unique<QtPlaylistInteraction>(dialog_parent))
 {
+    interaction_ = default_interaction_.get();
     if (!manager_) {
         return;
     }
@@ -91,6 +91,13 @@ PlaylistController::PlaylistController(PlaylistManager* manager, QWidget* dialog
             &PlaylistController::sgn_play_mode_changed);
 }
 
+PlaylistController::~PlaylistController() = default;
+
+void PlaylistController::set_interaction(PlaylistInteraction* interaction)
+{
+    interaction_ = interaction != nullptr ? interaction : default_interaction_.get();
+}
+
 void PlaylistController::import_files(const PlaylistId& pid)
 {
     if (!manager_) {
@@ -100,9 +107,8 @@ void PlaylistController::import_files(const PlaylistId& pid)
     PlaylistId target_id    = check_id(manager_, pid);
     // 单文件默认仅外部文件;策略可配置/询问
     const AddFilePolicy eff = resolve_policy(AddFilePolicy::KeepExternal);
-    QStringList files       = QFileDialog::getOpenFileNames(
-        dialog_parent_, tr("Open Audio Files"), QString(),
-        tr("Audio Files (*.mp3 *.wav *.flac *.ogg *.m4a);;All Files (*)"));
+    const QStringList files = interaction_->pick_open_files(
+        tr("Open Audio Files"), tr("Audio Files (*.mp3 *.wav *.flac *.ogg *.m4a);;All Files (*)"));
     if (!files.isEmpty()) {
         for (const auto& file : files) {
             manager_->add_track(target_id, file, eff);
@@ -119,9 +125,7 @@ void PlaylistController::import_dir(const PlaylistId& pid)
     PlaylistId target_id    = check_id(manager_, pid);
     // 文件夹默认同步入库(注册库根目录);策略可配置/询问
     const AddFilePolicy eff = resolve_policy(AddFilePolicy::ImportToLibrary);
-    QString dir = QFileDialog::getExistingDirectory(dialog_parent_, tr("Open Directory"), QString(),
-                                                    QFileDialog::ShowDirsOnly |
-                                                        QFileDialog::DontResolveSymlinks);
+    const QString dir       = interaction_->pick_directory(tr("Open Directory"));
     if (!dir.isEmpty()) {
         manager_->add_folder(target_id, dir, eff);
     }
@@ -150,18 +154,11 @@ AddFilePolicy PlaylistController::resolve_policy(AddFilePolicy by_operation_defa
     case AddFilePolicy::KeepExternal:
         return cfg;
     case AddFilePolicy::AlwaysAsk: {
-        const auto btn = QMessageBox::question(
-            dialog_parent_, tr("Add to Library"),
+        const auto picked = interaction_->ask_add_policy(
+            tr("Add to Library"),
             tr("File is not in the music library.\nAdd to library (library reference), or keep "
-               "as external file?"),
-            QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::Yes);
-        if (btn == QMessageBox::Yes) {
-            return AddFilePolicy::ImportToLibrary;
-        }
-        if (btn == QMessageBox::No) {
-            return AddFilePolicy::KeepExternal;
-        }
-        return by_operation_default; // Cancel:按操作类型默认
+               "as external file?"));
+        return picked.value_or(by_operation_default); // Cancel:按操作类型默认
     }
     default: // by_operation
         return by_operation_default;
@@ -176,21 +173,25 @@ void PlaylistController::create_new_playlist()
     manager_->create_playlist();
 }
 
-void PlaylistController::load_playlist()
+bool PlaylistController::load_playlist(bool group_by_album)
 {
     if (!manager_) {
-        return;
+        return false;
     }
 
-    QString path = QFileDialog::getOpenFileName(dialog_parent_, tr("Open Playlist File"), QString(),
-                                                tr("WusicPlayer playlist (*.wcpl)"));
-    if (!path.isEmpty()) {
-        manager_->load_playlist(path);
+    const QString path =
+        interaction_->pick_open_file(tr("Open Playlist File"), tr("WusicPlayer playlist (*.wcpl)"));
+    if (path.isEmpty()) {
+        return false;
+    }
+    manager_->load_playlist(path);
 
+    if (group_by_album) {
         SortRule rule;
         rule.type = SortType::Album;
-        manager_->get_view_model()->set_single_grouping(rule);
+        set_group_rules({rule});
     }
+    return true;
 }
 
 void PlaylistController::rename_playlist(const PlaylistId& id)
@@ -203,13 +204,10 @@ void PlaylistController::rename_playlist(const PlaylistId& id)
     if (target_id.is_null()) {
         return;
     }
-    QString old_name = manager_->get_playlist_by_id(target_id);
-
-    bool ok          = false;
-    QString new_name = QInputDialog::getText(dialog_parent_, tr("Rename Playlist"), tr("New name:"),
-                                             QLineEdit::Normal, old_name, &ok);
-    if (ok && !new_name.isEmpty()) {
-        manager_->rename_playlist(target_id, new_name);
+    const QString old_name = manager_->get_playlist_by_id(target_id);
+    const auto new_name = interaction_->ask_text(tr("Rename Playlist"), tr("New name:"), old_name);
+    if (new_name.has_value() && !new_name->isEmpty()) {
+        manager_->rename_playlist(target_id, *new_name);
     }
 }
 
@@ -236,11 +234,8 @@ void PlaylistController::remove_playlist(const PlaylistId& id)
         return;
     }
 
-    auto btn = QMessageBox::question(dialog_parent_, tr("Confirm Remove"),
-                                     tr("Do you really want to remove this playlist?"),
-                                     QMessageBox::Yes | QMessageBox::No);
-
-    if (btn == QMessageBox::Yes) {
+    if (interaction_->confirm(tr("Confirm Remove"),
+                              tr("Do you really want to remove this playlist?"))) {
         manager_->remove_playlist(target_id);
     }
 }
@@ -256,21 +251,15 @@ void PlaylistController::save_playlist(const PlaylistId& id)
         return;
     }
     if (!find_playlist_by_id(target_id)) {
-        QMessageBox::warning(dialog_parent_, tr("Save Playlist"),
-                             tr("The playlist no longer exists."));
+        interaction_->warn(tr("Save Playlist"), tr("The playlist no longer exists."));
         return;
     }
 
-    QFileDialog dialog(dialog_parent_);
-    dialog.setWindowTitle(tr("Save playlist file"));
-    dialog.setAcceptMode(QFileDialog::AcceptSave);
-    dialog.setNameFilters(QStringList() << tr("WusicPlayer playlist (*.wcpl)"));
-
-    if (!dialog.exec()) {
+    QString filename =
+        interaction_->pick_save_file(tr("Save playlist file"), tr("WusicPlayer playlist (*.wcpl)"));
+    if (filename.isEmpty()) {
         return;
     }
-
-    QString filename = dialog.selectedFiles().first();
     if (!filename.endsWith(".wcpl", Qt::CaseInsensitive)) {
         filename += ".wcpl";
     }
@@ -297,11 +286,8 @@ void PlaylistController::remove_track(const PlaylistId& pid, const EntryId& id)
         return;
     }
 
-    auto btn = QMessageBox::question(dialog_parent_, tr("Confirm Remove"),
-                                     tr("Do you really want to remove this track?"),
-                                     QMessageBox::Yes | QMessageBox::No);
-
-    if (btn == QMessageBox::Yes) {
+    if (interaction_->confirm(tr("Confirm Remove"),
+                              tr("Do you really want to remove this track?"))) {
         manager_->remove_track(pid, id);
     }
 }
@@ -645,7 +631,7 @@ void PlaylistController::bind_commands(wusic::commands::CommandRegistry& registr
     });
     registry.bind_handler(QStringLiteral("playlist.load"), [self]() {
         if (self) {
-            self->load_playlist();
+            (void)self->load_playlist(true);
         }
     });
 }

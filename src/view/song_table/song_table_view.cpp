@@ -1,8 +1,8 @@
 #include "view/song_table/song_table_view.h"
 
-#include "model/playlist/playlist_view_model.h"
 #include "view/common/view_menus.h"
 
+#include <QAbstractItemModel>
 #include <QDesktopServices>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -195,44 +195,44 @@ void SongTableView::call_song_context_menu(const QPoint& pos)
     if (!clicked.isValid()) {
         return;
     }
-    QModelIndex index = clicked.sibling(clicked.row(), 0);
+    const QModelIndex index   = clicked.sibling(clicked.row(), 0);
 
-    auto* model       = qobject_cast<PlaylistViewModel*>(tree_view_->model());
+    QAbstractItemModel* model = tree_view_->model();
     if (!model) {
         return;
     }
 
     // 组节点(有子节点):仅提供"复制"(复制组标题),不提供曲目操作
-    auto* first_node = static_cast<Node*>(index.internalPointer());
-    if (first_node == nullptr) {
-        return;
-    }
-    if (first_node->id.is_null()) {
+    if (model->data(index, wusic::kPlaylistIsGroupRole).toBool()) {
         QMenu group_menu(this);
         view_menus::add_copy_action(&group_menu, clicked, this);
         group_menu.exec(tree_view_->viewport()->mapToGlobal(pos));
         return;
     }
 
-    // 收集选中曲目(过滤组节点:Node::id 为空即组节点)
+    auto entry_id_at = [model](const QModelIndex& idx) -> EntryId {
+        return EntryId::from_string(model->data(idx, wusic::kPlaylistEntryIdRole).toString());
+    };
+
+    // 收集选中曲目(组节点没有 EntryId, 会被过滤)
     QVector<EntryId> selected;
     const auto rows = tree_view_->selectionModel() ? tree_view_->selectionModel()->selectedRows(0)
                                                    : QModelIndexList{};
     if (rows.contains(index)) {
         for (const QModelIndex& idx : rows) {
-            auto* node = static_cast<Node*>(idx.internalPointer());
-            if (node && !node->id.is_null()) {
-                selected.push_back(node->id);
+            const EntryId eid = entry_id_at(idx);
+            if (!eid.is_null()) {
+                selected.push_back(eid);
             }
         }
     }
     // 右键不在当前多选集合内 → 按单选处理(只对右键所在行)
     if (selected.isEmpty()) {
-        auto* node = static_cast<Node*>(index.internalPointer());
-        if (!node || node->id.is_null()) {
+        const EntryId eid = entry_id_at(index);
+        if (eid.is_null()) {
             return; // 组节点上右键:不提供曲目操作
         }
-        selected.push_back(node->id);
+        selected.push_back(eid);
     }
 
     QMenu menu(this);
@@ -242,8 +242,8 @@ void SongTableView::call_song_context_menu(const QPoint& pos)
 
     if (selected.size() == 1) {
         // ---- 单选菜单:保持现有功能 + Add to Playlist ----
-        auto* node                  = static_cast<Node*>(index.internalPointer());
-        const TrackMetaData meta    = node ? node->meta : TrackMetaData{};
+        const TrackMetaData meta =
+            model->data(index, wusic::kPlaylistMetaRole).value<TrackMetaData>();
         const QString path          = meta.filepath;
         const EntryId tid           = selected.first();
 

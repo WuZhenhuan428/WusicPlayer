@@ -51,7 +51,8 @@
 - `Playlist` —— 条目容器: 增删查、元数据更新、缺失标记、外部条目升级为库引用、库身份合并。持有 `EntryId → 下标` 索引。
 - `PlaylistRepo` —— 列表集合的持久化与文件读写: 每个列表一个 `.wcpl` 文件，列表顺序记录在 `playlists.index`；负责缓存的异步加载。
 - `PlaylistManager` —— 门面: 把上下文、仓库、视图模型串起来；承担跨列表操作(复制条目、合并身份)与库变更同步。
-- `PlaylistViewModel` —— 表格/树模型: 布局计算(可异步)、播放顺序快照、列定义、拖拽 mime、行级更新。
+- `PlaylistViewModel` —— 表格/树模型: 布局计算(可异步)、播放顺序快照、列定义、拖拽 mime、行级更新；
+  通过语义 role(是否分组 / EntryId / 元数据快照)对外暴露节点信息，视图不依赖内部 `Node` 结构。
 - `PlaylistLayoutBuilder` —— 纯计算: 分组规则/排序规则/DSL → 树 + 播放顺序。
 - `PlaylistContext` + `playlist_navigator` —— 会话状态与上/下一首的纯函数(按播放模式)。
 - `PlaylistController` —— 面向界面的编排: 交互策略(确认弹窗、文件对话框)、配置读写、命令声明。

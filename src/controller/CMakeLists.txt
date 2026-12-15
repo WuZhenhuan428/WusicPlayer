@@ -4,6 +4,9 @@ add_library(wusic_controller STATIC
 
     playlist_controller.h
     playlist_controller.cpp
+    playlist_interaction.h
+    qt_playlist_interaction.h
+    qt_playlist_interaction.cpp
 
     search_backend/i_search_backend.h
     search_backend/library_search_backend.h

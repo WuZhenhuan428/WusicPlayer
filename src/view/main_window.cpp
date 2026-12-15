@@ -94,8 +94,10 @@ void MainWindow::init_menu_connections()
             [this]() { playlist_controller_->import_files(); });
     connect(act_new_playlist_, &QAction::triggered, this,
             &MainWindow::sgn_create_playlist_requested);
-    connect(act_load_playlist_, &QAction::triggered, this,
-            [this]() { playlist_controller_->load_playlist(); });
+    connect(act_load_playlist_, &QAction::triggered, this, [this]() {
+        // 加载后按专辑分组由调用点显式决定
+        playlist_controller_->load_playlist(true);
+    });
 
     connect(act_exit_, &QAction::triggered, this, &MainWindow::quit_application);
     connect(act_about_, &QAction::triggered, this,

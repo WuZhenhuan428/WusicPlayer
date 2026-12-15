@@ -8,7 +8,11 @@
 #include <QObject>
 #include <QVector>
 
+#include <memory>
+
 class QJsonObject;
+class PlaylistInteraction;
+class QtPlaylistInteraction;
 
 class PlaylistController : public QObject,
                            public IConfigurable,
@@ -18,12 +22,22 @@ class PlaylistController : public QObject,
 public:
     explicit PlaylistController(PlaylistManager* manager, QWidget* dialog_parent = nullptr,
                                 QObject* parent = nullptr);
+    ~PlaylistController() override;
+
+    PlaylistController(const PlaylistController& copy)            = delete;
+    PlaylistController& operator=(const PlaylistController& copy) = delete;
+    PlaylistController(PlaylistController&& move)                 = delete;
+    PlaylistController& operator=(PlaylistController&& move)      = delete;
+
+    /// 注入交互策略(测试用桩); 非拥有; 传 nullptr 恢复默认 Qt 对话框实现
+    void set_interaction(PlaylistInteraction* interaction);
 
     void import_files(const PlaylistId& pid = PlaylistId());
     void import_dir(const PlaylistId& pid = PlaylistId());
 
     void create_new_playlist();
-    void load_playlist();
+    // 弹窗加载 .wcpl; group_by_album=true 时加载后显式切换为按专辑分组(由调用点决定)
+    bool load_playlist(bool group_by_album = false);
     // 弹窗重命名(保留)
     void rename_playlist(const PlaylistId& id = PlaylistId());
     // 直接改名(内联编辑提交)
@@ -119,7 +133,8 @@ private:
 
 private:
     PlaylistManager* manager_ = nullptr;
-    QWidget* dialog_parent_   = nullptr;
+    std::unique_ptr<QtPlaylistInteraction> default_interaction_;
+    PlaylistInteraction* interaction_ = nullptr;
     PlaylistId last_playlist_id_;
     EntryId last_track_id_;
 };

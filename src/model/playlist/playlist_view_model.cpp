@@ -515,6 +515,17 @@ QVariant PlaylistViewModel::data(const QModelIndex& index, int role) const
     Node* node    = static_cast<Node*>(index.internalPointer());
     bool is_group = node->id.is_null();
 
+    // 对外语义 role: 视图只依赖这些值, 不直接读取 Node 内部字段
+    if (role == wusic::kPlaylistIsGroupRole) {
+        return is_group;
+    }
+    if (role == wusic::kPlaylistEntryIdRole) {
+        return is_group ? QString() : node->id.to_string_without_brace();
+    }
+    if (role == wusic::kPlaylistMetaRole) {
+        return is_group ? QVariant() : QVariant::fromValue(node->meta);
+    }
+
     if (role == Qt::TextAlignmentRole && is_group) {
         return static_cast<int>(Qt::AlignLeft | Qt::AlignVCenter);
     }
@@ -711,7 +722,7 @@ QModelIndex PlaylistViewModel::index_of_node(const Node* node) const
     }
     QModelIndex idx;
     for (const Node* n : chain) {
-        const int row = static_cast<int>(n->parent->children.indexOf(const_cast<Node*>(n)));
+        const int row = static_cast<int>(n->parent->children.indexOf(n));
         if (row < 0) {
             return {};
         }

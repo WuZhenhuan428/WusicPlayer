@@ -63,6 +63,15 @@ foreach(test_name
     target_link_libraries(${test_name} PRIVATE wusic_model)
 endforeach()
 
+# ---- controller ----
+wusic_add_test(test_playlist_controller controller/playlist_controller.cpp)
+target_link_libraries(test_playlist_controller PRIVATE
+    wusic_model
+    wusic_controller
+    wusic_service
+    wusic_view
+)
+
 # ---- playback_queue ----
 wusic_add_test(test_playback_queue_service playback_queue/playback_queue_service.cpp)
 target_link_libraries(test_playback_queue_service PRIVATE wusic_model)

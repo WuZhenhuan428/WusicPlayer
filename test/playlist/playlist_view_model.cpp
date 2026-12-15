@@ -109,7 +109,18 @@ TEST_CASE("PlaylistViewModel: 行级移除不重置模型", "[playlist][view_mod
 
     const QModelIndex group_idx = vm.index(0, 0);
     CHECK(vm.rowCount(group_idx) == 1);
-    CHECK(vm.track_at(vm.index(0, 0, group_idx)) == id_b);
+    const QModelIndex leaf_idx = vm.index(0, 0, group_idx);
+    CHECK(vm.track_at(leaf_idx) == id_b);
+
+    // 对外语义 role: 视图不依赖 Node 内部结构
+    CHECK(vm.data(group_idx, wusic::kPlaylistIsGroupRole).toBool());
+    CHECK(vm.data(group_idx, wusic::kPlaylistEntryIdRole).toString().isEmpty());
+    CHECK(!vm.data(group_idx, wusic::kPlaylistMetaRole).isValid());
+    CHECK(!vm.data(leaf_idx, wusic::kPlaylistIsGroupRole).toBool());
+    CHECK(vm.data(leaf_idx, wusic::kPlaylistEntryIdRole).toString() ==
+          id_b.to_string_without_brace());
+    CHECK(vm.data(leaf_idx, wusic::kPlaylistMetaRole).value<TrackMetaData>().title ==
+          QStringLiteral("B"));
 
     // ---- 3) 不存在的条目: 无副作用 ----
     vm.remove_tracks_by_ids({EntryId::create_uuid()});

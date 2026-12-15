@@ -76,7 +76,7 @@ struct TrackIdTag
 
 using EntryId    = Id<EntryIdTag>;    // 播放列表条目身份:播放列表内唯一
 using PlaylistId = Id<PlaylistIdTag>; // 播放列表身份
-using TrackId    = Id<TrackIdTag>;    // 库级曲目身份:首次入库时由库分配(阶段 2 落地)
+using TrackId    = Id<TrackIdTag>;    // 库级曲目身份:首次入库时由库分配
 
 template <typename Tag>
 inline size_t qHash(const Id<Tag>& id, size_t seed = 0) noexcept
@@ -94,6 +94,11 @@ namespace wusic
 inline constexpr char kLibraryTracksMime[]   = "application/x-wusic-library-tracks";
 // 拖拽 MIME 类型:播放列表条目拖拽(JSON: {src, ids:[EntryId]});列表→列表
 inline constexpr char kPlaylistEntriesMime[] = "application/x-wusic-playlist-entries";
+
+// 播放列表模型向视图暴露的语义 role: 视图不应依赖模型内部节点结构
+inline constexpr int kPlaylistIsGroupRole    = Qt::UserRole + 1; // bool: 是否分组节点
+inline constexpr int kPlaylistEntryIdRole = Qt::UserRole + 2; // QString: 条目 EntryId(组节点为空)
+inline constexpr int kPlaylistMetaRole    = Qt::UserRole + 3; // TrackMetaData: 条目元数据快照
 } // namespace wusic
 
 enum class SortType
@@ -174,6 +179,7 @@ struct TrackMetaData
     // 注意: 依赖上方所有标量字段的默认初始化, 否则比较结果不确定
     bool operator==(const TrackMetaData&) const = default;
 };
+Q_DECLARE_METATYPE(TrackMetaData)
 
 enum class TrackSource
 {
@@ -238,6 +244,8 @@ public:
     IColumnEditable()                                                     = default;
     IColumnEditable(const IColumnEditable&)                               = delete;
     IColumnEditable& operator=(const IColumnEditable&)                    = delete;
+    IColumnEditable(IColumnEditable&&)                                    = delete;
+    IColumnEditable& operator=(IColumnEditable&&)                         = delete;
     virtual ~IColumnEditable()                                            = default;
 
     [[nodiscard]] virtual const QVector<TableColumn>& get_columns() const = 0;
