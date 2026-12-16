@@ -1,26 +1,22 @@
 #pragma once
 
 #include "core/config_manager/i_configurable.h"
-#include "core/theme/theme_palette.h"
-#include <QMap>
+#include "core/theme/theme_types.h"
+
 #include <QObject>
+#include <QVector>
+
+#include <optional>
 
 class QStyle;
 class PluginManager;
 
 /// 主题管理器——单例，负责主题发现、切换和持久化。
-/// 支持三种来源：系统主题（QStyleFactory）、内置主题（编译进程序的调色板）、外部插件（.so/.dll）。
+/// 支持三种来源：QStyleFactory 样式键（含 QStylePlugin）、内建主题插件、外部主题插件。
 class ThemeManager : public QObject, public IConfigurable
 {
     Q_OBJECT
 public:
-    enum class Source
-    {
-        System,
-        Builtin,
-        External,
-    };
-
     static ThemeManager& instance();
 
     // ---- 扫描外部主题插件 ----
@@ -30,34 +26,22 @@ public:
     /// 本管理器只负责查询与应用。
     void set_plugin_manager(PluginManager* plugin_manager);
 
-    // ---- 查询可用主题列表 ----
-    [[nodiscard]] QStringList system_themes() const;   // QStyleFactory::keys()
-    [[nodiscard]] QStringList builtin_themes() const;  // 内建主题插件名称(register_builtin)
-    [[nodiscard]] QStringList external_themes() const; // 外部主题插件名称(.so 加载)
+    /// 所有可选主题的统一列表(顺序: Qt 样式 → 内建主题 → 外部主题插件)
+    [[nodiscard]] QVector<ThemeEntry> themes() const;
 
-    // ---- 主题元信息(来自插件描述/调色板) ----
-    [[nodiscard]] QString
-    theme_author(const QString& name) const;                     // 插件 author(无则 "WusicPlayer")
-    [[nodiscard]] bool theme_is_dark(const QString& name) const; // 插件调色板 isDark
-
-    // ---- 应用主题 ----
-    void apply_system_theme(const QString& key);    // "Fusion", "Windows" 等
-    void apply_builtin_theme(const QString& name);  // "Wusic Dark", "Wusic Light"
-    void apply_external_theme(const QString& name); // 按插件名称
+    /// 应用主题: 按 kind + id 统一分派; 成功返回 true 并更新当前主题
+    bool apply_theme(ThemeKind kind, const QString& id);
 
     // ---- 运行状态 ----
-    [[nodiscard]] Source current_source() const
+    [[nodiscard]] const ThemeEntry& current_entry() const
     {
-        return current_source_;
+        return current_entry_;
     }
     [[nodiscard]] QString current_theme_name() const
     {
-        return currentName_;
+        return current_entry_.name;
     }
-    [[nodiscard]] const ThemePalette*
-    current_palette() const; // 仅 Builtin/External 有效，System 返回 nullptr
-    [[nodiscard]] const ThemePalette*
-    palette_by_name(const QString& name) const; // 按名称查询内置/外部调色板
+    [[nodiscard]] const ThemePalette* current_palette() const;
     [[nodiscard]] QStyle* current_style() const
     {
         return current_style_;
@@ -90,15 +74,20 @@ signals:
 
 private:
     ThemeManager();
-    void set_current(Source source, const QString& name, QStyle* style);
 
-    // 内置调色板注册表: name → ThemePalette
-    QMap<QString, ThemePalette> builtin_palettes_;
+    [[nodiscard]] std::optional<ThemeSpec> build_spec(ThemeKind kind, const QString& id) const;
+
     // 非拥有: 组合根注入的 PluginManager(主题插件统一登记处)
     PluginManager* plugin_manager_ = nullptr;
 
-    Source current_source_         = Source::System;
-    QString currentName_           = QStringLiteral("Fusion");
-    QStyle* current_style_         = nullptr;            // QApplication 拥有所有权（setStyle 后）
-    IconMode icon_mode_            = IconMode::IconAuto; // 默认跟随主题
+    ThemeEntry current_entry_{
+        ThemeKind::QtStyle,
+        QStringLiteral("Fusion"),
+        QStringLiteral("Fusion"),
+        QStringLiteral("Qt"),
+        false,
+    };
+    std::optional<ThemePalette> current_palette_;
+    QStyle* current_style_ = nullptr;            // QApplication 拥有所有权（setStyle 后）
+    IconMode icon_mode_    = IconMode::IconAuto; // 默认跟随主题
 };

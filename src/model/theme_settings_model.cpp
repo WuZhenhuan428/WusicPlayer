@@ -32,7 +32,15 @@ QVariant ThemeSettingsModel::data(const QModelIndex& index, int role) const
         case ColName:
             return e.name;
         case ColSource:
-            return e.source;
+            switch (e.kind) {
+            case ThemeKind::Builtin:
+                return tr("Builtin");
+            case ThemeKind::WusicThemePlugin:
+                return tr("External");
+            case ThemeKind::QtStyle:
+            default:
+                return tr("System");
+            }
         case ColAuthor:
             return e.author;
         case ColDark:
@@ -44,6 +52,9 @@ QVariant ThemeSettingsModel::data(const QModelIndex& index, int role) const
 
     if (role == RoleIsDark) {
         return e.is_dark;
+    }
+    if (role == RoleKind) {
+        return static_cast<int>(e.kind);
     }
     if (role == Qt::TextAlignmentRole) {
         return static_cast<int>(Qt::AlignLeft | Qt::AlignVCenter);

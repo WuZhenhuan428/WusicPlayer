@@ -14,40 +14,7 @@ ThemeService::ThemeService(QObject* parent) :
 
 void ThemeService::scan_themes()
 {
-    QVector<ThemeEntry> entries;
-    auto& tm = ThemeManager::instance();
-
-    // 系统主题（无法可靠检测明暗，统一标为 false）
-    for (const auto& key : tm.system_themes()) {
-        ThemeEntry e;
-        e.name    = key;
-        e.source  = QStringLiteral("System");
-        e.author  = QStringLiteral("Qt");
-        e.is_dark = false;
-        entries.append(e);
-    }
-
-    // 内置主题——内建主题插件(元信息来自插件描述)
-    for (const auto& name : tm.builtin_themes()) {
-        ThemeEntry e;
-        e.name    = name;
-        e.source  = QStringLiteral("Builtin");
-        e.author  = tm.theme_author(name);
-        e.is_dark = tm.theme_is_dark(name);
-        entries.append(e);
-    }
-
-    // 外部主题——外部插件(元信息来自插件描述)
-    for (const auto& name : tm.external_themes()) {
-        ThemeEntry e;
-        e.name    = name;
-        e.source  = QStringLiteral("External");
-        e.author  = tm.theme_author(name);
-        e.is_dark = tm.theme_is_dark(name);
-        entries.append(e);
-    }
-
-    model_->set_entries(entries);
+    model_->set_entries(ThemeManager::instance().themes());
 }
 
 void ThemeService::apply_theme(int row)
@@ -57,18 +24,10 @@ void ThemeService::apply_theme(int row)
         return;
     }
 
-    const auto& e = entries.at(row);
-    auto& tm      = ThemeManager::instance();
-
-    if (e.source == QStringLiteral("System")) {
-        tm.apply_system_theme(e.name);
-    } else if (e.source == QStringLiteral("Builtin")) {
-        tm.apply_builtin_theme(e.name);
-    } else if (e.source == QStringLiteral("External")) {
-        tm.apply_external_theme(e.name);
+    const auto& entry = entries.at(row);
+    if (ThemeManager::instance().apply_theme(entry.kind, entry.id)) {
+        emit sgn_current_theme_changed(entry.name);
     }
-
-    emit sgn_current_theme_changed(e.name);
 }
 
 ThemeSettingsModel* ThemeService::model() const

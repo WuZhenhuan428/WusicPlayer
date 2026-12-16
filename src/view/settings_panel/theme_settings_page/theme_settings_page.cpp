@@ -7,6 +7,8 @@
 #include <QFileDialog>
 #include <QHeaderView>
 
+#include <optional>
+
 ThemeSettingsPage::ThemeSettingsPage(ThemeService* service, QWidget* parent) :
     QWidget(parent), service_(service)
 {
@@ -144,21 +146,21 @@ void ThemeSettingsPage::on_source_filter_changed(int /*id*/)
         return;
     }
 
-    QString filter;
+    std::optional<ThemeKind> filter;
     if (rb_system_->isChecked()) {
-        filter = tr("System");
+        filter = ThemeKind::QtStyle;
     } else if (rb_builtin_->isChecked()) {
-        filter = tr("Builtin");
+        filter = ThemeKind::Builtin;
     } else if (rb_external_->isChecked()) {
-        filter = tr("External");
+        filter = ThemeKind::WusicThemePlugin;
     }
     // "All" 时 filter 为空，显示全部
 
     // 遍历模型行，隐藏不匹配的
     for (int r = 0; r < model->rowCount(); ++r) {
-        QModelIndex idx = model->index(r, ThemeSettingsModel::ColSource);
-        QString source  = model->data(idx).toString();
-        bool visible    = filter.isEmpty() || source == filter;
+        QModelIndex idx = model->index(r, ThemeSettingsModel::ColName);
+        const int kind  = model->data(idx, ThemeSettingsModel::RoleKind).toInt();
+        bool visible    = !filter.has_value() || kind == static_cast<int>(*filter);
         table_view_->setRowHidden(r, !visible);
     }
 }

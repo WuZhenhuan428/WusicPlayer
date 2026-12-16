@@ -6,15 +6,46 @@
 #include <QJsonObject>
 #include <QStyleFactory>
 
+#include "core/logger/logger_manager.h"
 #include "core/plugin_manager/plugin_manager.h"
 #include "plugin/i_theme_plugin.h"
-
-#include "core/logger/logger_manager.h"
 namespace
 {
 // NOLINTNEXTLINE
 Logger* logger = LoggerManager::file_logger("theme", {"console", "gui"});
+
+ThemeEntry make_plugin_entry(ThemeKind kind, IThemePlugin* plugin)
+{
+    const ThemePalette palette = plugin->create_palette();
+    ThemeEntry entry;
+    entry.kind    = kind;
+    entry.id      = plugin->id();
+    entry.name    = plugin->name();
+    entry.author  = plugin->author();
+    entry.is_dark = palette.is_dark;
+    return entry;
+}
+
+IThemePlugin* find_plugin(PluginManager* manager, ThemeKind kind, const QString& id)
+{
+    if (manager == nullptr) {
+        return nullptr;
+    }
+    QVector<IThemePlugin*> plugins;
+    if (kind == ThemeKind::Builtin) {
+        plugins = manager->builtin_plugins<IThemePlugin>();
+    } else if (kind == ThemeKind::WusicThemePlugin) {
+        plugins = manager->external_plugins<IThemePlugin>();
+    }
+    for (IThemePlugin* plugin : plugins) {
+        if (plugin != nullptr && plugin->id() == id) {
+            return plugin;
+        }
+    }
+    return nullptr;
+}
 } // namespace
+
 // ============================================================================
 // 单例
 // ============================================================================
@@ -49,153 +80,122 @@ void ThemeManager::scan_external_plugins(const QString& dir)
 // 查询可用主题列表
 // ============================================================================
 
-QStringList ThemeManager::system_themes() const
+QVector<ThemeEntry> ThemeManager::themes() const
 {
-    return QStyleFactory::keys();
-}
+    QVector<ThemeEntry> entries;
 
-QStringList ThemeManager::builtin_themes() const
-{
-    QStringList names;
-    if (plugin_manager_) {
-        for (auto* plugin : plugin_manager_->builtin_plugins<IThemePlugin>()) {
-            names.push_back(plugin->name());
+    for (const QString& key : QStyleFactory::keys()) {
+        ThemeEntry entry;
+        entry.kind   = ThemeKind::QtStyle;
+        entry.id     = key;
+        entry.name   = key;
+        entry.author = QStringLiteral("Qt");
+        entries.push_back(entry);
+    }
+
+    if (plugin_manager_ == nullptr) {
+        return entries;
+    }
+    for (IThemePlugin* plugin : plugin_manager_->builtin_plugins<IThemePlugin>()) {
+        if (plugin != nullptr) {
+            entries.push_back(make_plugin_entry(ThemeKind::Builtin, plugin));
         }
     }
-    return names;
-}
-
-QStringList ThemeManager::external_themes() const
-{
-    QStringList names;
-    if (plugin_manager_) {
-        for (auto* plugin : plugin_manager_->external_plugins<IThemePlugin>()) {
-            names.push_back(plugin->name());
+    for (IThemePlugin* plugin : plugin_manager_->external_plugins<IThemePlugin>()) {
+        if (plugin != nullptr) {
+            entries.push_back(make_plugin_entry(ThemeKind::WusicThemePlugin, plugin));
         }
     }
-    return names;
-}
-
-QString ThemeManager::theme_author(const QString& name) const
-{
-    if (plugin_manager_) {
-        for (auto* plugin : plugin_manager_->plugins<IThemePlugin>()) {
-            if (plugin->name() == name) {
-                return plugin->author();
-            }
-        }
-    }
-    return QStringLiteral("WusicPlayer");
-}
-
-bool ThemeManager::theme_is_dark(const QString& name) const
-{
-    if (plugin_manager_) {
-        for (auto* plugin : plugin_manager_->plugins<IThemePlugin>()) {
-            if (plugin->name() == name) {
-                return plugin->create_palette().is_dark;
-            }
-        }
-    }
-    auto it = builtin_palettes_.find(name);
-    return it != builtin_palettes_.end() && it->is_dark;
+    return entries;
 }
 
 // ============================================================================
 // 应用主题
 // ============================================================================
 
-void ThemeManager::apply_system_theme(const QString& key)
+std::optional<ThemeSpec> ThemeManager::build_spec(ThemeKind kind, const QString& id) const
 {
-    QStyle* s = QStyleFactory::create(key);
-    if (!s) {
-        return;
+    if (id.isEmpty()) {
+        return std::nullopt;
     }
-    qApp->setStyle(s);
-    qApp->setPalette(s->standardPalette());
-    set_current(Source::System, key, qApp->style());
+
+    ThemeSpec spec;
+    spec.entry.kind = kind;
+    spec.entry.id   = id;
+
+    if (kind == ThemeKind::QtStyle) {
+        if (!QStyleFactory::keys().contains(id)) {
+            logger->warn("[ThemeManager] Qt style '{}' not found", id);
+            return std::nullopt;
+        }
+        spec.entry.name      = id;
+        spec.entry.author    = QStringLiteral("Qt");
+        spec.style.mode      = ThemeStyleMode::QStyleFactoryKey;
+        spec.style.style_key = id;
+        return spec;
+    }
+
+    IThemePlugin* plugin = find_plugin(plugin_manager_, kind, id);
+    if (plugin == nullptr) {
+        logger->warn("[ThemeManager] theme '{}' not found (kind={})", id,
+                     kind == ThemeKind::Builtin ? "builtin" : "external");
+        return std::nullopt;
+    }
+
+    spec.entry.name    = plugin->name();
+    spec.entry.author  = plugin->author();
+    spec.style.mode    = ThemeStyleMode::WusicProxy;
+    spec.style.palette = plugin->create_palette();
+    spec.entry.is_dark = spec.style.palette.is_dark;
+    return spec;
 }
 
-void ThemeManager::apply_builtin_theme(const QString& name)
+bool ThemeManager::apply_theme(ThemeKind kind, const QString& id)
 {
-    if (!plugin_manager_) {
-        return;
+    const auto spec = build_spec(kind, id);
+    if (!spec) {
+        return false;
     }
-    IThemePlugin* plugin = nullptr;
-    for (auto* p : plugin_manager_->builtin_plugins<IThemePlugin>()) {
-        if (p->name() == name) {
-            plugin = p;
-            break;
-        }
-    }
-    if (!plugin) {
-        logger->warn("[ThemeManager] builtin theme '{}' not found", name);
-        return;
+    if (qApp == nullptr) {
+        logger->warn("[ThemeManager] QApplication not ready, skip applying theme '{}'", id);
+        return false;
     }
 
-    // WusicProxyStyle 以 Fusion 为基础样式
-    ThemePalette p = plugin->create_palette();
-    auto* style    = new WusicProxyStyle(p);
+    QStyle* style = nullptr;
+    switch (spec->style.mode) {
+    case ThemeStyleMode::QStyleFactoryKey:
+        style = QStyleFactory::create(spec->style.style_key);
+        if (style == nullptr) {
+            logger->warn("[ThemeManager] failed to create Qt style '{}'", spec->style.style_key);
+            return false;
+        }
+        break;
+    case ThemeStyleMode::WusicProxy:
+        style = new WusicProxyStyle(spec->style.palette);
+        break;
+    }
+
     qApp->setStyle(style); // qApp 接管所有权
     qApp->setPalette(style->standardPalette());
-    builtin_palettes_.insert(name, p); // 缓存供 current_palette() 查询
 
-    set_current(Source::Builtin, name, style);
-}
-
-void ThemeManager::apply_external_theme(const QString& name)
-{
-    if (!plugin_manager_) {
-        return;
+    current_entry_ = spec->entry;
+    if (spec->style.mode == ThemeStyleMode::WusicProxy) {
+        current_palette_ = spec->style.palette;
+    } else {
+        current_palette_.reset();
     }
-    IThemePlugin* plugin = nullptr;
-    for (auto* p : plugin_manager_->external_plugins<IThemePlugin>()) {
-        if (p->name() == name) {
-            plugin = p;
-            break;
-        }
-    }
-    if (!plugin) {
-        logger->warn("[ThemeManager] external theme '{}' not found", name);
-        return;
-    }
-
-    ThemePalette p = plugin->create_palette();
-    auto* style    = new WusicProxyStyle(p);
-    qApp->setStyle(style);
-    qApp->setPalette(style->standardPalette());
-
-    // 同时将调色板注册到内置表，方便 current_palette() 查询
-    builtin_palettes_.insert(name, p);
-
-    set_current(Source::External, name, style);
-}
-
-// ============================================================================
-// 内部
-// ============================================================================
-
-void ThemeManager::set_current(Source source, const QString& name, QStyle* style)
-{
-    current_source_ = source;
-    currentName_    = name;
-    current_style_  = style;
+    current_style_ = qApp->style();
     emit sgn_theme_changed();
+    return true;
 }
+
+// ============================================================================
+// 运行状态
+// ============================================================================
 
 const ThemePalette* ThemeManager::current_palette() const
 {
-    if (current_source_ == Source::System) {
-        return nullptr;
-    }
-    auto it = builtin_palettes_.find(currentName_);
-    return it != builtin_palettes_.end() ? &it.value() : nullptr;
-}
-
-const ThemePalette* ThemeManager::palette_by_name(const QString& name) const
-{
-    auto it = builtin_palettes_.find(name);
-    return it != builtin_palettes_.end() ? &it.value() : nullptr;
+    return current_palette_ ? &*current_palette_ : nullptr;
 }
 
 void ThemeManager::set_icon_mode(IconMode mode)
@@ -213,10 +213,8 @@ bool ThemeManager::effective_icon_is_dark() const
     case IconMode::IconLight:
         return false;
     case IconMode::IconAuto:
-    default: {
-        const auto* pal = current_palette();
-        return pal ? pal->is_dark : false;
-    }
+    default:
+        return current_entry_.is_dark;
     }
 }
 
@@ -240,30 +238,47 @@ void ThemeManager::load_from_json(const QJsonObject& json)
         icon_mode_ = IconMode::IconAuto;
     }
 
+    ThemeKind kind = ThemeKind::QtStyle;
     if (source == QStringLiteral("builtin")) {
-        apply_builtin_theme(name);
+        kind = ThemeKind::Builtin;
     } else if (source == QStringLiteral("external")) {
-        apply_external_theme(name);
-    } else {
-        apply_system_theme(name);
+        kind = ThemeKind::WusicThemePlugin;
+    }
+
+    QString id = name;
+    if (kind != ThemeKind::QtStyle) {
+        id.clear();
+        for (const ThemeEntry& entry : themes()) {
+            if (entry.kind == kind && entry.name == name) {
+                id = entry.id;
+                break;
+            }
+        }
+    }
+    if (id.isEmpty()) {
+        logger->warn("[ThemeManager] saved theme '{}' is not available", name);
+        return;
+    }
+    if (!apply_theme(kind, id)) {
+        logger->warn("[ThemeManager] failed to restore theme '{}'", name);
     }
 }
 
 QJsonObject ThemeManager::save_to_json()
 {
     QJsonObject obj;
-    switch (current_source_) {
-    case Source::System:
-        obj["source"] = "system";
-        break;
-    case Source::Builtin:
+    switch (current_entry_.kind) {
+    case ThemeKind::Builtin:
         obj["source"] = "builtin";
         break;
-    case Source::External:
+    case ThemeKind::WusicThemePlugin:
         obj["source"] = "external";
         break;
+    case ThemeKind::QtStyle:
+        obj["source"] = "system";
+        break;
     }
-    obj["name"] = currentName_;
+    obj["name"] = current_entry_.name;
     switch (icon_mode_) {
     case IconMode::IconLight:
         obj["icon_mode"] = "light";

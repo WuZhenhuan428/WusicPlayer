@@ -62,6 +62,7 @@ add_library(wusic_core STATIC
     config_manager/language_settings.cpp
 
     theme/theme_palette.h
+    theme/theme_types.h
     theme/wusic_proxy_style.h
     theme/wusic_proxy_style.cpp
     theme/theme_manager.h

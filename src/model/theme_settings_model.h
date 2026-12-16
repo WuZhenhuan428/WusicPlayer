@@ -1,19 +1,12 @@
 #pragma once
 
+#include "core/theme/theme_types.h"
+
 #include <QAbstractTableModel>
 #include <QString>
 #include <QVector>
 
-/// 主题列表中的一行
-struct ThemeEntry
-{
-    QString name;
-    QString source; // "System" / "Builtin" / "External"
-    QString author;
-    bool is_dark = false;
-};
-
-/// 主题浏览模型——展示所有可用主题（含系统/内置/外部）。
+/// 主题浏览模型——展示所有可用主题（Qt 样式 / 内建主题 / 主题插件）。
 /// 数据由 ThemeService::scan_themes() 填充。
 class ThemeSettingsModel : public QAbstractTableModel
 {
@@ -30,6 +23,7 @@ public:
     enum UserRole // NOLINT(cppcoreguidelines-use-enum-class)
     {
         RoleIsDark = Qt::UserRole + 1,
+        RoleKind,
     };
 
     explicit ThemeSettingsModel(QObject* parent = nullptr);
