@@ -31,15 +31,15 @@ QVariant ThemeSettingsModel::data(const QModelIndex& index, int role) const
         switch (index.column()) {
         case ColName:
             return e.name;
-        case ColSource:
+        case ColType:
             switch (e.kind) {
             case ThemeKind::Builtin:
                 return tr("Builtin");
             case ThemeKind::WusicThemePlugin:
-                return tr("External");
+                return tr("Theme Plugin");
             case ThemeKind::QtStyle:
             default:
-                return tr("System");
+                return tr("Qt Style");
             }
         case ColAuthor:
             return e.author;
@@ -70,8 +70,8 @@ QVariant ThemeSettingsModel::headerData(int section, Qt::Orientation orientation
     switch (section) {
     case ColName:
         return tr("Name");
-    case ColSource:
-        return tr("Source");
+    case ColType:
+        return tr("Type");
     case ColAuthor:
         return tr("Author");
     case ColDark:

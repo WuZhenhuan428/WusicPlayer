@@ -23,27 +23,27 @@ ThemeSettingsPage::ThemeSettingsPage(ThemeService* service, QWidget* parent) :
 
 void ThemeSettingsPage::init_ui()
 {
-    // 来源过滤 RadioButton
-    source_group_ = new QButtonGroup(this);
-    source_group_->setExclusive(true);
+    // 类型过滤 RadioButton
+    type_group_ = new QButtonGroup(this);
+    type_group_->setExclusive(true);
 
-    rb_all_      = new QRadioButton(tr("All"), this);
-    rb_system_   = new QRadioButton(tr("System"), this);
-    rb_builtin_  = new QRadioButton(tr("Builtin"), this);
-    rb_external_ = new QRadioButton(tr("External"), this);
+    rb_all_           = new QRadioButton(tr("All"), this);
+    rb_builtin_       = new QRadioButton(tr("Builtin"), this);
+    rb_theme_plugins_ = new QRadioButton(tr("Theme Plugins"), this);
+    rb_qt_styles_     = new QRadioButton(tr("Qt Styles"), this);
 
-    source_group_->addButton(rb_all_, 0);
-    source_group_->addButton(rb_system_, 1);
-    source_group_->addButton(rb_builtin_, 2);
-    source_group_->addButton(rb_external_, 3);
+    type_group_->addButton(rb_all_, 0);
+    type_group_->addButton(rb_builtin_, 1);
+    type_group_->addButton(rb_theme_plugins_, 2);
+    type_group_->addButton(rb_qt_styles_, 3);
     rb_all_->setChecked(true);
 
     hbl_filter_ = new QHBoxLayout();
-    hbl_filter_->addWidget(new QLabel(tr("Source:"), this));
+    hbl_filter_->addWidget(new QLabel(tr("Type:"), this));
     hbl_filter_->addWidget(rb_all_);
-    hbl_filter_->addWidget(rb_system_);
     hbl_filter_->addWidget(rb_builtin_);
-    hbl_filter_->addWidget(rb_external_);
+    hbl_filter_->addWidget(rb_theme_plugins_);
+    hbl_filter_->addWidget(rb_qt_styles_);
     hbl_filter_->addStretch();
 
     // 图标模式选择
@@ -114,7 +114,7 @@ void ThemeSettingsPage::init_ui()
 
 void ThemeSettingsPage::init_connections()
 {
-    connect(source_group_, &QButtonGroup::idClicked, this,
+    connect(type_group_, &QButtonGroup::idClicked, this,
             &ThemeSettingsPage::on_source_filter_changed);
     connect(btn_apply_, &QPushButton::clicked, this, &ThemeSettingsPage::on_apply_clicked);
     connect(btn_rescan_, &QPushButton::clicked, this, &ThemeSettingsPage::on_rescan_clicked);
@@ -151,12 +151,12 @@ void ThemeSettingsPage::on_source_filter_changed(int /*id*/)
     }
 
     std::optional<ThemeKind> filter;
-    if (rb_system_->isChecked()) {
-        filter = ThemeKind::QtStyle;
-    } else if (rb_builtin_->isChecked()) {
+    if (rb_builtin_->isChecked()) {
         filter = ThemeKind::Builtin;
-    } else if (rb_external_->isChecked()) {
+    } else if (rb_theme_plugins_->isChecked()) {
         filter = ThemeKind::WusicThemePlugin;
+    } else if (rb_qt_styles_->isChecked()) {
+        filter = ThemeKind::QtStyle;
     }
     // "All" 时 filter 为空，显示全部
 

@@ -15,7 +15,7 @@ public:
     enum Column // NOLINT(cppcoreguidelines-use-enum-class)
     {
         ColName = 0,
-        ColSource,
+        ColType,
         ColAuthor,
         ColDark,
         ColCount,

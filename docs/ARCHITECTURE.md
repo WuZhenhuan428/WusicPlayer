@@ -130,7 +130,7 @@ thirdparty/
 `IConfigurable` 接口 (`load_from_json` / `save_to_json` / `config_sub_key`) , `ConfigManager` 统一读写 `WusicPlayer.json`. 注册的模块见各 `config_sub_key()` 返回值 (`window`, `playback`, `playlist`, `song_table_view`, `library_browser`, `search_panel` 等).
 
 ### 3.5 主题系统
-`ThemeManager` + `WusicProxyStyle` (QStyle 渲染, 非 QSS) . 外部主题通过实现 `IThemePlugin` (`include/plugin/` 对外接口) 编译为 `.so` 放入 `plugins/themes/`. 详见 [`THEME_SYSTEM.md`](THEME_SYSTEM.md).
+`ThemeManager` 统一管理三类主题: `QStyleFactory` 样式键(含 Qt `QStylePlugin`, 放在 `<app>/styles/` 或 `<app>/plugins/styles/`)、内建主题与实现 `IThemePlugin` 的纯数据主题插件(放在 `<app>/plugins/` 下, 由 `PluginManager` 加载)。`QStylePlugin` 直接使用完整 `QStyle`; 主题插件只提供 `ThemePalette` 数据, 由内置 `WusicProxyStyle`(基础样式 Fusion)解析绘制。无法解析配置时回退内建主题。详见 [`design/theme_system.md`](design/theme_system.md).
 
 ### 3.6 音乐库增量扫描与刷新对账
 - 扫描在 worker 线程执行并分批回报; 快照 (`LibrarySnapshot`: 路径 → size/mtime/TrackId) 由 `LibraryManager` 在主线程采集

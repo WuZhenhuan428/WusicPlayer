@@ -63,6 +63,35 @@ IThemePlugin* find_plugin(PluginManager* manager, ThemeKind kind, const QString&
     }
     return nullptr;
 }
+
+QString kind_to_string(ThemeKind kind)
+{
+    switch (kind) {
+    case ThemeKind::Builtin:
+        return QStringLiteral("builtin");
+    case ThemeKind::WusicThemePlugin:
+        return QStringLiteral("theme_plugin");
+    case ThemeKind::QtStyle:
+    default:
+        return QStringLiteral("qt_style");
+    }
+}
+
+std::optional<ThemeKind> kind_from_string(const QString& value)
+{
+    if (value == QStringLiteral("builtin")) {
+        return ThemeKind::Builtin;
+    }
+    if (value == QStringLiteral("theme_plugin")) {
+        return ThemeKind::WusicThemePlugin;
+    }
+    if (value == QStringLiteral("qt_style")) {
+        return ThemeKind::QtStyle;
+    }
+    return std::nullopt;
+}
+
+constexpr char kFallbackBuiltinId[] = "wusic.theme.dark";
 } // namespace
 
 // ============================================================================
@@ -150,6 +179,7 @@ std::optional<ThemeSpec> ThemeManager::build_spec(ThemeKind kind, const QString&
         }
         spec.entry.name      = id;
         spec.entry.author    = QStringLiteral("Qt");
+        spec.entry.is_dark   = qt_style_is_dark(id);
         spec.style.mode      = ThemeStyleMode::QStyleFactoryKey;
         spec.style.style_key = id;
         return spec;
@@ -177,36 +207,104 @@ bool ThemeManager::apply_theme(ThemeKind kind, const QString& id)
     if (!spec) {
         return false;
     }
-    if (qApp == nullptr) {
-        logger->warn("[ThemeManager] QApplication not ready, skip applying theme '{}'", id);
+    return apply_spec(*spec);
+}
+
+std::optional<ThemeSpec> ThemeManager::resolve_stored_spec() const
+{
+    if (stored_selection_.valid) {
+        auto spec = build_spec(stored_selection_.kind, stored_selection_.id);
+        if (spec) {
+            return spec;
+        }
+        logger->warn(
+            "[ThemeManager] saved theme '{}' is unavailable; falling back to built-in theme",
+            stored_selection_.id);
+    } else if (stored_selection_.has_section) {
+        logger->warn("[ThemeManager] theme config is invalid; falling back to built-in theme");
+    }
+
+    IThemePlugin* fallback = nullptr;
+    if (plugin_manager_ != nullptr) {
+        for (IThemePlugin* plugin : plugin_manager_->builtin_plugins<IThemePlugin>()) {
+            if (plugin == nullptr) {
+                continue;
+            }
+            if (plugin->id() == QString::fromLatin1(kFallbackBuiltinId)) {
+                fallback = plugin;
+                break;
+            }
+            if (fallback == nullptr) {
+                fallback = plugin;
+            }
+        }
+    }
+    if (fallback == nullptr) {
+        logger->error("[ThemeManager] no built-in theme available; keeping current style");
+        return std::nullopt;
+    }
+
+    auto spec = build_spec(ThemeKind::Builtin, fallback->id());
+    if (spec) {
+        logger->info("[ThemeManager] using built-in fallback theme '{}'", fallback->id());
+    }
+    return spec;
+}
+
+std::optional<ThemeEntry> ThemeManager::resolve_stored_theme() const
+{
+    const auto spec = resolve_stored_spec();
+    if (!spec) {
+        return std::nullopt;
+    }
+    return spec->entry;
+}
+
+bool ThemeManager::apply_stored_theme()
+{
+    const auto spec = resolve_stored_spec();
+    if (!spec) {
+        return false;
+    }
+    return apply_spec(*spec);
+}
+
+bool ThemeManager::apply_spec(const ThemeSpec& spec)
+{
+    auto* app = qobject_cast<QApplication*>(QCoreApplication::instance());
+    if (app == nullptr) {
+        logger->warn("[ThemeManager] QApplication not ready, skip applying theme '{}'",
+                     spec.entry.name);
         return false;
     }
 
     QStyle* style = nullptr;
-    switch (spec->style.mode) {
+    switch (spec.style.mode) {
     case ThemeStyleMode::QStyleFactoryKey:
-        style = QStyleFactory::create(spec->style.style_key);
+        style = QStyleFactory::create(spec.style.style_key);
         if (style == nullptr) {
-            logger->warn("[ThemeManager] failed to create Qt style '{}'", spec->style.style_key);
+            logger->warn("[ThemeManager] failed to create Qt style '{}'", spec.style.style_key);
             return false;
         }
         break;
     case ThemeStyleMode::WusicProxy:
         // 基础样式固定为 Fusion, 主题插件只能通过 ThemePalette 参数影响绘制
-        style = new WusicProxyStyle(spec->style.palette, QStringLiteral("Fusion"));
+        style = new WusicProxyStyle(spec.style.palette, QStringLiteral("Fusion"));
         break;
     }
 
-    qApp->setStyle(style); // qApp 接管所有权
-    qApp->setPalette(style->standardPalette());
+    app->setStyle(style); // QApplication 接管所有权
+    app->setPalette(style->standardPalette());
 
-    current_entry_ = spec->entry;
-    if (spec->style.mode == ThemeStyleMode::WusicProxy) {
-        current_palette_ = spec->style.palette;
+    current_entry_ = spec.entry;
+    if (spec.style.mode == ThemeStyleMode::WusicProxy) {
+        current_palette_ = spec.style.palette;
     } else {
         current_palette_.reset();
     }
-    current_style_ = qApp->style();
+    current_style_ = app->style();
+    logger->info("[ThemeManager] applied theme '{}' (kind={}, id={})", spec.entry.name,
+                 kind_to_string(spec.entry.kind), spec.entry.id);
     emit sgn_theme_changed();
     return true;
 }
@@ -246,12 +344,18 @@ bool ThemeManager::effective_icon_is_dark() const
 
 void ThemeManager::load_from_json(const QJsonObject& json)
 {
-    const QJsonObject sub  = json.value(config_sub_key()).toObject();
-    const QString source   = sub.value("source").toString(QStringLiteral("system"));
-    const QString name     = sub.value("name").toString(QStringLiteral("Fusion"));
+    const QJsonObject sub = json.value(config_sub_key()).toObject();
+
+    // 这里只记录选择, 不应用主题: 此时内建主题/外部插件可能尚未注册
+    stored_selection_     = {};
+    if (!json.value(config_sub_key()).isObject()) {
+        icon_mode_ = IconMode::IconAuto;
+        return;
+    }
+    stored_selection_.has_section = true;
 
     // 图标模式
-    const QString icon_str = sub.value("icon_mode").toString(QStringLiteral("auto"));
+    const QString icon_str        = sub.value("icon_mode").toString(QStringLiteral("auto"));
     if (icon_str == QStringLiteral("light")) {
         icon_mode_ = IconMode::IconLight;
     } else if (icon_str == QStringLiteral("dark")) {
@@ -260,47 +364,23 @@ void ThemeManager::load_from_json(const QJsonObject& json)
         icon_mode_ = IconMode::IconAuto;
     }
 
-    ThemeKind kind = ThemeKind::QtStyle;
-    if (source == QStringLiteral("builtin")) {
-        kind = ThemeKind::Builtin;
-    } else if (source == QStringLiteral("external")) {
-        kind = ThemeKind::WusicThemePlugin;
-    }
-
-    QString id = name;
-    if (kind != ThemeKind::QtStyle) {
-        id.clear();
-        for (const ThemeEntry& entry : themes()) {
-            if (entry.kind == kind && entry.name == name) {
-                id = entry.id;
-                break;
-            }
-        }
-    }
-    if (id.isEmpty()) {
-        logger->warn("[ThemeManager] saved theme '{}' is not available", name);
+    const QString kind_str = sub.value("kind").toString();
+    const QString id       = sub.value("id").toString();
+    const auto kind        = kind_from_string(kind_str);
+    if (!kind || id.isEmpty()) {
+        logger->warn("[ThemeManager] invalid theme config (kind='{}', id='{}')", kind_str, id);
         return;
     }
-    if (!apply_theme(kind, id)) {
-        logger->warn("[ThemeManager] failed to restore theme '{}'", name);
-    }
+    stored_selection_.valid = true;
+    stored_selection_.kind  = *kind;
+    stored_selection_.id    = id;
 }
 
 QJsonObject ThemeManager::save_to_json()
 {
     QJsonObject obj;
-    switch (current_entry_.kind) {
-    case ThemeKind::Builtin:
-        obj["source"] = "builtin";
-        break;
-    case ThemeKind::WusicThemePlugin:
-        obj["source"] = "external";
-        break;
-    case ThemeKind::QtStyle:
-        obj["source"] = "system";
-        break;
-    }
-    obj["name"] = current_entry_.name;
+    obj["kind"] = kind_to_string(current_entry_.kind);
+    obj["id"]   = current_entry_.id;
     switch (icon_mode_) {
     case IconMode::IconLight:
         obj["icon_mode"] = "light";

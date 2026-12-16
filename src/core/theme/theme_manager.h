@@ -32,6 +32,13 @@ public:
     /// 应用主题: 按 kind + id 统一分派; 成功返回 true 并更新当前主题
     bool apply_theme(ThemeKind kind, const QString& id);
 
+    /// 解析配置中保存的主题选择; 不可用时回退内建主题, 无内建主题时返回 nullopt。
+    /// 只做解析不应用, 供测试与调用方预判结果。
+    [[nodiscard]] std::optional<ThemeEntry> resolve_stored_theme() const;
+
+    /// 在组合根完成内建主题与插件注册后调用: 应用配置保存的主题, 失效时回退内建主题
+    bool apply_stored_theme();
+
     // ---- 运行状态 ----
     [[nodiscard]] const ThemeEntry& current_entry() const
     {
@@ -73,9 +80,19 @@ signals:
     void sgn_theme_changed();
 
 private:
+    struct StoredSelection
+    {
+        bool has_section = false;
+        bool valid       = false;
+        ThemeKind kind   = ThemeKind::Builtin;
+        QString id;
+    };
+
     ThemeManager();
 
     [[nodiscard]] std::optional<ThemeSpec> build_spec(ThemeKind kind, const QString& id) const;
+    [[nodiscard]] std::optional<ThemeSpec> resolve_stored_spec() const;
+    bool apply_spec(const ThemeSpec& spec);
 
     // 非拥有: 组合根注入的 PluginManager(主题插件统一登记处)
     PluginManager* plugin_manager_ = nullptr;
@@ -90,4 +107,5 @@ private:
     std::optional<ThemePalette> current_palette_;
     QStyle* current_style_ = nullptr;            // QApplication 拥有所有权（setStyle 后）
     IconMode icon_mode_    = IconMode::IconAuto; // 默认跟随主题
+    StoredSelection stored_selection_;           // 配置中保存的选择; 由组合根就绪后应用
 };

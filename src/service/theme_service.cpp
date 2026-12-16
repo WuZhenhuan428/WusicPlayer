@@ -25,9 +25,8 @@ void ThemeService::apply_theme(int row)
     }
 
     const auto& entry = entries.at(row);
-    if (ThemeManager::instance().apply_theme(entry.kind, entry.id)) {
-        emit sgn_current_theme_changed(entry.name);
-    }
+    // apply_theme 成功后 ThemeManager 会发 sgn_theme_changed, 由构造时连接转发到本信号
+    (void)ThemeManager::instance().apply_theme(entry.kind, entry.id);
 }
 
 ThemeSettingsModel* ThemeService::model() const

@@ -158,7 +158,7 @@
 `~/.config/WusicPlayer/WusicPlayer.json`
 
 保存窗口布局、播放设置、播放列表缓存引用、歌曲表头状态、媒体库浏览状态、搜索面板状态、
-快捷键绑定、桌面歌词设置、添加文件策略、显示样式(pattern)等。
+快捷键绑定、桌面歌词设置、添加文件策略、显示样式(pattern)等。`theme` 段保存 `kind`（`builtin` / `theme_plugin` / `qt_style`）、`id` 与图标模式；保存的主题不可用时启动回退到内建主题。
 
 ## 10. 常见问题
 

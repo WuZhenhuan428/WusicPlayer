@@ -487,6 +487,8 @@ void AppController::initialize_config()
         cm.register_module(plugin_controller_.get());
         logger->debug("[CONFIG] register plugin controller");
     }
+    cm.register_module(&ThemeManager::instance());
+    logger->debug("[CONFIG] register theme manager");
     if (main_window_) {
         cm.register_module(main_window_.get());
         logger->debug("[CONFIG] register main window");
@@ -512,6 +514,13 @@ void AppController::initialize_config()
         logger->debug("[CONFIG] register shortcuts controller");
     }
     cm.load_all();
+
+    // 主题应用放在组合根完成内建主题/插件注册与插件路径恢复之后,
+    // 避免启动早期解析到尚未注册的内建主题或外部主题插件;
+    // 配置中的主题不可用时回退内建主题, 无内建主题时保持当前样式。
+    if (!ThemeManager::instance().apply_stored_theme()) {
+        logger->warn("[THEME] failed to apply configured theme; keeping current style");
+    }
 
     // misc: dependent data from other module,
     // but not sufficient to create interfaces seprately

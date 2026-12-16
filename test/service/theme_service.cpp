@@ -2,6 +2,7 @@
 #include "core/plugin_manager/plugin_manager.h"
 #include "core/theme/builtin/builtin_theme_plugin.h"
 #include "core/theme/builtin/wusic_dark_palette.h"
+#include "core/theme/builtin/wusic_light_palette.h"
 #include "core/theme/theme_manager.h"
 #include "model/theme_settings_model.h"
 
@@ -120,13 +121,127 @@ TEST_CASE("ThemeService: 主题列表沿用统一模型并暴露类型 role", "[
     REQUIRE(builtin_row >= 0);
     REQUIRE(fusion_row >= 0);
 
-    const QModelIndex builtin_source = model->index(builtin_row, ThemeSettingsModel::ColSource);
+    const QModelIndex builtin_source = model->index(builtin_row, ThemeSettingsModel::ColType);
     CHECK(model->data(builtin_source).toString() == QStringLiteral("Builtin"));
     CHECK(model
               ->data(model->index(builtin_row, ThemeSettingsModel::ColName),
                      ThemeSettingsModel::RoleIsDark)
               .toBool());
 
-    const QModelIndex fusion_source = model->index(fusion_row, ThemeSettingsModel::ColSource);
-    CHECK(model->data(fusion_source).toString() == QStringLiteral("System"));
+    const QModelIndex fusion_source = model->index(fusion_row, ThemeSettingsModel::ColType);
+    CHECK(model->data(fusion_source).toString() == QStringLiteral("Qt Style"));
+}
+
+namespace
+{
+QJsonObject theme_config(const QString& kind, const QString& id, const QString& icon_mode = {})
+{
+    QJsonObject theme;
+    if (!kind.isNull()) {
+        theme["kind"] = kind;
+    }
+    if (!id.isNull()) {
+        theme["id"] = id;
+    }
+    if (!icon_mode.isEmpty()) {
+        theme["icon_mode"] = icon_mode;
+    }
+    QJsonObject root;
+    root["theme"] = theme;
+    return root;
+}
+
+struct BuiltinThemeFixture
+{
+    PluginManager pm;
+    BuiltinThemePlugin dark{QStringLiteral("wusic.theme.dark"),
+                            QStringLiteral("Wusic Dark"),
+                            QStringLiteral("1.0.0"),
+                            QStringLiteral("Built-in dark theme"),
+                            QStringLiteral("WusicPlayer"),
+                            QVector<QString>{QStringLiteral("theme")},
+                            dark_palette()};
+    BuiltinThemePlugin light{QStringLiteral("wusic.theme.light"),
+                             QStringLiteral("Wusic Light"),
+                             QStringLiteral("1.0.0"),
+                             QStringLiteral("Built-in light theme"),
+                             QStringLiteral("WusicPlayer"),
+                             QVector<QString>{QStringLiteral("theme")},
+                             light_palette()};
+    ThemePluginGuard guard{&pm};
+
+    BuiltinThemeFixture()
+    {
+        pm.register_builtin(&dark);
+        pm.register_builtin(&light);
+    }
+};
+} // namespace
+
+TEST_CASE("ThemeManager: 配置只解析选择, 由调用方在组合根就绪后应用", "[theme]")
+{
+    BuiltinThemeFixture fixture;
+    const ThemeEntry before = ThemeManager::instance().current_entry();
+
+    ThemeManager::instance().load_from_json(theme_config(
+        QStringLiteral("builtin"), QStringLiteral("wusic.theme.light"), QStringLiteral("dark")));
+
+    CHECK(ThemeManager::instance().icon_mode() == ThemeManager::IconMode::IconDark);
+    const auto resolved = ThemeManager::instance().resolve_stored_theme();
+    REQUIRE(resolved.has_value());
+    CHECK(resolved->kind == ThemeKind::Builtin);
+    CHECK(resolved->id == QStringLiteral("wusic.theme.light"));
+
+    // 仅加载配置不应直接改变当前主题
+    const ThemeEntry& after = ThemeManager::instance().current_entry();
+    CHECK(after.kind == before.kind);
+    CHECK(after.id == before.id);
+}
+
+TEST_CASE("ThemeManager: 缺失/损坏或不可用主题回退内建默认主题", "[theme]")
+{
+    BuiltinThemeFixture fixture;
+
+    const QJsonObject old_format;
+    QJsonObject old_root;
+    old_root["theme"] = QJsonObject{{QStringLiteral("source"), QStringLiteral("system")},
+                                    {QStringLiteral("name"), QStringLiteral("Fusion")}};
+
+    const QVector<QJsonObject> cases = {
+        old_format,
+        old_root,
+        theme_config(QStringLiteral("bad_kind"), QStringLiteral("whatever")),
+        theme_config(QStringLiteral("qt_style"), QStringLiteral("NoSuchStyle")),
+        theme_config(QStringLiteral("theme_plugin"), QStringLiteral("NoSuchPlugin")),
+        theme_config(QStringLiteral("builtin"), QStringLiteral("NoSuchBuiltin")),
+    };
+    for (const QJsonObject& root : cases) {
+        ThemeManager::instance().load_from_json(root);
+        const auto resolved = ThemeManager::instance().resolve_stored_theme();
+        REQUIRE(resolved.has_value());
+        CHECK(resolved->kind == ThemeKind::Builtin);
+        CHECK(resolved->id == QStringLiteral("wusic.theme.dark"));
+    }
+}
+
+TEST_CASE("ThemeManager: 无内建主题时回退解析返回空", "[theme]")
+{
+    PluginManager pm;
+    ThemePluginGuard guard(&pm);
+
+    ThemeManager::instance().load_from_json(
+        theme_config(QStringLiteral("theme_plugin"), QStringLiteral("missing")));
+    CHECK_FALSE(ThemeManager::instance().resolve_stored_theme().has_value());
+    // 无 QApplication 时跳过应用, 不改变当前主题
+    CHECK_FALSE(ThemeManager::instance().apply_stored_theme());
+}
+
+TEST_CASE("ThemeManager: 持久化使用 kind 与 id 且不再写旧字段", "[theme]")
+{
+    const QJsonObject saved = ThemeManager::instance().save_to_json();
+    CHECK(saved.value("kind").toString() == QStringLiteral("qt_style"));
+    CHECK(saved.value("id").toString() == QStringLiteral("Fusion"));
+    CHECK(saved.contains("icon_mode"));
+    CHECK_FALSE(saved.contains("source"));
+    CHECK_FALSE(saved.contains("name"));
 }
