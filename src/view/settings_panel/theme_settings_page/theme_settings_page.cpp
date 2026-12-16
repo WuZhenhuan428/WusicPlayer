@@ -78,7 +78,11 @@ void ThemeSettingsPage::init_ui()
 
     // 当前主题标签
     lb_current_ = new QLabel(this);
-    lb_hint_    = new QLabel(tr("Double-click a theme to apply, or select and click Apply."), this);
+    lb_hint_    = new QLabel(
+        tr("Double-click a theme to apply, or select and click Apply.\n"
+           "Rescan Plugins only scans theme plugins; Qt style plugins are loaded at startup "
+           "and require a restart to change."),
+        this);
 
     // 表格
     table_view_ = new QTableView(this);

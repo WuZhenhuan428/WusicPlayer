@@ -146,7 +146,9 @@
 
 - **Media Library** —— 管理被监控的音乐文件夹, 设置"添加未入库文件时"的策略。
 - **Lyrics** —— 歌词显示选项。
-- **Theme** —— 选择系统 / 内置 / 外部插件主题。
+- **Theme** —— 选择 Qt 样式(含 `QStylePlugin`) / 内建主题 / 外部主题插件。
+  `QStylePlugin` 可放在主程序旁的 `styles/`(windeployqt 默认布局)或 `plugins/styles/`。
+  样式插件在启动时由 Qt 发现，替换或移除后需重启；"Rescan Plugins" 只重新扫描外部主题插件目录。
 - **Shortcuts** —— 自定义快捷键。
 - **Display** —— 窗口标题 / 托盘提示的 pattern(见 §6)。
 

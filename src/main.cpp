@@ -7,6 +7,7 @@
 #include "core/theme/theme_manager.h"
 
 #include <QApplication>
+#include <QDir>
 #include <QIcon>
 #include <QTranslator>
 #include <qtenvironmentvariables.h>
@@ -39,6 +40,12 @@ int main(int argc, char* argv[])
     QApplication::setWindowIcon(QIcon(":icons/main.ico"));
 
     // ---- 主题系统初始化 ----
+    // Qt QStylePlugin 按约定从 <libraryPath>/styles 加载:
+    // - <app>/styles 是 windeployqt 的默认布局, Qt 默认把应用目录加入 libraryPaths, 自动可用;
+    // - <app>/plugins/styles 由这里显式加入搜索路径, 供手动部署时使用。
+    const QString plugins_dir = QCoreApplication::applicationDirPath() + QStringLiteral("/plugins");
+    QDir().mkpath(plugins_dir + QStringLiteral("/styles"));
+    QCoreApplication::addLibraryPath(plugins_dir);
     // 内建主题(Wusic Dark/Light)现由 AppController 以 BuiltinThemePlugin 注册,
     // 不再使用 register_builtin_palette。
     auto& theme_mgr = ThemeManager::instance();

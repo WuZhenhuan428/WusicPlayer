@@ -63,12 +63,13 @@ bool PluginManager::load_plugin(const QString& path)
     return true;
 }
 
-void PluginManager::scan_directory(const QString& dir)
+void PluginManager::scan_directory(const QString& dir, const QStringList& ignored_subdirs)
 {
     QDir plugin_dir(dir);
     if (!plugin_dir.exists()) {
         return;
     }
+    const QString root = plugin_dir.absolutePath();
 
     QStringList suffixes =
 #ifdef Q_OS_WIN
@@ -80,10 +81,18 @@ void PluginManager::scan_directory(const QString& dir)
 #endif
     ;
 
-    QDirIterator dir_it(dir, QDir::Files, QDirIterator::Subdirectories);
+    QDirIterator dir_it(root, QDir::Files, QDirIterator::Subdirectories);
     while (dir_it.hasNext()) {
         dir_it.next();
         const QString path = dir_it.fileInfo().absoluteFilePath();
+        if (!ignored_subdirs.isEmpty()) {
+            QString relative = QDir(root).relativeFilePath(path);
+            relative.replace(QLatin1Char('\\'), QLatin1Char('/'));
+            const QString top_dir = relative.section(QLatin1Char('/'), 0, 0);
+            if (ignored_subdirs.contains(top_dir)) {
+                continue;
+            }
+        }
         if (utils::path::contains_suffix(path, suffixes) ||
             utils::path::parse_versioned_unix_so(path).has_value()) {
             this->load_plugin(path);

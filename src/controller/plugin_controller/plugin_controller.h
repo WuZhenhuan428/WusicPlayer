@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 #include <memory>
@@ -21,8 +22,8 @@ public:
     void import();
     void remove(const QString& id);
 
-    /// 扫描目录下的插件(递归, 经 PluginManager)
-    void scan_directory(const QString& dir);
+    /// 扫描目录下的插件(递归, 经 PluginManager); ignored_subdirs 为相对 dir 的一级子目录名
+    void scan_directory(const QString& dir, const QStringList& ignored_subdirs = {});
 
     /// 注册内建插件(生命周期由调用方管理, 仅登记)
     void register_builtin(IBasicPlugin* plugin);

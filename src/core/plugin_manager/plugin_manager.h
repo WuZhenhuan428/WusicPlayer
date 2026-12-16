@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QPluginLoader>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 #include <memory>
@@ -25,8 +26,9 @@ public:
     /// 内建插件无需加载, 生命周期由 AppController(或其他创建位置)管理, 注册时仅获取实例指针(非持有)
     void register_builtin(IBasicPlugin* plugin);
 
-    /// 检测输入目录下存在的插件, 默认递归
-    void scan_directory(const QString& dir);
+    /// 检测输入目录下存在的插件, 默认递归;
+    /// ignored_subdirs 为相对 dir 的一级子目录名, 命中时整个子树不扫描
+    void scan_directory(const QString& dir, const QStringList& ignored_subdirs = {});
 
     /// 移除插件: 外部插件卸载(QPluginLoader 析构→unload);
     /// 内建插件仅从登记表移除, 对象仍由创建方管理。

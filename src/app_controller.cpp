@@ -122,9 +122,10 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
     notification_service_->add_display(status_bar_controller_.get());
 
     // 插件: 启动扫描可执行文件旁的 plugins/ 目录(不存在则创建)
+    // styles/ 由 Qt 的 QStyleFactory 自行发现, 不交给 Wusic 插件管理器
     const QString plugins_dir = QCoreApplication::applicationDirPath() + QStringLiteral("/plugins");
     QDir().mkpath(plugins_dir);
-    plugin_controller_->scan_directory(plugins_dir);
+    plugin_controller_->scan_directory(plugins_dir, QStringList{QStringLiteral("styles")});
 
     // 内建主题插件: 替代原有 register_builtin_palette, 统一走 PluginManager 内建通路
     builtin_dark_plugin_ = std::make_unique<BuiltinThemePlugin>(

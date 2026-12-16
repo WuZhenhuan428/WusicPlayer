@@ -3,7 +3,9 @@
 #include "wusic_proxy_style.h"
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QJsonObject>
+#include <QStyle>
 #include <QStyleFactory>
 
 #include "core/logger/logger_manager.h"
@@ -13,6 +15,22 @@ namespace
 {
 // NOLINTNEXTLINE
 Logger* logger = LoggerManager::file_logger("theme", {"console", "gui"});
+
+/// Qt 样式没有明暗元信息, 用 standardPalette 的窗口底色亮度做启发式判断。
+/// 仅在真实 QApplication 下创建 QStyle(测试使用的 QCoreApplication 不能创建控件样式)。
+bool qt_style_is_dark(const QString& key)
+{
+    if (qobject_cast<QApplication*>(QCoreApplication::instance()) == nullptr) {
+        return false;
+    }
+    QStyle* style = QStyleFactory::create(key);
+    if (style == nullptr) {
+        return false;
+    }
+    const QColor window = style->standardPalette().color(QPalette::Window);
+    delete style;
+    return window.lightness() < 128;
+}
 
 ThemeEntry make_plugin_entry(ThemeKind kind, IThemePlugin* plugin)
 {
@@ -86,10 +104,11 @@ QVector<ThemeEntry> ThemeManager::themes() const
 
     for (const QString& key : QStyleFactory::keys()) {
         ThemeEntry entry;
-        entry.kind   = ThemeKind::QtStyle;
-        entry.id     = key;
-        entry.name   = key;
-        entry.author = QStringLiteral("Qt");
+        entry.kind    = ThemeKind::QtStyle;
+        entry.id      = key;
+        entry.name    = key;
+        entry.author  = QStringLiteral("Qt");
+        entry.is_dark = qt_style_is_dark(key);
         entries.push_back(entry);
     }
 

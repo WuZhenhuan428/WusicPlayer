@@ -44,9 +44,9 @@ void PluginController::remove(const QString& id)
     }
 }
 
-void PluginController::scan_directory(const QString& dir)
+void PluginController::scan_directory(const QString& dir, const QStringList& ignored_subdirs)
 {
-    plugin_manager_->scan_directory(dir);
+    plugin_manager_->scan_directory(dir, ignored_subdirs);
 }
 
 void PluginController::register_builtin(IBasicPlugin* plugin)
