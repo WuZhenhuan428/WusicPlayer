@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/theme/theme_palette.h"
+#include "plugin/theme/theme_palette.h"
 
 #include <QString>
 

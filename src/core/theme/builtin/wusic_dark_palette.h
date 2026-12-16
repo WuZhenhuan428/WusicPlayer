@@ -1,12 +1,10 @@
 #pragma once
-#include "core/theme/theme_palette.h"
+#include "plugin/theme/theme_palette.h"
 
 /// 内置暗色调色板
 inline ThemePalette dark_palette()
 {
     ThemePalette p;
-    p.name               = "Wusic Dark";
-    p.author             = "WusicPlayer";
     p.is_dark            = true;
 
     // QPalette 角色

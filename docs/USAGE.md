@@ -149,6 +149,7 @@
 - **Theme** —— 选择 Qt 样式(含 `QStylePlugin`) / 内建主题 / 外部主题插件。
   `QStylePlugin` 可放在主程序旁的 `styles/`(windeployqt 默认布局)或 `plugins/styles/`。
   样式插件在启动时由 Qt 发现，替换或移除后需重启；"Rescan Plugins" 只重新扫描外部主题插件目录。
+  主题插件应用时数据会被复制，因此移除插件不会改变当前已应用的样式，但刷新后列表中不再出现该主题。
 - **Shortcuts** —— 自定义快捷键。
 - **Display** —— 窗口标题 / 托盘提示的 pattern(见 §6)。
 

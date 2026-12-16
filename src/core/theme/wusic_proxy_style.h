@@ -1,6 +1,7 @@
 #pragma once
 
-#include "theme_palette.h"
+#include "plugin/theme/theme_palette.h"
+
 #include <QProxyStyle>
 
 /// 完整的自定义绘制样式，基于 QProxyStyle(Fusion)。

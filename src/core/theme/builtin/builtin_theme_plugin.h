@@ -1,8 +1,7 @@
 #pragma once
 
 #include "plugin/i_theme_plugin.h"
-
-#include "core/theme/theme_palette.h"
+#include "plugin/theme/theme_palette.h"
 
 #include <QString>
 #include <QVector>

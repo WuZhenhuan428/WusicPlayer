@@ -2,16 +2,20 @@
 
 #include <QColor>
 #include <QPalette>
-#include <QString>
 
-/// 主题调色板——整个主题系统的唯一数据源。
-/// QPalette 角色直接映射到 Qt 标准色角色；语义颜色和尺寸供 WusicProxyStyle 绘制时使用。
+/// 主题描述数据 schema 版本: 增删字段或调整参数语义时递增;
+/// 与 IThemePlugin 接口版本号独立(接口仍为 v1)。
+inline constexpr int kWusicThemeSchemaVersion = 1;
+
+/// 主题调色板——主题插件返回的纯数据描述, 也是整个主题系统的唯一数据源。
+/// 元信息(名称/作者)来自 IBasicPlugin, 调色板只描述颜色与受限的尺寸参数;
+/// QPalette 角色直接映射到 Qt 标准色角色, 语义颜色和尺寸供 WusicProxyStyle 绘制时使用。
 struct ThemePalette
 {
-    // ---- 元信息 ----
-    QString name;   // 主题名称，如 "Wusic Dark"
-    QString author; // 作者
-    bool is_dark = false;
+    // ---- 数据版本 ----
+    int schema_version = kWusicThemeSchemaVersion;
+    // ---- 明暗标记(供图标模式与主题列表展示) ----
+    bool is_dark       = false;
 
     // ---- QPalette 角色（将直接设入 QPalette） ----
     QColor window; // 主窗口背景

@@ -26,6 +26,7 @@ endfunction()
 
 # ---- core ----
 wusic_add_test(test_command_sort core/command_sort.cpp)
+wusic_add_test(test_theme_validation core/theme_validation.cpp)
 
 # ---- dsl ----
 wusic_add_test(test_dsl_lexer dsl/lexer.cpp)

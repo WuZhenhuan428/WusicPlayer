@@ -10,6 +10,7 @@
 
 #include "core/logger/logger_manager.h"
 #include "core/plugin_manager/plugin_manager.h"
+#include "core/theme/theme_validation.h"
 #include "plugin/i_theme_plugin.h"
 namespace
 {
@@ -164,7 +165,8 @@ std::optional<ThemeSpec> ThemeManager::build_spec(ThemeKind kind, const QString&
     spec.entry.name    = plugin->name();
     spec.entry.author  = plugin->author();
     spec.style.mode    = ThemeStyleMode::WusicProxy;
-    spec.style.palette = plugin->create_palette();
+    // 数据在应用前复制并校验, 此后不再引用插件对象/代码; 插件卸载后已应用样式仍有效
+    spec.style.palette = wusic::theme::sanitize_palette(plugin->create_palette(), spec.entry.name);
     spec.entry.is_dark = spec.style.palette.is_dark;
     return spec;
 }
@@ -190,7 +192,8 @@ bool ThemeManager::apply_theme(ThemeKind kind, const QString& id)
         }
         break;
     case ThemeStyleMode::WusicProxy:
-        style = new WusicProxyStyle(spec->style.palette);
+        // 基础样式固定为 Fusion, 主题插件只能通过 ThemePalette 参数影响绘制
+        style = new WusicProxyStyle(spec->style.palette, QStringLiteral("Fusion"));
         break;
     }
 

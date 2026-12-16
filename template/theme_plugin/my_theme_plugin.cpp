@@ -33,8 +33,6 @@ QVector<QString> MyThemePlugin::categories() const
 ThemePalette MyThemePlugin::create_palette() const
 {
     ThemePalette p;
-    p.name               = this->name();
-    p.author             = this->author();
     p.is_dark            = true;
 
     // ---- QPalette 角色 ----

@@ -12,11 +12,12 @@
 
 ## 插件如何被加载
 
-1. 插件 `.so` 放入应用可执行文件旁的 `plugins/` 目录(支持递归子目录);
+1. 插件 `.so` 放入应用可执行文件旁的 `plugins/` 目录(支持递归子目录, 但 `plugins/styles/`
+   留给 Qt 的 `QStylePlugin`, 不会被 Wusic 插件管理器加载);
 2. `PluginManager::scan_directory()` 扫描目录, 对 `.so` 调用 `load_plugin()`;
 3. `QPluginLoader` 读取动态库内嵌元数据(`Q_PLUGIN_METADATA` 声明的 IID 与 json);
 4. `qobject_cast<IBasicPlugin*>` 校验基础接口, 注册进管理器;
-5. 主题: `ThemeManager::external_themes()` 列出, 可在设置中按名称切换;
+5. 主题: `ThemeManager::themes()` 列出, 可在设置中按名称切换;
    EQ: `EQWidget` 通过 `plugin_manager()->plugins<IEqPlugin>()` 枚举显示在面板下拉框。
 
 ## 样板代码要求(必须满足)
@@ -59,7 +60,7 @@ Q_PLUGIN_METADATA(IID "com.wusicplayer.IThemePlugin/1.0" FILE "my_theme_plugin.j
 - `CMAKE_AUTOMOC ON`(头文件含 `Q_OBJECT`, 必须由 moc 处理);
 - 构建为 `MODULE` 库(非 `SHARED`), 去掉 `lib` 前缀(`PREFIX ""`);
 - 链接 `Qt6::Core`(必需)与 `Qt6::Widgets`(EQ 插件返回 QWidget 必需);
-- include 路径指向 WusicPlayer 项目的 `include/`(接口头)与 `src/`(如 `theme_palette.h`)。
+- include 路径只需指向 WusicPlayer 项目的 `include/`(接口头与 `plugin/theme/theme_palette.h`; 不再需要 `src/`)。
 
 ### 6. 宿主要求(重要)
 
@@ -75,8 +76,10 @@ Q_PLUGIN_METADATA(IID "com.wusicplayer.IThemePlugin/1.0" FILE "my_theme_plugin.j
 | 接口           | 头文件                    | 必须实现                                                                                                |
 | -------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `IBasicPlugin` | `plugin/i_basic_plugin.h` | `id/name/version/description/author/categories`                                                         |
-| `IThemePlugin` | `plugin/i_theme_plugin.h` | `create_palette()` 返回完整 `ThemePalette`                                                              |
+| `IThemePlugin` | `plugin/i_theme_plugin.h` | `create_palette()` 返回纯数据 `ThemePalette`                                                            |
 | `IEqPlugin`    | `plugin/i_eq_plugin.h`    | `create_eq_widget/eq_config/apply_current/revert/reset/restore_from_config` + 信号 `sgn_config_changed` |
 
-> `ThemePalette` 结构见 `src/core/theme/theme_palette.h`(QPalette 角色 + 语义颜色 + 尺寸)。
+> `ThemePalette` 结构见 `include/plugin/theme/theme_palette.h`(QPalette 角色 + 语义颜色 + 受限尺寸参数 + schema 版本)。
+> 主题插件只提供数据, 绘制由宿主内置的 `WusicProxyStyle`(基础样式固定 Fusion)完成;
+> 缺失或非法的颜色/尺寸会回退到与 `is_dark` 对应的内置默认值。
 > 参考调色板:`src/core/theme/builtin/wusic_dark_palette.h`。

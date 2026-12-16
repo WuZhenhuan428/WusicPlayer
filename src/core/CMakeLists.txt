@@ -61,8 +61,9 @@ add_library(wusic_core STATIC
     config_manager/language_settings.h
     config_manager/language_settings.cpp
 
-    theme/theme_palette.h
     theme/theme_types.h
+    theme/theme_validation.h
+    theme/theme_validation.cpp
     theme/wusic_proxy_style.h
     theme/wusic_proxy_style.cpp
     theme/theme_manager.h
@@ -71,6 +72,7 @@ add_library(wusic_core STATIC
     theme/builtin/wusic_light_palette.h
     theme/builtin/builtin_theme_plugin.h
     theme/builtin/builtin_theme_plugin.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../include/plugin/theme/theme_palette.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../../include/plugin/i_theme_plugin.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../../include/plugin/eq_types.h
 

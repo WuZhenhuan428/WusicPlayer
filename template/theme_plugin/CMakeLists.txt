@@ -17,8 +17,7 @@ add_library(wusic_theme_mytheme MODULE
 )
 
 target_include_directories(wusic_theme_mytheme PRIVATE
-    "${WUSIC_ROOT}/include" # 插件接口头(plugin/i_theme_plugin.h 等)
-    "${WUSIC_ROOT}/src"     # 项目源码头(theme_palette.h 等)
+    "${WUSIC_ROOT}/include" # 对外接口头(plugin/i_theme_plugin.h 与 plugin/theme/theme_palette.h)
 )
 
 target_link_libraries(wusic_theme_mytheme PRIVATE Qt6::Core Qt6::Widgets)
