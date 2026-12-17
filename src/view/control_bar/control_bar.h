@@ -54,6 +54,10 @@ signals:
 private:
     void update_volume_slider_icon(int volume_by_percent);
     void update_mode_icon(const QString& icon_url);
+    void update_volume_slider_hover_hint(int percent);
+    void update_play_pause_hover_hint(bool next_is_play);
+    void update_play_mode_hover_hint(PlayMode mode);
+    void update_position_slider_hover_hint();
 
 private:
     QPushButton* btn_play_pause_;

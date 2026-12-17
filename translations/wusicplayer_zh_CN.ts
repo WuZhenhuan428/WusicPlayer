@@ -203,34 +203,94 @@
 <context>
     <name>ControlBar</name>
     <message>
-        <location filename="../src/view/control_bar/control_bar.cpp" line="76"/>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="35"/>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="39"/>
+        <source>Previous track</source>
+        <translation>上一首</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="43"/>
+        <source>Next track</source>
+        <translation>下一首</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="47"/>
+        <source>Select the output audio device</source>
+        <translation>选择音频输出设备</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="55"/>
+        <source>Click to mute</source>
+        <translation>点击以静音</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="82"/>
         <source>In order</source>
         <translation>顺序播放</translation>
     </message>
     <message>
-        <location filename="../src/view/control_bar/control_bar.cpp" line="77"/>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="83"/>
         <source>Loop</source>
         <translation>循环播放</translation>
     </message>
     <message>
-        <location filename="../src/view/control_bar/control_bar.cpp" line="78"/>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="84"/>
         <source>Shuffle</source>
         <translation>随机播放</translation>
     </message>
     <message>
-        <location filename="../src/view/control_bar/control_bar.cpp" line="79"/>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="85"/>
         <source>Out of order by track</source>
         <translation>乱序（音轨）</translation>
     </message>
     <message>
-        <location filename="../src/view/control_bar/control_bar.cpp" line="80"/>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="86"/>
         <source>Out of order by group</source>
         <translation>乱序（分组）</translation>
     </message>
     <message>
-        <location filename="../src/view/control_bar/control_bar.cpp" line="270"/>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="280"/>
         <source>Follow System Device</source>
         <translation>跟随系统设备</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="348"/>
+        <source>Play</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="348"/>
+        <source>Pause</source>
+        <translation>暂停</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="355"/>
+        <source>Current mode: in order</source>
+        <translation>当前状态：顺序播放</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="358"/>
+        <source>Current mode: loop</source>
+        <translation>当前状态：循环播放</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="361"/>
+        <source>Current mode: shuffle</source>
+        <translation>当前状态：随机播放</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="364"/>
+        <source>Current mode: out of order by track</source>
+        <translation>当前状态：音轨乱序</translation>
+    </message>
+    <message>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="367"/>
+        <source>Current mode: out of order by group</source>
+        <translation>当前状态：分组乱序</translation>
     </message>
 </context>
 <context>

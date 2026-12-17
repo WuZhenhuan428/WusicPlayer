@@ -1,6 +1,7 @@
 #include "view/control_bar/control_bar.h"
 
 #include "core/theme/theme_manager.h"
+#include <QEnterEvent>
 #include <QIcon>
 #include <magic_enum/magic_enum.hpp>
 
@@ -28,25 +29,32 @@ ControlBar::ControlBar(QWidget* parent) : QWidget(parent)
 {
     btn_play_pause_ = new QPushButton(this);
     btn_play_pause_->setIcon(QIcon(icon_path("play")));
+    update_play_pause_hover_hint(true);
 
     btn_stop_ = new QPushButton(this);
     btn_stop_->setIcon(QIcon(icon_path("stop")));
+    btn_stop_->setToolTip(tr("Stop"));
 
     btn_prev_ = new QPushButton(this);
     btn_prev_->setIcon(QIcon(icon_path("prev")));
+    btn_prev_->setToolTip(tr("Previous track"));
 
     btn_next_ = new QPushButton(this);
     btn_next_->setIcon(QIcon(icon_path("next")));
+    btn_next_->setToolTip(tr("Next track"));
 
     btn_devices_ = new QPushButton(this);
     btn_devices_->setIcon(QIcon(icon_path("device")));
+    btn_devices_->setToolTip(tr("Select the output audio device"));
 
     // TODO: load correct icons when restore config status
     btn_mode_ = new QPushButton(this);
     btn_mode_->setIcon(QIcon(icon_path("in_order")));
+    this->update_play_mode_hover_hint(PlayMode{});
 
     btn_mute_ = new QPushButton(this);
     btn_mute_->setIcon(QIcon(icon_path("volume_3")));
+    btn_mute_->setToolTip(tr("Click to mute"));
 
     btn_devices_->setFixedSize(kBtnSize, kBtnSize);
     btn_play_pause_->setFixedSize(kBtnSize, kBtnSize);
@@ -82,18 +90,21 @@ ControlBar::ControlBar(QWidget* parent) : QWidget(parent)
     act_group_              = new QActionGroup(this);
     act_group_->setExclusive(true);
 
-    menu_devices_    = new QMenu(this);
+    menu_devices_  = new QMenu(this);
 
-    /// Position Bar: position/Duration
-    slider_position_ = new QSlider(Qt::Horizontal, this);
-    slider_position_->setRange(0, 100);
-    /// bar's time progress
+    // bar's time progress
     time_progress_ = new TimeProgress(this);
     slider_volume_ = new QSlider(Qt::Horizontal, this);
     slider_volume_->setRange(0, 100);
     slider_volume_->setValue(100);
     slider_volume_->setMinimumWidth(kSliderVolumeMinWidth);
     slider_volume_->setMaximumWidth(kSliderVolumeMaxWidth);
+    update_volume_slider_hover_hint(current_volume_pct_);
+    // Position Bar: position/Duration
+    // position slider hovers depends on time_progress_
+    slider_position_ = new QSlider(Qt::Horizontal, this);
+    slider_position_->setRange(0, 100);
+    update_position_slider_hover_hint();
 
     hbl_main_ = new QHBoxLayout(this);
     hbl_main_->addWidget(btn_play_pause_);
@@ -127,6 +138,7 @@ ControlBar::ControlBar(QWidget* parent) : QWidget(parent)
         } else {
             emit sgn_btn_play_pause_clicked(true);
         }
+        this->update_play_pause_hover_hint(!is_playing_);
     });
     connect(btn_stop_, &QPushButton::clicked, this, [this]() { emit sgn_btn_stop_clicked(); });
     connect(btn_next_, &QPushButton::clicked, this, [this]() { emit sgn_btn_next_clicked(); });
@@ -198,6 +210,7 @@ void ControlBar::update_duration(qint64 duration_ms)
     qint64 duration_s = duration_ms / 1000;
     slider_position_->setRange(0, static_cast<int>(duration_s));
     time_progress_->set_total_time(duration_s);
+    update_position_slider_hover_hint();
 }
 
 void ControlBar::update_position(qint64 position_ms)
@@ -206,6 +219,7 @@ void ControlBar::update_position(qint64 position_ms)
         slider_position_->setValue(static_cast<int>(position_ms) / 1000);
         time_progress_->set_current_time(position_ms / 1000);
     }
+    update_position_slider_hover_hint();
 }
 
 void ControlBar::update_volume_slider(int percent)
@@ -213,6 +227,7 @@ void ControlBar::update_volume_slider(int percent)
     if (!slider_volume_->isSliderDown()) {
         slider_volume_->setValue(percent);
     }
+    update_volume_slider_hover_hint(percent);
 }
 
 void ControlBar::update_mute_button(bool muted)
@@ -258,6 +273,8 @@ void ControlBar::set_play_mode(PlayMode mode)
         current_mode_icon_ = QStringLiteral("out_of_order_track");
         this->update_mode_icon(icon_path("out_of_order_track"));
     }
+
+    update_play_mode_hover_hint(mode);
 }
 
 void ControlBar::set_device(const QVector<AudioDeviceInfo>& devices, const QByteArray& current_id)
@@ -326,4 +343,40 @@ void ControlBar::update_mode_icon(const QString& icon_url)
 {
     QIcon icon(icon_url);
     btn_mode_->setIcon(icon);
+}
+
+void ControlBar::update_volume_slider_hover_hint(int percent)
+{
+    this->slider_volume_->setToolTip(QString::number(percent));
+}
+
+void ControlBar::update_play_pause_hover_hint(bool next_is_play)
+{
+    this->btn_play_pause_->setToolTip(next_is_play ? tr("Play") : tr("Pause"));
+}
+
+void ControlBar::update_play_mode_hover_hint(PlayMode mode)
+{
+    switch (mode) {
+    case PlayMode::InOrder:
+        this->btn_mode_->setToolTip(tr("Current mode: in order"));
+        return;
+    case PlayMode::Loop:
+        this->btn_mode_->setToolTip(tr("Current mode: loop"));
+        return;
+    case PlayMode::Shuffle:
+        this->btn_mode_->setToolTip(tr("Current mode: shuffle"));
+        return;
+    case PlayMode::OutOfOrderByTrack:
+        this->btn_mode_->setToolTip(tr("Current mode: out of order by track"));
+        return;
+    case PlayMode::OutOfOrderByGroup:
+        this->btn_mode_->setToolTip(tr("Current mode: out of order by group"));
+        return;
+    }
+}
+
+void ControlBar::update_position_slider_hover_hint()
+{
+    this->slider_position_->setToolTip(time_progress_->get_time_by_string());
 }
