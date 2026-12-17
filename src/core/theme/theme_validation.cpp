@@ -39,8 +39,10 @@ ThemePalette sanitize_palette(const ThemePalette& palette, const QString& theme_
             invalid_colors.push_back(QString::fromLatin1(field));
         }
     };
-    auto fill_size = [&invalid_sizes](const char* field, int& value, int default_value) {
-        if (value <= 0) {
+    // 尺寸字段的合法下界不同: 圆角允许 0(直角), 宽度/高度/间距必须为正
+    auto fill_size = [&invalid_sizes](const char* field, int& value, int default_value,
+                                      int min_value) {
+        if (value < min_value) {
             value = default_value;
             invalid_sizes.push_back(QString::fromLatin1(field));
         }
@@ -71,14 +73,14 @@ ThemePalette sanitize_palette(const ThemePalette& palette, const QString& theme_
     fill_color("item_selected", result.item_selected, fallback.item_selected);
     fill_color("frame_border", result.frame_border, fallback.frame_border);
 
-    fill_size("button_radius", result.button_radius, fallback.button_radius);
-    fill_size("panel_radius", result.panel_radius, fallback.panel_radius);
-    fill_size("menu_radius", result.menu_radius, fallback.menu_radius);
-    fill_size("scroll_bar_width", result.scroll_bar_width, fallback.scroll_bar_width);
-    fill_size("slider_groove_h", result.slider_groove_h, fallback.slider_groove_h);
-    fill_size("slider_handle_w", result.slider_handle_w, fallback.slider_handle_w);
-    fill_size("separator_w", result.separator_w, fallback.separator_w);
-    fill_size("tab_bar_height", result.tab_bar_height, fallback.tab_bar_height);
+    fill_size("button_radius", result.button_radius, fallback.button_radius, 0);
+    fill_size("panel_radius", result.panel_radius, fallback.panel_radius, 0);
+    fill_size("menu_radius", result.menu_radius, fallback.menu_radius, 0);
+    fill_size("scroll_bar_width", result.scroll_bar_width, fallback.scroll_bar_width, 1);
+    fill_size("slider_groove_h", result.slider_groove_h, fallback.slider_groove_h, 1);
+    fill_size("slider_handle_w", result.slider_handle_w, fallback.slider_handle_w, 1);
+    fill_size("separator_w", result.separator_w, fallback.separator_w, 1);
+    fill_size("tab_bar_height", result.tab_bar_height, fallback.tab_bar_height, 1);
 
     if (!invalid_colors.isEmpty()) {
         logger->warn("[ThemeManager] theme '{}' has invalid/missing color(s): {}; "

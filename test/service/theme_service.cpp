@@ -8,6 +8,8 @@
 
 #include <QStyleFactory>
 
+#include <utility>
+
 #include <catch2/catch_test_macros.hpp>
 
 namespace
@@ -25,6 +27,21 @@ public:
     }
     ThemePluginGuard(const ThemePluginGuard&)            = delete;
     ThemePluginGuard& operator=(const ThemePluginGuard&) = delete;
+};
+
+class ThemeApplierGuard
+{
+public:
+    explicit ThemeApplierGuard(ThemeManager::ThemeApplier applier)
+    {
+        ThemeManager::instance().set_theme_applier(std::move(applier));
+    }
+    ~ThemeApplierGuard()
+    {
+        ThemeManager::instance().set_theme_applier(nullptr);
+    }
+    ThemeApplierGuard(const ThemeApplierGuard&)            = delete;
+    ThemeApplierGuard& operator=(const ThemeApplierGuard&) = delete;
 };
 
 const ThemeEntry* find_entry(const QVector<ThemeEntry>& entries, ThemeKind kind, const QString& id)
@@ -236,8 +253,75 @@ TEST_CASE("ThemeManager: 无内建主题时回退解析返回空", "[theme]")
     CHECK_FALSE(ThemeManager::instance().apply_stored_theme());
 }
 
+TEST_CASE("ThemeManager: 配置主题应用失败时回退内建主题", "[theme]")
+{
+    BuiltinThemeFixture fixture;
+
+    ThemeManager::instance().load_from_json(
+        theme_config(QStringLiteral("qt_style"), QStringLiteral("Fusion")));
+
+    QVector<ThemeSpec> attempts;
+    ThemeApplierGuard guard([&attempts](const ThemeSpec& spec) {
+        attempts.push_back(spec);
+        return spec.entry.kind != ThemeKind::QtStyle;
+    });
+
+    CHECK(ThemeManager::instance().apply_stored_theme());
+    REQUIRE(attempts.size() == 2);
+    CHECK(attempts.at(0).entry.kind == ThemeKind::QtStyle);
+    CHECK(attempts.at(0).entry.id == QStringLiteral("Fusion"));
+    CHECK(attempts.at(1).entry.kind == ThemeKind::Builtin);
+    CHECK(attempts.at(1).entry.id == QStringLiteral("wusic.theme.dark"));
+
+    const ThemeEntry& current = ThemeManager::instance().current_entry();
+    CHECK(current.kind == ThemeKind::Builtin);
+    CHECK(current.id == QStringLiteral("wusic.theme.dark"));
+}
+
+TEST_CASE("ThemeManager: 配置主题应用成功时不再尝试内建回退", "[theme]")
+{
+    BuiltinThemeFixture fixture;
+
+    ThemeManager::instance().load_from_json(
+        theme_config(QStringLiteral("qt_style"), QStringLiteral("Fusion")));
+
+    QVector<ThemeSpec> attempts;
+    ThemeApplierGuard guard([&attempts](const ThemeSpec& spec) {
+        attempts.push_back(spec);
+        return true;
+    });
+
+    CHECK(ThemeManager::instance().apply_stored_theme());
+    REQUIRE(attempts.size() == 1);
+    CHECK(attempts.first().entry.kind == ThemeKind::QtStyle);
+    CHECK(attempts.first().entry.id == QStringLiteral("Fusion"));
+    CHECK(ThemeManager::instance().current_entry().id == QStringLiteral("Fusion"));
+}
+
+TEST_CASE("ThemeManager: 所有候选主题应用失败时保持当前主题", "[theme]")
+{
+    BuiltinThemeFixture fixture;
+    const ThemeEntry before = ThemeManager::instance().current_entry();
+
+    ThemeManager::instance().load_from_json(
+        theme_config(QStringLiteral("qt_style"), QStringLiteral("Fusion")));
+
+    ThemeApplierGuard guard([](const ThemeSpec&) { return false; });
+
+    CHECK_FALSE(ThemeManager::instance().apply_stored_theme());
+    const ThemeEntry& after = ThemeManager::instance().current_entry();
+    CHECK(after.kind == before.kind);
+    CHECK(after.id == before.id);
+}
+
 TEST_CASE("ThemeManager: 持久化使用 kind 与 id 且不再写旧字段", "[theme]")
 {
+    BuiltinThemeFixture fixture;
+    ThemeManager::instance().load_from_json(
+        theme_config(QStringLiteral("qt_style"), QStringLiteral("Fusion")));
+    ThemeApplierGuard guard([](const ThemeSpec&) { return true; });
+    REQUIRE(ThemeManager::instance().apply_stored_theme());
+
     const QJsonObject saved = ThemeManager::instance().save_to_json();
     CHECK(saved.value("kind").toString() == QStringLiteral("qt_style"));
     CHECK(saved.value("id").toString() == QStringLiteral("Fusion"));

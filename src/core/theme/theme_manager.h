@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QVector>
 
+#include <functional>
 #include <optional>
 
 class QStyle;
@@ -28,6 +29,11 @@ public:
 
     /// 所有可选主题的统一列表(顺序: Qt 样式 → 内建主题 → 外部主题插件)
     [[nodiscard]] QVector<ThemeEntry> themes() const;
+
+    /// 测试注入: 替换 `apply_spec()` 中真正设置 QStyle/QPalette 的步骤;
+    /// 返回 true 表示应用成功, 由 ThemeManager 继续更新当前主题并广播信号。传空恢复默认实现。
+    using ThemeApplier = std::function<bool(const ThemeSpec&)>;
+    void set_theme_applier(ThemeApplier applier);
 
     /// 应用主题: 按 kind + id 统一分派; 成功返回 true 并更新当前主题
     bool apply_theme(ThemeKind kind, const QString& id);
@@ -91,11 +97,13 @@ private:
     ThemeManager();
 
     [[nodiscard]] std::optional<ThemeSpec> build_spec(ThemeKind kind, const QString& id) const;
-    [[nodiscard]] std::optional<ThemeSpec> resolve_stored_spec() const;
+    [[nodiscard]] std::optional<ThemeSpec> build_fallback_spec() const;
+    [[nodiscard]] QVector<ThemeSpec> resolve_stored_specs() const;
     bool apply_spec(const ThemeSpec& spec);
 
     // 非拥有: 组合根注入的 PluginManager(主题插件统一登记处)
     PluginManager* plugin_manager_ = nullptr;
+    ThemeApplier theme_applier_; // 仅测试注入; 为空时走 QApplication 默认实现
 
     ThemeEntry current_entry_{
         ThemeKind::QtStyle,

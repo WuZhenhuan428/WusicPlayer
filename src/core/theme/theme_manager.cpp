@@ -8,6 +8,8 @@
 #include <QStyle>
 #include <QStyleFactory>
 
+#include <utility>
+
 #include "core/logger/logger_manager.h"
 #include "core/plugin_manager/plugin_manager.h"
 #include "core/theme/theme_validation.h"
@@ -210,20 +212,13 @@ bool ThemeManager::apply_theme(ThemeKind kind, const QString& id)
     return apply_spec(*spec);
 }
 
-std::optional<ThemeSpec> ThemeManager::resolve_stored_spec() const
+void ThemeManager::set_theme_applier(ThemeApplier applier)
 {
-    if (stored_selection_.valid) {
-        auto spec = build_spec(stored_selection_.kind, stored_selection_.id);
-        if (spec) {
-            return spec;
-        }
-        logger->warn(
-            "[ThemeManager] saved theme '{}' is unavailable; falling back to built-in theme",
-            stored_selection_.id);
-    } else if (stored_selection_.has_section) {
-        logger->warn("[ThemeManager] theme config is invalid; falling back to built-in theme");
-    }
+    theme_applier_ = std::move(applier);
+}
 
+std::optional<ThemeSpec> ThemeManager::build_fallback_spec() const
+{
     IThemePlugin* fallback = nullptr;
     if (plugin_manager_ != nullptr) {
         for (IThemePlugin* plugin : plugin_manager_->builtin_plugins<IThemePlugin>()) {
@@ -243,58 +238,105 @@ std::optional<ThemeSpec> ThemeManager::resolve_stored_spec() const
         logger->error("[ThemeManager] no built-in theme available; keeping current style");
         return std::nullopt;
     }
+    return build_spec(ThemeKind::Builtin, fallback->id());
+}
 
-    auto spec = build_spec(ThemeKind::Builtin, fallback->id());
-    if (spec) {
-        logger->info("[ThemeManager] using built-in fallback theme '{}'", fallback->id());
+QVector<ThemeSpec> ThemeManager::resolve_stored_specs() const
+{
+    QVector<ThemeSpec> specs;
+    if (stored_selection_.valid) {
+        auto spec = build_spec(stored_selection_.kind, stored_selection_.id);
+        if (spec) {
+            specs.push_back(*spec);
+        } else {
+            logger->warn(
+                "[ThemeManager] saved theme '{}' is unavailable; falling back to built-in theme",
+                stored_selection_.id);
+        }
+    } else if (stored_selection_.has_section) {
+        logger->warn("[ThemeManager] theme config is invalid; falling back to built-in theme");
     }
-    return spec;
+
+    auto fallback = build_fallback_spec();
+    if (!fallback) {
+        return specs;
+    }
+    const bool same_as_first = !specs.isEmpty() &&
+                               specs.first().entry.kind == fallback->entry.kind &&
+                               specs.first().entry.id == fallback->entry.id;
+    if (!same_as_first) {
+        if (specs.isEmpty()) {
+            logger->info("[ThemeManager] using built-in fallback theme '{}'", fallback->entry.id);
+        }
+        specs.push_back(*fallback);
+    }
+    return specs;
 }
 
 std::optional<ThemeEntry> ThemeManager::resolve_stored_theme() const
 {
-    const auto spec = resolve_stored_spec();
-    if (!spec) {
+    const auto specs = resolve_stored_specs();
+    if (specs.isEmpty()) {
         return std::nullopt;
     }
-    return spec->entry;
+    return specs.first().entry;
 }
 
 bool ThemeManager::apply_stored_theme()
 {
-    const auto spec = resolve_stored_spec();
-    if (!spec) {
+    const auto specs = resolve_stored_specs();
+    if (specs.isEmpty()) {
         return false;
     }
-    return apply_spec(*spec);
+    for (int i = 0; i < specs.size(); ++i) {
+        if (apply_spec(specs.at(i))) {
+            return true;
+        }
+        if (i + 1 < specs.size()) {
+            logger->warn("[ThemeManager] failed to apply theme '{}'; trying built-in fallback '{}'",
+                         specs.at(i).entry.id, specs.at(i + 1).entry.id);
+        }
+    }
+    logger->error("[ThemeManager] failed to apply all candidate themes; keeping current style");
+    return false;
 }
 
 bool ThemeManager::apply_spec(const ThemeSpec& spec)
 {
-    auto* app = qobject_cast<QApplication*>(QCoreApplication::instance());
-    if (app == nullptr) {
-        logger->warn("[ThemeManager] QApplication not ready, skip applying theme '{}'",
-                     spec.entry.name);
-        return false;
-    }
-
-    QStyle* style = nullptr;
-    switch (spec.style.mode) {
-    case ThemeStyleMode::QStyleFactoryKey:
-        style = QStyleFactory::create(spec.style.style_key);
-        if (style == nullptr) {
-            logger->warn("[ThemeManager] failed to create Qt style '{}'", spec.style.style_key);
+    QStyle* applied_style = nullptr;
+    if (theme_applier_) {
+        if (!theme_applier_(spec)) {
             return false;
         }
-        break;
-    case ThemeStyleMode::WusicProxy:
-        // 基础样式固定为 Fusion, 主题插件只能通过 ThemePalette 参数影响绘制
-        style = new WusicProxyStyle(spec.style.palette, QStringLiteral("Fusion"));
-        break;
-    }
+        auto* app     = qobject_cast<QApplication*>(QCoreApplication::instance());
+        applied_style = app != nullptr ? app->style() : nullptr;
+    } else {
+        auto* app = qobject_cast<QApplication*>(QCoreApplication::instance());
+        if (app == nullptr) {
+            logger->warn("[ThemeManager] QApplication not ready, skip applying theme '{}'",
+                         spec.entry.name);
+            return false;
+        }
 
-    app->setStyle(style); // QApplication 接管所有权
-    app->setPalette(style->standardPalette());
+        QStyle* style = nullptr;
+        switch (spec.style.mode) {
+        case ThemeStyleMode::QStyleFactoryKey:
+            style = QStyleFactory::create(spec.style.style_key);
+            if (style == nullptr) {
+                logger->warn("[ThemeManager] failed to create Qt style '{}'", spec.style.style_key);
+                return false;
+            }
+            break;
+        case ThemeStyleMode::WusicProxy:
+            // 基础样式固定为 Fusion, 主题插件只能通过 ThemePalette 参数影响绘制
+            style = new WusicProxyStyle(spec.style.palette, QStringLiteral("Fusion"));
+            break;
+        }
+
+        app->setStyle(style); // QApplication 接管所有权
+        app->setPalette(style->standardPalette());
+        applied_style = app->style();
+    }
 
     current_entry_ = spec.entry;
     if (spec.style.mode == ThemeStyleMode::WusicProxy) {
@@ -302,7 +344,7 @@ bool ThemeManager::apply_spec(const ThemeSpec& spec)
     } else {
         current_palette_.reset();
     }
-    current_style_ = app->style();
+    current_style_ = applied_style;
     logger->info("[ThemeManager] applied theme '{}' (kind={}, id={})", spec.entry.name,
                  kind_to_string(spec.entry.kind), spec.entry.id);
     emit sgn_theme_changed();
