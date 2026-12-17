@@ -12,6 +12,7 @@
 #include "core/event_bus.h"
 #include "core/logger/log_sink_gui.h"
 #include "core/notification_types.h"
+#include "core/theme/builtin/builtin_theme_ids.h"
 #include "core/theme/builtin/builtin_theme_plugin.h"
 #include "core/theme/builtin/wusic_dark_palette.h"
 #include "core/theme/builtin/wusic_light_palette.h"
@@ -129,13 +130,13 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
 
     // 内建主题插件: 替代原有 register_builtin_palette, 统一走 PluginManager 内建通路
     builtin_dark_plugin_ = std::make_unique<BuiltinThemePlugin>(
-        QStringLiteral("wusic.theme.dark"), QStringLiteral("Wusic Dark"), QStringLiteral("1.0.0"),
-        QStringLiteral("Built-in dark theme"), QStringLiteral("WusicPlayer"),
-        QVector<QString>{QStringLiteral("theme")}, dark_palette());
+        QString::fromLatin1(wusic::theme::builtin::kDarkThemeId), QStringLiteral("Wusic Dark"),
+        QStringLiteral("1.0.0"), QStringLiteral("Built-in dark theme"),
+        QStringLiteral("WusicPlayer"), QVector<QString>{QStringLiteral("theme")}, dark_palette());
     builtin_light_plugin_ = std::make_unique<BuiltinThemePlugin>(
-        QStringLiteral("wusic.theme.light"), QStringLiteral("Wusic Light"), QStringLiteral("1.0.0"),
-        QStringLiteral("Built-in light theme"), QStringLiteral("WusicPlayer"),
-        QVector<QString>{QStringLiteral("theme")}, light_palette());
+        QString::fromLatin1(wusic::theme::builtin::kLightThemeId), QStringLiteral("Wusic Light"),
+        QStringLiteral("1.0.0"), QStringLiteral("Built-in light theme"),
+        QStringLiteral("WusicPlayer"), QVector<QString>{QStringLiteral("theme")}, light_palette());
     plugin_controller_->register_builtin(builtin_dark_plugin_.get());
     plugin_controller_->register_builtin(builtin_light_plugin_.get());
     // 主题管理器改为从 PluginManager 获取主题插件(内建 + 外部 .so)

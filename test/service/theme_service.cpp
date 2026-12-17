@@ -1,5 +1,6 @@
 #include "service/theme_service.h"
 #include "core/plugin_manager/plugin_manager.h"
+#include "core/theme/builtin/builtin_theme_ids.h"
 #include "core/theme/builtin/builtin_theme_plugin.h"
 #include "core/theme/builtin/wusic_dark_palette.h"
 #include "core/theme/builtin/wusic_light_palette.h"
@@ -53,6 +54,30 @@ const ThemeEntry* find_entry(const QVector<ThemeEntry>& entries, ThemeKind kind,
     }
     return nullptr;
 }
+
+int find_index(const QVector<ThemeEntry>& entries, ThemeKind kind, const QString& id)
+{
+    for (int i = 0; i < entries.size(); ++i) {
+        if (entries.at(i).kind == kind && entries.at(i).id == id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+class CountingThemePlugin final : public BuiltinThemePlugin
+{
+public:
+    using BuiltinThemePlugin::BuiltinThemePlugin;
+
+    [[nodiscard]] ThemePalette create_palette() const override
+    {
+        ++create_palette_calls;
+        return BuiltinThemePlugin::create_palette();
+    }
+
+    mutable int create_palette_calls = 0;
+};
 } // namespace
 
 TEST_CASE("ThemeManager: 统一主题列表按类型收集", "[theme]")
@@ -251,6 +276,108 @@ TEST_CASE("ThemeManager: 无内建主题时回退解析返回空", "[theme]")
     CHECK_FALSE(ThemeManager::instance().resolve_stored_theme().has_value());
     // 无 QApplication 时跳过应用, 不改变当前主题
     CHECK_FALSE(ThemeManager::instance().apply_stored_theme());
+}
+
+TEST_CASE("ThemeManager: 内置主题列表顺序稳定且回退优先深色", "[theme]")
+{
+    BuiltinThemeFixture fixture;
+
+    const QVector<ThemeEntry> entries = ThemeManager::instance().themes();
+    const int dark_index  = find_index(entries, ThemeKind::Builtin,
+                                       QString::fromLatin1(wusic::theme::builtin::kDarkThemeId));
+    const int light_index = find_index(entries, ThemeKind::Builtin,
+                                       QString::fromLatin1(wusic::theme::builtin::kLightThemeId));
+    REQUIRE(dark_index >= 0);
+    REQUIRE(light_index >= 0);
+    CHECK(dark_index < light_index);
+}
+
+TEST_CASE("ThemeManager: 缺少深色内置主题时回退到其余内置主题", "[theme]")
+{
+    PluginManager pm;
+    BuiltinThemePlugin light(QString::fromLatin1(wusic::theme::builtin::kLightThemeId),
+                             QStringLiteral("Wusic Light"), QStringLiteral("1.0.0"),
+                             QStringLiteral("Built-in light theme"), QStringLiteral("WusicPlayer"),
+                             QVector<QString>{QStringLiteral("theme")}, light_palette());
+    ThemePluginGuard guard(&pm);
+    pm.register_builtin(&light);
+
+    ThemeManager::instance().load_from_json(
+        theme_config(QStringLiteral("bad_kind"), QStringLiteral("whatever")));
+    const auto resolved = ThemeManager::instance().resolve_stored_theme();
+    REQUIRE(resolved.has_value());
+    CHECK(resolved->kind == ThemeKind::Builtin);
+    CHECK(resolved->id == QString::fromLatin1(wusic::theme::builtin::kLightThemeId));
+}
+
+TEST_CASE("ThemeManager: 插件主题采样与配置解析只执行一次", "[theme]")
+{
+    PluginManager pm;
+    CountingThemePlugin counting(
+        QStringLiteral("com.wusicplayer.theme.counting"), QStringLiteral("Counting Theme"),
+        QStringLiteral("1.0.0"), QStringLiteral("Counting palette test"),
+        QStringLiteral("WusicPlayer"), QVector<QString>{QStringLiteral("theme")}, dark_palette());
+    ThemePluginGuard guard(&pm);
+    pm.register_builtin(&counting);
+
+    ThemeManager::instance().load_from_json(theme_config(QStringLiteral("builtin"), counting.id()));
+
+    const auto resolved = ThemeManager::instance().resolve_stored_theme();
+    REQUIRE(resolved.has_value());
+    CHECK(resolved->id == counting.id());
+    CHECK(counting.create_palette_calls == 1);
+
+    ThemeApplierGuard applier([](const ThemeSpec&) { return true; });
+    CHECK(ThemeManager::instance().apply_stored_theme());
+    CHECK(counting.create_palette_calls == 1);
+
+    const QVector<ThemeEntry> entries = ThemeManager::instance().themes();
+    CHECK(find_entry(entries, ThemeKind::Builtin, counting.id()) != nullptr);
+    CHECK(counting.create_palette_calls == 1);
+}
+
+TEST_CASE("ThemeManager: 图标模式变更使用独立信号", "[theme]")
+{
+    auto& manager     = ThemeManager::instance();
+    const auto before = manager.icon_mode();
+    const auto target = before == ThemeManager::IconMode::IconDark
+                            ? ThemeManager::IconMode::IconLight
+                            : ThemeManager::IconMode::IconDark;
+    int theme_changed = 0;
+    int icon_changed  = 0;
+    const auto conn1  = QObject::connect(&manager, &ThemeManager::sgn_theme_changed, &manager,
+                                         [&theme_changed]() { ++theme_changed; });
+    const auto conn2  = QObject::connect(&manager, &ThemeManager::sgn_icon_mode_changed, &manager,
+                                         [&icon_changed]() { ++icon_changed; });
+
+    manager.set_icon_mode(target);
+    CHECK(manager.icon_mode() == target);
+    CHECK(icon_changed == 1);
+    CHECK(theme_changed == 0);
+
+    manager.set_icon_mode(target);
+    CHECK(icon_changed == 1);
+
+    manager.set_icon_mode(before);
+    CHECK(icon_changed == 2);
+    CHECK(theme_changed == 0);
+
+    QObject::disconnect(conn1);
+    QObject::disconnect(conn2);
+}
+
+TEST_CASE("ThemeService: 图标模式读写委托给 ThemeManager", "[theme][service]")
+{
+    const auto before = ThemeService::icon_mode();
+    const auto target = before == ThemeManager::IconMode::IconDark
+                            ? ThemeManager::IconMode::IconLight
+                            : ThemeManager::IconMode::IconDark;
+
+    ThemeService::set_icon_mode(target);
+    CHECK(ThemeService::icon_mode() == target);
+
+    ThemeService::set_icon_mode(before);
+    CHECK(ThemeService::icon_mode() == before);
 }
 
 TEST_CASE("ThemeManager: 配置主题应用失败时回退内建主题", "[theme]")

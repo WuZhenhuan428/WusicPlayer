@@ -7,11 +7,32 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QIcon>
+#include <QStandardPaths>
 #include <QTranslator>
 #include <qtenvironmentvariables.h>
 
 #include "qtsingleapplication.h"
+
+namespace
+{
+QString resolve_executable_dir(const char* argv0)
+{
+    if (argv0 == nullptr) {
+        return {};
+    }
+    QString path = QString::fromLocal8Bit(argv0);
+    if (path.isEmpty()) {
+        return {};
+    }
+    const QString resolved = QStandardPaths::findExecutable(path);
+    if (!resolved.isEmpty()) {
+        path = resolved;
+    }
+    return QFileInfo(path).absolutePath();
+}
+} // namespace
 
 int main(int argc, char* argv[])
 {
@@ -20,6 +41,16 @@ int main(int argc, char* argv[])
     qputenv("QT_QPA_PLATFORM", "xcb");
     qputenv("QT_IM_MODULE", "fcitx");
 #endif
+
+    // Qt QStylePlugin 按约定从 <libraryPath>/styles 加载;
+    // 必须在 QApplication 构造前加入搜索路径, 否则 Qt 初始化样式工厂时可能看不到手动部署的插件。
+    // <app>/styles 由 windeployqt 默认布局提供, 应用目录本就在 Qt 默认 libraryPaths 中。
+    const QString app_dir = resolve_executable_dir(argc > 0 ? argv[0] : nullptr);
+    if (!app_dir.isEmpty()) {
+        const QString plugins_dir = app_dir + QStringLiteral("/plugins");
+        QDir().mkpath(plugins_dir + QStringLiteral("/styles"));
+        QCoreApplication::addLibraryPath(plugins_dir);
+    }
 
     // 单实例: 第二次启动不再新建窗口, 只通知已运行实例把主窗口提到前台后退出
     QtSingleApplication a(QStringLiteral("WuZhenhuan428.WusicPlayer"), argc, argv);
@@ -37,14 +68,6 @@ int main(int argc, char* argv[])
 
     QCoreApplication::setApplicationName("WusicPlayer");
     QApplication::setWindowIcon(QIcon(":icons/main.ico"));
-
-    // ---- 主题样式插件路径初始化 ----
-    // Qt QStylePlugin 按约定从 <libraryPath>/styles 加载:
-    // - <app>/styles 是 windeployqt 的默认布局, Qt 默认把应用目录加入 libraryPaths, 自动可用;
-    // - <app>/plugins/styles 由这里显式加入搜索路径, 供手动部署时使用。
-    const QString plugins_dir = QCoreApplication::applicationDirPath() + QStringLiteral("/plugins");
-    QDir().mkpath(plugins_dir + QStringLiteral("/styles"));
-    QCoreApplication::addLibraryPath(plugins_dir);
 
     Player player;
     PlaybackController playback_controller(&player);

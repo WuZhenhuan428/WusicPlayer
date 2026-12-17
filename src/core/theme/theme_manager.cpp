@@ -8,10 +8,12 @@
 #include <QStyle>
 #include <QStyleFactory>
 
+#include <algorithm>
 #include <utility>
 
 #include "core/logger/logger_manager.h"
 #include "core/plugin_manager/plugin_manager.h"
+#include "core/theme/builtin/builtin_theme_ids.h"
 #include "core/theme/theme_validation.h"
 #include "plugin/i_theme_plugin.h"
 namespace
@@ -21,7 +23,7 @@ Logger* logger = LoggerManager::file_logger("theme", {"console", "gui"});
 
 /// Qt 样式没有明暗元信息, 用 standardPalette 的窗口底色亮度做启发式判断。
 /// 仅在真实 QApplication 下创建 QStyle(测试使用的 QCoreApplication 不能创建控件样式)。
-bool qt_style_is_dark(const QString& key)
+bool probe_qt_style_is_dark(const QString& key)
 {
     if (qobject_cast<QApplication*>(QCoreApplication::instance()) == nullptr) {
         return false;
@@ -33,18 +35,6 @@ bool qt_style_is_dark(const QString& key)
     const QColor window = style->standardPalette().color(QPalette::Window);
     delete style;
     return window.lightness() < 128;
-}
-
-ThemeEntry make_plugin_entry(ThemeKind kind, IThemePlugin* plugin)
-{
-    const ThemePalette palette = plugin->create_palette();
-    ThemeEntry entry;
-    entry.kind    = kind;
-    entry.id      = plugin->id();
-    entry.name    = plugin->name();
-    entry.author  = plugin->author();
-    entry.is_dark = palette.is_dark;
-    return entry;
 }
 
 IThemePlugin* find_plugin(PluginManager* manager, ThemeKind kind, const QString& id)
@@ -93,7 +83,12 @@ std::optional<ThemeKind> kind_from_string(const QString& value)
     return std::nullopt;
 }
 
-constexpr char kFallbackBuiltinId[] = "wusic.theme.dark";
+constexpr const char* kFallbackBuiltinId = wusic::theme::builtin::kDarkThemeId;
+
+QString plugin_cache_key(ThemeKind kind, const QString& id)
+{
+    return kind_to_string(kind) + QLatin1Char(':') + id;
+}
 } // namespace
 
 // ============================================================================
@@ -114,6 +109,7 @@ ThemeManager::ThemeManager() : QObject(nullptr) {}
 void ThemeManager::set_plugin_manager(PluginManager* plugin_manager)
 {
     plugin_manager_ = plugin_manager;
+    invalidate_plugin_caches();
 }
 
 void ThemeManager::scan_external_plugins(const QString& dir)
@@ -124,14 +120,57 @@ void ThemeManager::scan_external_plugins(const QString& dir)
         return;
     }
     plugin_manager_->scan_directory(dir);
+    invalidate_plugin_caches();
+}
+
+void ThemeManager::invalidate_plugin_caches() const
+{
+    plugin_theme_cache_.clear();
+    stored_plan_cache_.reset();
 }
 
 // ============================================================================
 // 查询可用主题列表
 // ============================================================================
 
+bool ThemeManager::qt_style_is_dark_cached(const QString& key) const
+{
+    const auto it = qt_style_dark_cache_.constFind(key);
+    if (it != qt_style_dark_cache_.constEnd()) {
+        return it.value();
+    }
+    const bool dark = probe_qt_style_is_dark(key);
+    qt_style_dark_cache_.insert(key, dark);
+    return dark;
+}
+
+ThemeManager::PluginThemeSample ThemeManager::sample_plugin_theme(ThemeKind kind,
+                                                                  IThemePlugin* plugin) const
+{
+    const QString key = plugin_cache_key(kind, plugin->id());
+    const auto it     = plugin_theme_cache_.constFind(key);
+    if (it != plugin_theme_cache_.constEnd() && it.value().plugin == plugin) {
+        return it.value();
+    }
+
+    PluginThemeSample sample;
+    sample.plugin       = plugin;
+    sample.entry.kind   = kind;
+    sample.entry.id     = plugin->id();
+    sample.entry.name   = plugin->name();
+    sample.entry.author = plugin->author();
+    // 插件返回的数据在此复制并校验一次; 列表展示与应用共用同一份采样结果
+    sample.palette = wusic::theme::sanitize_palette(plugin->create_palette(), sample.entry.name);
+    sample.entry.is_dark = sample.palette.is_dark;
+    plugin_theme_cache_.insert(key, sample);
+    return sample;
+}
+
 QVector<ThemeEntry> ThemeManager::themes() const
 {
+    // 主题列表刷新可能发生在插件增删之后, 丢弃旧的存储解析结果, 下次应用时重新解析
+    stored_plan_cache_.reset();
+
     QVector<ThemeEntry> entries;
 
     for (const QString& key : QStyleFactory::keys()) {
@@ -140,22 +179,38 @@ QVector<ThemeEntry> ThemeManager::themes() const
         entry.id      = key;
         entry.name    = key;
         entry.author  = QStringLiteral("Qt");
-        entry.is_dark = qt_style_is_dark(key);
+        entry.is_dark = qt_style_is_dark_cached(key);
         entries.push_back(entry);
     }
 
     if (plugin_manager_ == nullptr) {
         return entries;
     }
+
+    QVector<ThemeEntry> builtin_entries;
     for (IThemePlugin* plugin : plugin_manager_->builtin_plugins<IThemePlugin>()) {
         if (plugin != nullptr) {
-            entries.push_back(make_plugin_entry(ThemeKind::Builtin, plugin));
+            builtin_entries.push_back(sample_plugin_theme(ThemeKind::Builtin, plugin).entry);
         }
     }
+    std::ranges::sort(builtin_entries,
+                      [](const ThemeEntry& a, const ThemeEntry& b) { return a.id < b.id; });
+
+    QVector<ThemeEntry> external_entries;
     for (IThemePlugin* plugin : plugin_manager_->external_plugins<IThemePlugin>()) {
         if (plugin != nullptr) {
-            entries.push_back(make_plugin_entry(ThemeKind::WusicThemePlugin, plugin));
+            external_entries.push_back(
+                sample_plugin_theme(ThemeKind::WusicThemePlugin, plugin).entry);
         }
+    }
+    std::ranges::sort(external_entries,
+                      [](const ThemeEntry& a, const ThemeEntry& b) { return a.id < b.id; });
+
+    for (const ThemeEntry& entry : builtin_entries) {
+        entries.push_back(entry);
+    }
+    for (const ThemeEntry& entry : external_entries) {
+        entries.push_back(entry);
     }
     return entries;
 }
@@ -181,7 +236,7 @@ std::optional<ThemeSpec> ThemeManager::build_spec(ThemeKind kind, const QString&
         }
         spec.entry.name      = id;
         spec.entry.author    = QStringLiteral("Qt");
-        spec.entry.is_dark   = qt_style_is_dark(id);
+        spec.entry.is_dark   = qt_style_is_dark_cached(id);
         spec.style.mode      = ThemeStyleMode::QStyleFactoryKey;
         spec.style.style_key = id;
         return spec;
@@ -194,12 +249,10 @@ std::optional<ThemeSpec> ThemeManager::build_spec(ThemeKind kind, const QString&
         return std::nullopt;
     }
 
-    spec.entry.name    = plugin->name();
-    spec.entry.author  = plugin->author();
-    spec.style.mode    = ThemeStyleMode::WusicProxy;
-    // 数据在应用前复制并校验, 此后不再引用插件对象/代码; 插件卸载后已应用样式仍有效
-    spec.style.palette = wusic::theme::sanitize_palette(plugin->create_palette(), spec.entry.name);
-    spec.entry.is_dark = spec.style.palette.is_dark;
+    const PluginThemeSample sample = sample_plugin_theme(kind, plugin);
+    spec.entry                     = sample.entry;
+    spec.style.mode                = ThemeStyleMode::WusicProxy;
+    spec.style.palette             = sample.palette;
     return spec;
 }
 
@@ -221,17 +274,22 @@ std::optional<ThemeSpec> ThemeManager::build_fallback_spec() const
 {
     IThemePlugin* fallback = nullptr;
     if (plugin_manager_ != nullptr) {
+        QVector<IThemePlugin*> builtins;
         for (IThemePlugin* plugin : plugin_manager_->builtin_plugins<IThemePlugin>()) {
-            if (plugin == nullptr) {
-                continue;
+            if (plugin != nullptr) {
+                builtins.push_back(plugin);
             }
+        }
+        std::ranges::sort(builtins,
+                          [](IThemePlugin* a, IThemePlugin* b) { return a->id() < b->id(); });
+        for (IThemePlugin* plugin : builtins) {
             if (plugin->id() == QString::fromLatin1(kFallbackBuiltinId)) {
                 fallback = plugin;
                 break;
             }
-            if (fallback == nullptr) {
-                fallback = plugin;
-            }
+        }
+        if (fallback == nullptr && !builtins.isEmpty()) {
+            fallback = builtins.first();
         }
     }
     if (fallback == nullptr) {
@@ -243,6 +301,10 @@ std::optional<ThemeSpec> ThemeManager::build_fallback_spec() const
 
 QVector<ThemeSpec> ThemeManager::resolve_stored_specs() const
 {
+    if (stored_plan_cache_.has_value()) {
+        return *stored_plan_cache_;
+    }
+
     QVector<ThemeSpec> specs;
     if (stored_selection_.valid) {
         auto spec = build_spec(stored_selection_.kind, stored_selection_.id);
@@ -258,18 +320,19 @@ QVector<ThemeSpec> ThemeManager::resolve_stored_specs() const
     }
 
     auto fallback = build_fallback_spec();
-    if (!fallback) {
-        return specs;
-    }
-    const bool same_as_first = !specs.isEmpty() &&
-                               specs.first().entry.kind == fallback->entry.kind &&
-                               specs.first().entry.id == fallback->entry.id;
-    if (!same_as_first) {
-        if (specs.isEmpty()) {
-            logger->info("[ThemeManager] using built-in fallback theme '{}'", fallback->entry.id);
+    if (fallback) {
+        const bool same_as_first = !specs.isEmpty() &&
+                                   specs.first().entry.kind == fallback->entry.kind &&
+                                   specs.first().entry.id == fallback->entry.id;
+        if (!same_as_first) {
+            if (specs.isEmpty()) {
+                logger->info("[ThemeManager] using built-in fallback theme '{}'",
+                             fallback->entry.id);
+            }
+            specs.push_back(*fallback);
         }
-        specs.push_back(*fallback);
     }
+    stored_plan_cache_ = specs;
     return specs;
 }
 
@@ -362,9 +425,11 @@ const ThemePalette* ThemeManager::current_palette() const
 
 void ThemeManager::set_icon_mode(IconMode mode)
 {
+    if (icon_mode_ == mode) {
+        return;
+    }
     icon_mode_ = mode;
-    // 图标切换后通知 UI 刷新（WControlBar 会通过 iconPath 读取）
-    emit sgn_theme_changed();
+    emit sgn_icon_mode_changed();
 }
 
 bool ThemeManager::effective_icon_is_dark() const
@@ -390,6 +455,7 @@ void ThemeManager::load_from_json(const QJsonObject& json)
 
     // 这里只记录选择, 不应用主题: 此时内建主题/外部插件可能尚未注册
     stored_selection_     = {};
+    stored_plan_cache_.reset();
     if (!json.value(config_sub_key()).isObject()) {
         icon_mode_ = IconMode::IconAuto;
         return;

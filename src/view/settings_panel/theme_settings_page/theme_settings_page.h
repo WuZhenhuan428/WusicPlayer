@@ -22,7 +22,7 @@ public:
     QListWidgetItem* get_title_item();
 
 private slots:
-    void on_source_filter_changed(int id);
+    void on_type_filter_changed(int id);
     void on_apply_clicked();
     void on_rescan_clicked();
     void refresh_current_label();

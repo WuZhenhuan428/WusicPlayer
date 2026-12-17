@@ -3,6 +3,7 @@
 #include "core/config_manager/i_configurable.h"
 #include "core/theme/theme_types.h"
 
+#include <QHash>
 #include <QObject>
 #include <QVector>
 
@@ -11,6 +12,7 @@
 
 class QStyle;
 class PluginManager;
+class IThemePlugin;
 
 /// 主题管理器——单例，负责主题发现、切换和持久化。
 /// 支持三种来源：QStyleFactory 样式键（含 QStylePlugin）、内建主题插件、外部主题插件。
@@ -84,6 +86,7 @@ public:
 
 signals:
     void sgn_theme_changed();
+    void sgn_icon_mode_changed();
 
 private:
     struct StoredSelection
@@ -94,16 +97,31 @@ private:
         QString id;
     };
 
+    struct PluginThemeSample
+    {
+        const IThemePlugin* plugin = nullptr;
+        ThemeEntry entry;
+        ThemePalette palette;
+    };
+
     ThemeManager();
 
+    [[nodiscard]] bool qt_style_is_dark_cached(const QString& key) const;
+    [[nodiscard]] PluginThemeSample sample_plugin_theme(ThemeKind kind, IThemePlugin* plugin) const;
     [[nodiscard]] std::optional<ThemeSpec> build_spec(ThemeKind kind, const QString& id) const;
     [[nodiscard]] std::optional<ThemeSpec> build_fallback_spec() const;
     [[nodiscard]] QVector<ThemeSpec> resolve_stored_specs() const;
     bool apply_spec(const ThemeSpec& spec);
+    void invalidate_plugin_caches() const;
 
     // 非拥有: 组合根注入的 PluginManager(主题插件统一登记处)
     PluginManager* plugin_manager_ = nullptr;
     ThemeApplier theme_applier_; // 仅测试注入; 为空时走 QApplication 默认实现
+
+    // 缓存: 避免每次扫描/解析都重复创建 QStyle 或调用插件的 create_palette()
+    mutable QHash<QString, bool> qt_style_dark_cache_;
+    mutable QHash<QString, PluginThemeSample> plugin_theme_cache_;
+    mutable std::optional<QVector<ThemeSpec>> stored_plan_cache_;
 
     ThemeEntry current_entry_{
         ThemeKind::QtStyle,

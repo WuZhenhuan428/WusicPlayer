@@ -39,6 +39,16 @@ QString ThemeService::current_theme_name()
     return ThemeManager::instance().current_theme_name();
 }
 
+ThemeService::IconMode ThemeService::icon_mode()
+{
+    return ThemeManager::instance().icon_mode();
+}
+
+void ThemeService::set_icon_mode(IconMode mode)
+{
+    ThemeManager::instance().set_icon_mode(mode);
+}
+
 void ThemeService::rescan_external_plugins(const QString& dir)
 {
     ThemeManager::instance().scan_external_plugins(dir);

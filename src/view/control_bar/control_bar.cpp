@@ -158,8 +158,10 @@ ControlBar::ControlBar(QWidget* parent) : QWidget(parent)
         menu_devices_->exec(pos);
     });
 
-    // 图标模式切换后立即刷新所有图标
+    // 主题或图标模式变化后立即刷新所有图标
     connect(&ThemeManager::instance(), &ThemeManager::sgn_theme_changed, this,
+            &ControlBar::refresh_all_icons);
+    connect(&ThemeManager::instance(), &ThemeManager::sgn_icon_mode_changed, this,
             &ControlBar::refresh_all_icons);
 }
 

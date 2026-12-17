@@ -1,6 +1,5 @@
 #include "view/settings_panel/theme_settings_page/theme_settings_page.h"
 
-#include "core/theme/theme_manager.h"
 #include "model/theme_settings_model.h"
 #include "service/theme_service.h"
 
@@ -56,12 +55,12 @@ void ThemeSettingsPage::init_ui()
     icon_group_->addButton(rb_icon_light_, 1);
     icon_group_->addButton(rb_icon_dark_, 2);
 
-    // 根据当前 ThemeManager 状态初始化选中
-    switch (ThemeManager::instance().icon_mode()) {
-    case ThemeManager::IconMode::IconLight:
+    // 根据当前图标模式初始化选中
+    switch (ThemeService::icon_mode()) {
+    case ThemeService::IconMode::IconLight:
         rb_icon_light_->setChecked(true);
         break;
-    case ThemeManager::IconMode::IconDark:
+    case ThemeService::IconMode::IconDark:
         rb_icon_dark_->setChecked(true);
         break;
     default:
@@ -115,7 +114,7 @@ void ThemeSettingsPage::init_ui()
 void ThemeSettingsPage::init_connections()
 {
     connect(type_group_, &QButtonGroup::idClicked, this,
-            &ThemeSettingsPage::on_source_filter_changed);
+            &ThemeSettingsPage::on_type_filter_changed);
     connect(btn_apply_, &QPushButton::clicked, this, &ThemeSettingsPage::on_apply_clicked);
     connect(btn_rescan_, &QPushButton::clicked, this, &ThemeSettingsPage::on_rescan_clicked);
 
@@ -131,19 +130,19 @@ void ThemeSettingsPage::init_connections()
     connect(icon_group_, &QButtonGroup::idClicked, this, [](int id) {
         switch (id) {
         case 1:
-            ThemeManager::instance().set_icon_mode(ThemeManager::IconMode::IconLight);
+            ThemeService::set_icon_mode(ThemeService::IconMode::IconLight);
             break;
         case 2:
-            ThemeManager::instance().set_icon_mode(ThemeManager::IconMode::IconDark);
+            ThemeService::set_icon_mode(ThemeService::IconMode::IconDark);
             break;
         default:
-            ThemeManager::instance().set_icon_mode(ThemeManager::IconMode::IconAuto);
+            ThemeService::set_icon_mode(ThemeService::IconMode::IconAuto);
             break;
         }
     });
 }
 
-void ThemeSettingsPage::on_source_filter_changed(int /*id*/)
+void ThemeSettingsPage::on_type_filter_changed(int /*id*/)
 {
     auto* model = service_->model();
     if (!model) {
@@ -197,7 +196,7 @@ void ThemeSettingsPage::on_rescan_clicked()
     service_->rescan_external_plugins(dir);
     table_view_->setModel(service_->model());
     // 重新应用过滤
-    on_source_filter_changed(0);
+    on_type_filter_changed(0);
 }
 
 void ThemeSettingsPage::refresh_current_label()

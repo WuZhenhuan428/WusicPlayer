@@ -68,6 +68,7 @@ add_library(wusic_core STATIC
     theme/wusic_proxy_style.cpp
     theme/theme_manager.h
     theme/theme_manager.cpp
+    theme/builtin/builtin_theme_ids.h
     theme/builtin/wusic_dark_palette.h
     theme/builtin/wusic_light_palette.h
     theme/builtin/builtin_theme_plugin.h

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/theme/theme_manager.h"
 #include "model/theme_settings_model.h"
 #include <QObject>
 #include <memory>
@@ -9,6 +10,8 @@ class ThemeService : public QObject
 {
     Q_OBJECT
 public:
+    using IconMode = ThemeManager::IconMode;
+
     explicit ThemeService(QObject* parent = nullptr);
 
     /// 扫描所有可用主题并更新模型
@@ -22,6 +25,10 @@ public:
 
     /// 当前主题名称
     [[nodiscard]] static QString current_theme_name();
+
+    /// 图标明暗模式
+    [[nodiscard]] static IconMode icon_mode();
+    static void set_icon_mode(IconMode mode);
 
     /// 扫描外部插件目录
     void rescan_external_plugins(const QString& dir);
