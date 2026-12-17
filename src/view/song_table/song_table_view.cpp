@@ -324,6 +324,17 @@ void SongTableView::show_header_context_menu(const QPoint& pos)
     view_menus::exec_column_edit_menu(this, tree_header_, editable, pos);
 }
 
+void SongTableView::select_current_track(const QModelIndex& index)
+{
+    auto* selection = this->tree_view_->selectionModel();
+    if (!selection || !index.isValid()) {
+        return;
+    }
+    selection->setCurrentIndex(index,
+                               QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    this->tree_view_->scrollTo(index, QAbstractItemView::PositionAtCenter);
+}
+
 void SongTableView::load_from_json(const QJsonObject& json)
 {
     const QJsonObject obj = json.value(this->config_sub_key()).toObject();

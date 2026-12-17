@@ -400,12 +400,7 @@ void AppController::locate_current_track_in_view()
     }
 
     const QModelIndex index = model->get_current_track_index();
-    if (!index.isValid()) {
-        return;
-    }
-
-    view->scrollTo(index.siblingAtColumn(1), QAbstractItemView::PositionAtCenter);
-    view->setCurrentIndex(index.siblingAtColumn(1));
+    song_table_view->select_current_track(index);
 }
 
 void AppController::handle_set_sort_rule_requested()

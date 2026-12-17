@@ -53,6 +53,9 @@ public:
     using PlaylistListProvider = std::function<QVector<QPair<PlaylistId, QString>>()>;
     void set_playlist_list_provider(PlaylistListProvider provider);
 
+    /// @brief 让视图选中当前播放的行，在更新当前播放曲目时调用
+    void select_current_track(const QModelIndex& index);
+
     // config S/L interface
     void load_from_json(const QJsonObject& json) override;
     QJsonObject save_to_json() override;
