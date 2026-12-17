@@ -1,16 +1,24 @@
 #include "service/playback_service.h"
 
-#include "core/utils/audio.hpp"
-
 #include "app_context.h"
 #include "controller/playback_controller.h"
 #include "controller/playlist_controller.h"
 #include "core/command/command_registry.h"
 #include "core/command/command_spec.h"
+#include "core/utils/audio.hpp"
 #include "view/control_bar/control_bar.h"
 #include "view/main_window.h"
 
 #include <QPointer>
+#include <magic_enum/magic_enum.hpp>
+
+#include "core/logger/logger.h"
+#include "core/logger/logger_manager.h"
+namespace
+{
+// NOLINTNEXTLINE
+auto* logger = LoggerManager::file_logger("playback_service", {"console", "gui"});
+} // namespace
 
 PlaybackService::PlaybackService(AppContext& ctx, QObject* parent) : QObject(parent), ctx_(ctx)
 {
@@ -179,6 +187,24 @@ bool PlaybackService::is_playing()
     return (this->playback_ctl_->state() == PlayingState::Playing);
 }
 
+void PlaybackService::switch_next_play_mode()
+{
+    PlayMode mode      = playlist_ctl_->play_mode();
+    size_t mode_cnt    = magic_enum::enum_count<PlayMode>();
+    PlayMode next_mode = static_cast<PlayMode>((static_cast<size_t>(mode) + 1) % mode_cnt);
+    playlist_ctl_->set_play_mode(next_mode);
+    logger->info("[shortcuts] switch to next play mode: {}", magic_enum::enum_name(next_mode));
+}
+
+void PlaybackService::switch_prev_play_mode()
+{
+    size_t curr_mode   = static_cast<size_t>(playlist_ctl_->play_mode());
+    size_t mode_cnt    = magic_enum::enum_count<PlayMode>();
+    PlayMode prev_mode = static_cast<PlayMode>((curr_mode + mode_cnt - 1) % mode_cnt);
+    playlist_ctl_->set_play_mode(prev_mode);
+    logger->info("[shortcuts] switch to prev play mode: {}", magic_enum::enum_name(prev_mode));
+}
+
 QVector<wusic::commands::CommandSpec> PlaybackService::command_specs() const
 {
     using wusic::commands::CommandGroup;
@@ -198,12 +224,30 @@ QVector<wusic::commands::CommandSpec> PlaybackService::command_specs() const
         .id           = QStringLiteral("playback.prev"),
         .display_name = tr("Play Previous Track"),
         .group        = CommandGroup::Playback,
-        .order        = 10,
+        .order        = 20,
         .default_key  = QKeySequence(Qt::CTRL | Qt::Key_P),
         .scope        = CommandScope::Application,
         .editable     = true,
     };
-    return {next, prev};
+    CommandSpec swicth_next_mode = {
+        .id           = QStringLiteral("playlist.next-mode"),
+        .display_name = tr("Switch to next play mode"),
+        .group        = CommandGroup::Playlist,
+        .order        = 30,
+        .default_key  = QKeySequence(Qt::CTRL | Qt::Key_M),
+        .scope        = CommandScope::Application,
+        .editable     = true,
+    };
+    CommandSpec swicth_prev_mode = {
+        .id           = QStringLiteral("playlist.prev-mode"),
+        .display_name = tr("Switch to previous play mode"),
+        .group        = CommandGroup::Playlist,
+        .order        = 40,
+        .default_key  = QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M),
+        .scope        = CommandScope::Application,
+        .editable     = true,
+    };
+    return {next, prev, swicth_next_mode, swicth_prev_mode};
 }
 
 void PlaybackService::bind_commands(wusic::commands::CommandRegistry& registry)
@@ -218,6 +262,18 @@ void PlaybackService::bind_commands(wusic::commands::CommandRegistry& registry)
     registry.bind_handler(QStringLiteral("playback.prev"), [self]() {
         if (self) {
             self->play_prev_request();
+        }
+    });
+
+    registry.bind_handler(QStringLiteral("playlist.next-mode"), [self]() {
+        if (self) {
+            self->switch_next_play_mode();
+        }
+    });
+
+    registry.bind_handler(QStringLiteral("playlist.prev-mode"), [self]() {
+        if (self) {
+            self->switch_prev_play_mode();
         }
     });
 }

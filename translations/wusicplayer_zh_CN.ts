@@ -133,69 +133,69 @@
         <translation>写入标签失败：%1（%2）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="420"/>
+        <location filename="../src/app_controller.cpp" line="415"/>
         <source>Sort Rule Error</source>
         <translation>分组规则错误</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="559"/>
+        <location filename="../src/app_controller.cpp" line="554"/>
         <source>PAUSE</source>
         <translation>暂停播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="562"/>
+        <location filename="../src/app_controller.cpp" line="557"/>
         <source>PLAYING</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="565"/>
+        <location filename="../src/app_controller.cpp" line="560"/>
         <source>STOP</source>
         <translation>停止播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="579"/>
-        <location filename="../src/app_controller.cpp" line="586"/>
+        <location filename="../src/app_controller.cpp" line="574"/>
+        <location filename="../src/app_controller.cpp" line="581"/>
         <source>track(s)</source>
         <translation>音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="580"/>
-        <location filename="../src/app_controller.cpp" line="587"/>
+        <location filename="../src/app_controller.cpp" line="575"/>
+        <location filename="../src/app_controller.cpp" line="582"/>
         <source>0 track</source>
         <translation>0 音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="636"/>
+        <location filename="../src/app_controller.cpp" line="631"/>
         <source>Play/Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="638"/>
+        <location filename="../src/app_controller.cpp" line="633"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="640"/>
+        <location filename="../src/app_controller.cpp" line="635"/>
         <source>Mute</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="642"/>
+        <location filename="../src/app_controller.cpp" line="637"/>
         <source>Next</source>
         <translation>下一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="644"/>
+        <location filename="../src/app_controller.cpp" line="639"/>
         <source>Previous</source>
         <translation>上一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="646"/>
+        <location filename="../src/app_controller.cpp" line="641"/>
         <source>Show/Hide</source>
         <translation>显示/隐藏</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="648"/>
+        <location filename="../src/app_controller.cpp" line="643"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
@@ -927,14 +927,24 @@ rules of create new tag</source>
 <context>
     <name>PlaybackService</name>
     <message>
-        <location filename="../src/service/playback_service.cpp" line="190"/>
+        <location filename="../src/service/playback_service.cpp" line="216"/>
         <source>Play Next Track</source>
         <translation>播放下一首</translation>
     </message>
     <message>
-        <location filename="../src/service/playback_service.cpp" line="199"/>
+        <location filename="../src/service/playback_service.cpp" line="225"/>
         <source>Play Previous Track</source>
         <translation>播放上一首</translation>
+    </message>
+    <message>
+        <location filename="../src/service/playback_service.cpp" line="234"/>
+        <source>Switch to next play mode</source>
+        <translation>切换到下一个播放模式</translation>
+    </message>
+    <message>
+        <location filename="../src/service/playback_service.cpp" line="243"/>
+        <source>Switch to previous play mode</source>
+        <translation>切换到上一个播放模式</translation>
     </message>
 </context>
 <context>

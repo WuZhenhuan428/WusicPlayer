@@ -32,6 +32,8 @@ public:
     void play_next_request();
     void play_prev_request();
     bool is_playing();
+    void switch_next_play_mode();
+    void switch_prev_play_mode();
 
     // ---- ICommandContributor ----
     [[nodiscard]] QVector<wusic::commands::CommandSpec> command_specs() const override;

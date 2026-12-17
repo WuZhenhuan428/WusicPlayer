@@ -35,6 +35,7 @@ target_link_libraries(wusic_service
         Qt6::Core
         Qt6::Widgets
         Qt6::Sql
+        magic_enum::magic_enum
         wusic_core
         wusic_headers
 )
