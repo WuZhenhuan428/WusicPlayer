@@ -35,7 +35,7 @@ public:
                                 bool force_update                         = false);
 
     // sink 管理
-    void add_sink(std::shared_ptr<LogSink> sink);
+    void add_sink(const std::shared_ptr<LogSink>& sink);
     void clear_sinks();
     std::shared_ptr<LogSink> get_sink_by_name(const QString& name);
 
@@ -73,7 +73,11 @@ private:
     // 由 mark_app_ready() 统一补挂,避免在无 QApplication 时构造 QObject。
     QVector<std::shared_ptr<Logger>> pending_gui_loggers_;
 
-    bool app_ready_        = false;
+    bool app_ready_ = false;
 
+#ifdef WUSIC_DEBUG
     LogLevel global_level_ = LogLevel::Debug;
+#else
+    LogLevel global_level_ = LogLevel::Info;
+#endif
 };

@@ -14,7 +14,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "WUSIC_BUILD_TESTS": "ON"
+        "WUSIC_BUILD_TESTS": "ON",
+        "WUSIC_DEBUG": "ON"
       }
     },
     {
@@ -25,7 +26,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "WUSIC_USE_ASAN": "OFF"
+        "WUSIC_USE_ASAN": "OFF",
+        "WUSIC_DEBUG": "OFF"
       }
     },
     {
@@ -36,7 +38,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "sanitize",
         "WUSIC_BUILD_TESTS": "OFF",
-        "WUSIC_USE_ASAN": "ON"
+        "WUSIC_USE_ASAN": "ON",
+        "WUSIC_DEBUG": "ON"
       }
     }
   ],

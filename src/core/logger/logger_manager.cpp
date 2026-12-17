@@ -30,7 +30,7 @@ std::shared_ptr<Logger> LoggerManager::get(const QString& logger_name,
                                            std::initializer_list<QString> sink_names,
                                            bool force_update)
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
+    std::scoped_lock<std::mutex> lock(this->mutex_);
     // 寻找已创建的 Logger 实例
     auto logger_it = loggers_.find(logger_name);
     if (logger_it != loggers_.end()) {
@@ -50,7 +50,7 @@ std::shared_ptr<Logger> LoggerManager::get(const QString& logger_name,
     // 如果未找到: 先获取已存在的 sink 实例 & 创建未存在的 sink 新实例
     QVector<std::shared_ptr<LogSink>> sinks;
     bool wants_gui = false;
-    for (auto name : sink_names) {
+    for (const auto& name : sink_names) {
         auto sink = this->find_or_create_sink(name);
         if (sink) {
             sinks.push_back(sink);
@@ -72,7 +72,7 @@ std::shared_ptr<Logger> LoggerManager::get(const QString& logger_name,
 
 void LoggerManager::mark_app_ready()
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
+    std::scoped_lock<std::mutex> lock(this->mutex_);
     app_ready_    = true;
     // QApplication 已存在,此时构造 LogSinkGui 才是安全的。
     auto gui_sink = this->find_or_create_sink(QStringLiteral("gui"));
@@ -89,30 +89,30 @@ void LoggerManager::mark_app_ready()
     this->pending_gui_loggers_.clear();
 }
 
-void LoggerManager::add_sink(std::shared_ptr<LogSink> sink)
+void LoggerManager::add_sink(const std::shared_ptr<LogSink>& sink)
 {
     if (!sink) {
         return;
     }
-    std::lock_guard lock(mutex_);
+    std::scoped_lock lock(mutex_);
     sink_pool_[sink->name()] = sink;
 }
 
 void LoggerManager::clear_sinks()
 {
-    std::lock_guard lock(mutex_);
+    std::scoped_lock lock(mutex_);
     sink_pool_.clear();
 }
 
 void LoggerManager::set_global_level(LogLevel level)
 {
-    std::lock_guard lock(mutex_);
+    std::scoped_lock lock(mutex_);
     global_level_ = level;
 }
 
 LogLevel LoggerManager::global_level() const
 {
-    std::lock_guard lock(mutex_);
+    std::scoped_lock lock(mutex_);
     return global_level_;
 }
 
@@ -121,7 +121,7 @@ void LoggerManager::qt_bridge(QtMsgType type, const QMessageLogContext& context,
     // make record manually
     LogRecord rec;
 
-    LogLevel level;
+    LogLevel level = {};
     switch (type) {
     case QtDebugMsg:
         level = LogLevel::Debug;
@@ -162,12 +162,12 @@ void LoggerManager::qt_bridge(QtMsgType type, const QMessageLogContext& context,
     // 同时输出到控制台与 GUI 窗口;若在 QApplication 之前被调用,"gui" 会被安全跳过。
     // 裸指针(见 file_logger 注释):Qt 可能在静态析构期仍有日志输出。
     static Logger* qt_logger = LoggerManager::file_logger("qt", {"console", "gui"});
-    qt_logger->log_qt(std::move(rec));
+    qt_logger->log_qt(rec);
 }
 
 std::shared_ptr<LogSink> LoggerManager::get_sink_by_name(const QString& name)
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
+    std::scoped_lock<std::mutex> lock(this->mutex_);
     return this->find_or_create_sink(name);
 }
 

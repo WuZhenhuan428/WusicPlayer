@@ -111,7 +111,7 @@ bool Decoder::init_decoder()
         logger->error("could not find AVCodec");
         return false;
     }
-    logger->info("AVCodec type: {}", static_cast<int>(codec->type));
+    logger->debug("AVCodec type: {}", static_cast<int>(codec->type));
 
     codec_ctx_ = avcodec_alloc_context3(codec);
     avcodec_parameters_to_context(codec_ctx_, codecpar_);
@@ -125,21 +125,21 @@ bool Decoder::init_decoder()
 
     this->parse_tag();
 
-    logger->info("Initialization completed...");
+    logger->debug("Initialization completed...");
     return true;
 }
 
 void Decoder::work(SPSCRingBuffer<F32StereoFrame, kRingBufferCapacity>* buffer,
                    std::atomic_bool* decode_finished)
 {
-    logger->info("thread start work");
+    logger->debug("thread start work");
     thread_ = std::thread(
         [this, buffer, decode_finished]() { this->thread_decode(buffer, decode_finished); });
 }
 
 void Decoder::join()
 {
-    logger->info("thread join");
+    logger->debug("thread join");
     if (thread_.joinable()) {
         thread_.join();
     }
