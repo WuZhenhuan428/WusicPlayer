@@ -119,7 +119,9 @@ void ThemeManager::scan_external_plugins(const QString& dir)
         logger->warn("[ThemeManager] plugin manager not injected, skip scan: {}", dir);
         return;
     }
-    plugin_manager_->scan_directory(dir);
+    // 与启动扫描保持同一规则: Qt 样式插件目录不交给 Wusic 插件管理器
+    plugin_manager_->scan_directory(dir,
+                                    QStringList{QString::fromLatin1(wusic::kQtStylePluginDirName)});
     invalidate_plugin_caches();
 }
 
@@ -268,6 +270,26 @@ bool ThemeManager::apply_theme(ThemeKind kind, const QString& id)
 void ThemeManager::set_theme_applier(ThemeApplier applier)
 {
     theme_applier_ = std::move(applier);
+}
+
+void ThemeManager::reset_for_tests()
+{
+    plugin_manager_ = nullptr;
+    theme_applier_  = nullptr;
+    current_entry_  = {
+        ThemeKind::QtStyle,
+        QStringLiteral("Fusion"),
+        QStringLiteral("Fusion"),
+        QStringLiteral("Qt"),
+        false,
+    };
+    current_palette_.reset();
+    current_style_    = nullptr;
+    icon_mode_        = IconMode::IconAuto;
+    stored_selection_ = {};
+    qt_style_dark_cache_.clear();
+    plugin_theme_cache_.clear();
+    stored_plan_cache_.reset();
 }
 
 std::optional<ThemeSpec> ThemeManager::build_fallback_spec() const

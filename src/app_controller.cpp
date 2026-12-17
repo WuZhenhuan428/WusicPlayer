@@ -126,7 +126,8 @@ AppController::AppController(PlaybackController* playback_controller, QObject* p
     // styles/ 由 Qt 的 QStyleFactory 自行发现, 不交给 Wusic 插件管理器
     const QString plugins_dir = QCoreApplication::applicationDirPath() + QStringLiteral("/plugins");
     QDir().mkpath(plugins_dir);
-    plugin_controller_->scan_directory(plugins_dir, QStringList{QStringLiteral("styles")});
+    plugin_controller_->scan_directory(
+        plugins_dir, QStringList{QString::fromLatin1(wusic::kQtStylePluginDirName)});
 
     // 内建主题插件: 替代原有 register_builtin_palette, 统一走 PluginManager 内建通路
     builtin_dark_plugin_ = std::make_unique<BuiltinThemePlugin>(

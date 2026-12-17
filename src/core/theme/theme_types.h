@@ -4,6 +4,12 @@
 
 #include <QString>
 
+namespace wusic
+{
+/// Qt QStylePlugin 约定的插件目录名(位于 libraryPath 之下); Wusic 插件扫描需排除该目录
+inline constexpr char kQtStylePluginDirName[] = "styles";
+} // namespace wusic
+
 /// 主题来源类型: 区分内建主题、外部纯数据主题插件与 QStyleFactory 样式键。
 enum class ThemeKind
 {

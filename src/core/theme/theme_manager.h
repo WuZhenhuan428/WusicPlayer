@@ -37,6 +37,9 @@ public:
     using ThemeApplier = std::function<bool(const ThemeSpec&)>;
     void set_theme_applier(ThemeApplier applier);
 
+    /// 仅供测试: 清空缓存与配置选择并恢复默认运行状态, 避免单例状态跨用例污染
+    void reset_for_tests();
+
     /// 应用主题: 按 kind + id 统一分派; 成功返回 true 并更新当前主题
     bool apply_theme(ThemeKind kind, const QString& id);
 

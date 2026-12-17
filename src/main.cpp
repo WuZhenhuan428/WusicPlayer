@@ -4,6 +4,7 @@
 #include "core/config_manager/config_manager.h"
 #include "core/config_manager/language_settings.h"
 #include "core/logger/logger_manager.h"
+#include "core/theme/theme_types.h"
 
 #include <QApplication>
 #include <QDir>
@@ -48,7 +49,9 @@ int main(int argc, char* argv[])
     const QString app_dir = resolve_executable_dir(argc > 0 ? argv[0] : nullptr);
     if (!app_dir.isEmpty()) {
         const QString plugins_dir = app_dir + QStringLiteral("/plugins");
-        QDir().mkpath(plugins_dir + QStringLiteral("/styles"));
+        const QString styles_dir =
+            plugins_dir + QLatin1Char('/') + QString::fromLatin1(wusic::kQtStylePluginDirName);
+        QDir().mkpath(styles_dir);
         QCoreApplication::addLibraryPath(plugins_dir);
     }
 

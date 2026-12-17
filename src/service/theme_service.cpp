@@ -1,7 +1,17 @@
 #include "service/theme_service.h"
 
+#include "core/config_manager/config_manager.h"
 #include "core/theme/theme_manager.h"
 #include "model/theme_settings_model.h"
+
+namespace
+{
+void persist_theme()
+{
+    ConfigManager::get_instance().write_sub_config(ThemeManager::instance().config_sub_key(),
+                                                   ThemeManager::instance().save_to_json());
+}
+} // namespace
 
 ThemeService::ThemeService(QObject* parent) :
     QObject(parent), model_(std::make_unique<ThemeSettingsModel>(this))
@@ -26,7 +36,9 @@ void ThemeService::apply_theme(int row)
 
     const auto& entry = entries.at(row);
     // apply_theme 成功后 ThemeManager 会发 sgn_theme_changed, 由构造时连接转发到本信号
-    (void)ThemeManager::instance().apply_theme(entry.kind, entry.id);
+    if (ThemeManager::instance().apply_theme(entry.kind, entry.id)) {
+        persist_theme(); // 用户显式选择主题: 立即写入配置, 避免异常退出丢失
+    }
 }
 
 ThemeSettingsModel* ThemeService::model() const
@@ -46,7 +58,12 @@ ThemeService::IconMode ThemeService::icon_mode()
 
 void ThemeService::set_icon_mode(IconMode mode)
 {
-    ThemeManager::instance().set_icon_mode(mode);
+    auto& manager = ThemeManager::instance();
+    if (manager.icon_mode() == mode) {
+        return;
+    }
+    manager.set_icon_mode(mode);
+    persist_theme(); // 图标模式属于用户设置, 与主题选择一样立即写入配置
 }
 
 void ThemeService::rescan_external_plugins(const QString& dir)

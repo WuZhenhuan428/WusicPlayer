@@ -108,94 +108,94 @@
 <context>
     <name>AppController</name>
     <message>
-        <location filename="../src/app_controller.cpp" line="173"/>
+        <location filename="../src/app_controller.cpp" line="175"/>
         <source>Library scan finished</source>
         <translation>媒体库扫描完成</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="179"/>
+        <location filename="../src/app_controller.cpp" line="181"/>
         <source>Library refreshed: %1 stale removed, %2 duplicates merged</source>
         <translation>媒体库已整理: 清理 %1 条失效条目, 合并 %2 条重复条目</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="183"/>
+        <location filename="../src/app_controller.cpp" line="185"/>
         <source>Library refreshed: %1 root(s) unavailable, entries kept</source>
         <translation>媒体库已整理: %1 个根目录不可用, 其条目已保留</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="188"/>
+        <location filename="../src/app_controller.cpp" line="190"/>
         <source>(%1 unrecognizable file(s) skipped)</source>
         <translation>（跳过 %1 个无法识别的文件）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="325"/>
+        <location filename="../src/app_controller.cpp" line="327"/>
         <source>Failed to write tags: %1 (%2)</source>
         <translation>写入标签失败：%1（%2）</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="418"/>
+        <location filename="../src/app_controller.cpp" line="420"/>
         <source>Sort Rule Error</source>
         <translation>分组规则错误</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="557"/>
+        <location filename="../src/app_controller.cpp" line="559"/>
         <source>PAUSE</source>
         <translation>暂停播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="560"/>
+        <location filename="../src/app_controller.cpp" line="562"/>
         <source>PLAYING</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="563"/>
+        <location filename="../src/app_controller.cpp" line="565"/>
         <source>STOP</source>
         <translation>停止播放</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="577"/>
-        <location filename="../src/app_controller.cpp" line="584"/>
+        <location filename="../src/app_controller.cpp" line="579"/>
+        <location filename="../src/app_controller.cpp" line="586"/>
         <source>track(s)</source>
         <translation>音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="578"/>
-        <location filename="../src/app_controller.cpp" line="585"/>
+        <location filename="../src/app_controller.cpp" line="580"/>
+        <location filename="../src/app_controller.cpp" line="587"/>
         <source>0 track</source>
         <translation>0 音轨</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="634"/>
+        <location filename="../src/app_controller.cpp" line="636"/>
         <source>Play/Pause</source>
         <translation>播放/暂停</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="636"/>
+        <location filename="../src/app_controller.cpp" line="638"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="638"/>
+        <location filename="../src/app_controller.cpp" line="640"/>
         <source>Mute</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="640"/>
+        <location filename="../src/app_controller.cpp" line="642"/>
         <source>Next</source>
         <translation>下一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="642"/>
+        <location filename="../src/app_controller.cpp" line="644"/>
         <source>Previous</source>
         <translation>上一首</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="644"/>
+        <location filename="../src/app_controller.cpp" line="646"/>
         <source>Show/Hide</source>
         <translation>显示/隐藏</translation>
     </message>
     <message>
-        <location filename="../src/app_controller.cpp" line="646"/>
+        <location filename="../src/app_controller.cpp" line="648"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
@@ -228,7 +228,7 @@
         <translation>乱序（分组）</translation>
     </message>
     <message>
-        <location filename="../src/view/control_bar/control_bar.cpp" line="268"/>
+        <location filename="../src/view/control_bar/control_bar.cpp" line="270"/>
         <source>Follow System Device</source>
         <translation>跟随系统设备</translation>
     </message>
@@ -1798,10 +1798,6 @@ Add to library (library reference), or keep as external file?</source>
         <translation>类型</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation type="vanished">来源</translation>
-    </message>
-    <message>
         <location filename="../src/model/theme_settings_model.cpp" line="76"/>
         <source>Author</source>
         <translation>作者</translation>
@@ -1815,95 +1811,79 @@ Add to library (library reference), or keep as external file?</source>
 <context>
     <name>ThemeSettingsPage</name>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="30"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="29"/>
         <source>All</source>
         <translation>全部</translation>
     </message>
     <message>
-        <source>System</source>
-        <translation type="vanished">系统</translation>
-    </message>
-    <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="31"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="30"/>
         <source>Builtin</source>
         <translation>内建</translation>
     </message>
     <message>
-        <source>External</source>
-        <translation type="vanished">外部</translation>
-    </message>
-    <message>
-        <source>Source:</source>
-        <translation type="vanished">来源:</translation>
-    </message>
-    <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="52"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="51"/>
         <source>Auto</source>
         <translation>自动</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="53"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="52"/>
         <source>Light</source>
         <translation>浅色</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="54"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="53"/>
         <source>Dark</source>
         <translation>深色</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="73"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="72"/>
         <source>Icon:</source>
         <translation>图标：</translation>
     </message>
     <message>
-        <source>Double-click a theme to apply, or select and click Apply.</source>
-        <translation type="vanished">双击以应用主题，或选中并点击应用按钮。</translation>
-    </message>
-    <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="32"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="31"/>
         <source>Theme Plugins</source>
         <translation>主题插件</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="33"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="32"/>
         <source>Qt Styles</source>
         <translation>Qt 样式</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="42"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="41"/>
         <source>Type:</source>
         <translation>类型：</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="82"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="81"/>
         <source>Double-click a theme to apply, or select and click Apply.
 Rescan Plugins only scans theme plugins; Qt style plugins are loaded at startup and require a restart to change.</source>
         <translation>双击以应用主题，或选中并点击应用按钮。
 重新扫描插件只扫描主题插件；Qt 样式插件在启动时加载，更改后需要重启。</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="97"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="96"/>
         <source>Apply</source>
         <translation>应用</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="98"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="97"/>
         <source>Rescan Plugins</source>
         <translation>重新扫描插件</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="192"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="191"/>
         <source>Select external theme plugins directory</source>
         <translation>选择外部主题所在目录</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="205"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="204"/>
         <source>Current: %1</source>
         <translation>当前：%1</translation>
     </message>
     <message>
-        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="211"/>
+        <location filename="../src/view/settings_panel/theme_settings_page/theme_settings_page.cpp" line="210"/>
         <source>Appearance</source>
         <translation>外观</translation>
     </message>

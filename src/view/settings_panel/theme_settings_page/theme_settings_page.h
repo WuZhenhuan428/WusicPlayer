@@ -12,7 +12,7 @@
 
 class ThemeService;
 
-/// 主题设置页面——展示所有可用主题，支持按来源过滤和一键应用。
+/// 主题设置页面——展示所有可用主题，支持按类型过滤和一键应用。
 class ThemeSettingsPage : public QWidget
 {
     Q_OBJECT

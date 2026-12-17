@@ -20,11 +20,12 @@ class ThemePluginGuard
 public:
     explicit ThemePluginGuard(PluginManager* manager)
     {
+        ThemeManager::instance().reset_for_tests();
         ThemeManager::instance().set_plugin_manager(manager);
     }
     ~ThemePluginGuard()
     {
-        ThemeManager::instance().set_plugin_manager(nullptr);
+        ThemeManager::instance().reset_for_tests();
     }
     ThemePluginGuard(const ThemePluginGuard&)            = delete;
     ThemePluginGuard& operator=(const ThemePluginGuard&) = delete;

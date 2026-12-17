@@ -315,9 +315,8 @@ void WusicProxyStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption* opt
                      palette_.button_radius);
         break;
     case PE_FrameGroupBox:
-        p->setPen(QPen(palette_.frame_border, palette_.separator_w));
-        p->setBrush(Qt::NoBrush);
-        p->drawRect(opt->rect.adjusted(0, 0, -1, -1));
+        stroke_round(p, opt->rect.adjusted(0, 0, -1, -1), palette_.frame_border,
+                     palette_.panel_radius, palette_.separator_w);
         break;
     case PE_FrameTabWidget:
         p->fillRect(opt->rect, palette_.base);
@@ -474,17 +473,42 @@ void WusicProxyStyle::unpolish(QWidget* w)
 // 通用辅助
 // ============================================================================
 
-void WusicProxyStyle::fill_round(QPainter* p, const QRect& r, const QColor& bg, int /*radius*/)
+void WusicProxyStyle::fill_round(QPainter* p, const QRect& r, const QColor& bg, int radius)
 {
-    p->fillRect(r, bg);
+    if (r.isEmpty()) {
+        return;
+    }
+    if (radius <= 0) {
+        p->fillRect(r, bg);
+        return;
+    }
+    const qreal eff = qMin<qreal>(radius, qMin(r.width(), r.height()) / 2.0);
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing, true);
+    p->setPen(Qt::NoPen);
+    p->setBrush(bg);
+    p->drawRoundedRect(QRectF(r), eff, eff);
+    p->restore();
 }
 
-void WusicProxyStyle::stroke_round(QPainter* p, const QRect& r, const QColor& border,
-                                   int /*radius*/, int w)
+void WusicProxyStyle::stroke_round(QPainter* p, const QRect& r, const QColor& border, int radius,
+                                   int w)
 {
+    if (r.isEmpty()) {
+        return;
+    }
+    const qreal eff = radius > 0 ? qMin<qreal>(radius, qMin(r.width(), r.height()) / 2.0) : 0.0;
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing, eff > 0);
     p->setPen(QPen(border, w));
     p->setBrush(Qt::NoBrush);
-    p->drawRect(r.adjusted(w / 2, w / 2, -w / 2, -w / 2));
+    const QRectF rr = QRectF(r).adjusted(w / 2.0, w / 2.0, -w / 2.0, -w / 2.0);
+    if (eff <= 0) {
+        p->drawRect(rr);
+    } else {
+        p->drawRoundedRect(rr, eff, eff);
+    }
+    p->restore();
 }
 
 // ============================================================================
